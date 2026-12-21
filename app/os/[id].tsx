@@ -47,6 +47,7 @@ export default function OsDetalhe() {
     await run(async () => {
       await m.atualizar.mutateAsync({ id: os.id, campos: { diagnostico: campos.diagnostico || null, servico: campos.servico || null, relatorio: campos.relatorio || null, recomendacoes: campos.recomendacoes || null, garantia_dias: campos.garantia_dias.trim() ? Math.round(parseBRL(campos.garantia_dias)) : null, forma_pagamento: forma } });
       await m.itens.mutateAsync({ id: os.id, itens, desconto: parseBRL(desconto) });
+      if (!proximosStatus(os.status).includes('concluida') && os.status !== 'concluida') await m.status.mutateAsync({ id: os.id, para: 'em_atendimento', iniciar: true });
       await m.finalizar.mutateAsync({ id: os.id, vencimento: venc, parcelas: n });
     }, 'O.S. finalizada e conta a receber gerada.');
   }
