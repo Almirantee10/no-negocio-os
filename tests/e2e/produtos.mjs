@@ -15,7 +15,7 @@ try {
   await page.getByLabel('Preço de venda').fill('50');
   check(await page.getByText('Margem: 60%').isVisible(), 'margem calculada ao vivo');
   await page.getByRole('button', { name: 'Salvar item' }).click();
-  await page.getByText('E2E Capacitor 35uF').waitFor({ timeout: 15000 });
+  await page.getByText('E2E Capacitor 35uF').first().waitFor({ timeout: 15000 });
   check(true, 'item aparece no catalogo');
   await page.getByRole('button', { name: '+ Novo item' }).click();
   await page.getByLabel('Descrição *', { exact: true }).fill('Outro');

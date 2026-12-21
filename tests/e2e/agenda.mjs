@@ -1,6 +1,6 @@
 import { abrir, entrar, check, BASE } from './lib.mjs';
 const { browser, page } = await abrir();
-const dia = new Date(Date.now() + 2 * 86400000 + 5 * 3600000).toISOString().slice(0, 10);
+const dia = new Date(Date.now() + (3 + Math.floor(Math.random() * 300)) * 86400000 + 5 * 3600000).toISOString().slice(0, 10);
 async function novaOs(txt) {
   await page.goto(BASE + '/os/nova');
   await page.getByTestId('busca-cliente').fill('E2E João');
