@@ -5,13 +5,15 @@ import type { useOs } from '../lib/queries/os';
 import { useOsMutations } from '../lib/queries/os';
 import { useSessao } from '../lib/queries/sessao';
 import { ROTULO_STATUS, proximosStatus, type StatusOs } from '../lib/os';
-import { ETAPAS, bloqueioAvanco, formatDuracao, formatDuracaoCurta, situacaoEtapas, tempoTrabalhadoSeg, type EntradaFluxo } from '../lib/fluxo';
+import { ETAPAS, aplicarCobrancaAuto, bloqueioAvanco, decorridoSeg, horasEfetivasSeg, valorMaoObra, kmTotal, formatDuracao, formatDuracaoCurta, situacaoEtapas, tempoTrabalhadoSeg, type EntradaFluxo } from '../lib/fluxo';
 import { formatBRL, parseBRL, totalItens, type Item } from '../lib/money';
 import { FORMAS } from './Recebimento';
 import { SeletorItens } from './SeletorItens';
 import { AssinaturaCanvas } from './AssinaturaCanvas';
 import { AcoesPdf } from './AcoesPdf';
 import { AntesDepois, FotosFase } from './FotosFase';
+import { Seletor } from './Seletor';
+import { DeslocamentoKm, EditorHoras, EditorPausa, OPCOES_HORAS, fmtHoras } from './HorasKm';
 import { Stepper } from './Stepper';
 import { Botao, Campo, Cartao, Chip, Erro, Sucesso, Texto, Titulo } from './ui';
 
@@ -35,15 +37,21 @@ async function pegarLocal(): Promise<{ lat: number; lng: number } | null> {
   } catch { return null; }
 }
 
-function BarraTempo({ os, onPausar, onRetomar, ocupado }: { os: Dados['os']; onPausar: () => void; onRetomar: () => void; ocupado: boolean }) {
+function BarraTempo({ os, onPausar, onRetomar, ocupado }: { os: Dados['os']; onPausar: (motivo: string) => void; onRetomar: () => void; ocupado: boolean }) {
   const agora = useAgora(!os.encerrado_em && !os.pausado_em);
   const seg = tempoTrabalhadoSeg(os, agora); const pausado = !!os.pausado_em;
+  const [motivando, setMotivando] = useState(false); const [motivo, setMotivo] = useState('');
   return (
-    <Cartao>
+    <Cartao testID="barra-tempo">
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-        <View><Texto muted>{pausado ? 'Atendimento pausado' : 'Tempo trabalhado'}</Texto><Texto style={{ fontSize: 28, fontWeight: '800' }} >{formatDuracao(seg)}</Texto></View>
-        <Botao titulo={pausado ? 'Retomar atendimento' : 'Pausar atendimento'} variante="secundario" onPress={pausado ? onRetomar : onPausar} carregando={ocupado} />
+        <View><Texto muted>{pausado ? 'Atendimento pausado' : 'Tempo trabalhado'}</Texto><Texto style={{ fontSize: 28, fontWeight: '800' }} testID="cronometro">{formatDuracao(seg)}</Texto></View>
+        {pausado ? <Botao titulo="Retomar atendimento" variante="secundario" onPress={onRetomar} carregando={ocupado} />
+          : !motivando ? <Botao titulo="Pausar atendimento" variante="secundario" onPress={() => setMotivando(true)} carregando={ocupado} /> : null}
       </View>
+      {motivando && !pausado ? <View style={{ gap: 6 }}>
+        <Campo rotulo="Motivo da pausa (opcional)" value={motivo} onChangeText={setMotivo} testID="motivo-pausa" />
+        <View style={{ flexDirection: 'row', gap: 8 }}><Botao titulo="Cancelar" variante="secundario" onPress={() => setMotivando(false)} style={{ flex: 1 }} /><Botao titulo="Confirmar pausa" onPress={() => { onPausar(motivo); setMotivando(false); setMotivo(''); }} carregando={ocupado} style={{ flex: 2 }} testID="confirmar-pausa" /></View>
+      </View> : null}
     </Cartao>
   );
 }
@@ -54,10 +62,11 @@ export function FluxoAtendimento(p: Props) {
   const [etapa, setEtapaS] = useState<number>(os.usa_fluxo || os.etapa_atual > 1 ? Math.min(9, Math.max(1, os.etapa_atual)) : 1);
   const [aviso, setAviso] = useState<string | null>(null); const [usarLoc, setUsarLoc] = useState(true);
   const [ajusteCampo, setAjusteCampo] = useState<'iniciado_em' | 'encerrado_em' | null>(null); const [ajusteVal, setAjusteVal] = useState(''); const [ajusteJust, setAjusteJust] = useState('');
+  const [modoLocal, setModoLocal] = useState(os.modo_horas); const [editandoHoras, setEditandoHoras] = useState(false); const [editPausa, setEditPausa] = useState<string | null>(null);
   const [resumo, setResumo] = useState<{ trabalhado_seg: number; pausa_seg: number } | null>(null);
 
   const entrada: EntradaFluxo = {
-    etapa, usa_fluxo: os.usa_fluxo, encerrado_em: os.encerrado_em, concluida: os.status === 'concluida', diagnostico: campos.diagnostico, servico: campos.servico,
+    modo_horas: os.modo_horas, etapa, usa_fluxo: os.usa_fluxo, encerrado_em: os.encerrado_em, concluida: os.status === 'concluida', diagnostico: campos.diagnostico, servico: campos.servico,
     assinatura_cliente: !!os.assinatura_cliente_path, assinatura_tecnico: !!os.assinatura_tecnico_path,
     fotos_antes: midias.filter((x) => x.fase === 'antes' && x.tipo === 'foto').length, fotos_depois: midias.filter((x) => x.fase === 'depois' && x.tipo === 'foto').length,
     fotos_obrigatorias: !!(empresa as any)?.fotos_obrigatorias,
@@ -68,13 +77,25 @@ export function FluxoAtendimento(p: Props) {
     setAviso(null); setEtapaS(n); m.etapa.mutate({ id: os.id, etapa: n });
   };
   const tempoSeg = tempoTrabalhadoSeg(os, Date.now());
+  const efSeg = horasEfetivasSeg(os, Date.now()); const horasFinais = (os.encerrado_em || os.modo_horas === 'manual_total') ? efSeg : null;
+  const kmSoma = kmTotal(data.deslocamentos); const emp: any = empresa;
+  const cobrarHora = os.cobrar_hora ?? (os.orcamento_id ? false : !!emp?.cobranca_hora_auto); const cobrarKm = os.cobrar_km ?? (os.orcamento_id ? false : !!emp?.cobranca_km_auto);
+  const vHora = os.valor_hora ?? emp?.valor_hora_padrao ?? null; const vKm = os.valor_km ?? emp?.valor_km_padrao ?? null;
+  const podeEditarHoras = pode('config.editar') || (pode('os.editar') && (emp?.permite_editar_horas ?? true));
+  useEffect(() => {
+    if (os.status === 'concluida' || os.status === 'cancelada') return;
+    const novos = aplicarCobrancaAuto(itens, { horasSeg: horasFinais, valorHora: vHora != null ? Number(vHora) : null, cobrarHora, km: kmSoma, valorKm: vKm != null ? Number(vKm) : null, cobrarKm }, (i) => ({ ...i, custo_unit: 0 } as Item));
+    const sig = (l: Item[]) => JSON.stringify(l.map((i) => [i.descricao, i.qtd, i.valor_unit]));
+    if (sig(novos) !== sig(itens)) setItens(novos);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [horasFinais, vHora, vKm, cobrarHora, cobrarKm, kmSoma, itens.length]);
   const t = totalItens(itens, parseBRL(desconto));
   const tecnico = os.tecnico_id === session?.user.id ? 'Você' : (empresa?.responsavel ?? '—');
   const end = data.endereco ? [data.endereco.logradouro, data.endereco.numero, data.endereco.complemento, data.endereco.bairro, [data.endereco.cidade, data.endereco.uf].filter(Boolean).join('/')].filter(Boolean).join(', ') : null;
   const eq = os.equipamentos ? `${os.equipamentos.nome} ${os.equipamentos.marca ?? ''} ${os.equipamentos.modelo ?? ''}`.trim() : null;
   const pendencias: string[] = [];
   if (os.usa_fluxo) {
-    if (!os.encerrado_em) pendencias.push('Encerrar o atendimento');
+    if (os.modo_horas === 'automatico' && os.iniciado_em && !os.encerrado_em) pendencias.push('Encerrar o atendimento (cronômetro em andamento)');
     if (!campos.diagnostico.trim()) pendencias.push('Diagnóstico técnico'); if (!campos.servico.trim()) pendencias.push('Serviços realizados');
     if (entrada.fotos_obrigatorias && !entrada.fotos_antes) pendencias.push('Fotos antes do serviço'); if (entrada.fotos_obrigatorias && !entrada.fotos_depois) pendencias.push('Fotos depois do serviço');
     if (!os.assinatura_cliente_path) pendencias.push('Assinatura do cliente'); if (!os.assinatura_tecnico_path) pendencias.push('Assinatura do técnico');
@@ -110,14 +131,22 @@ export function FluxoAtendimento(p: Props) {
       <View style={{ flexDirection: 'row', gap: 8 }}><Botao titulo="Cancelar" variante="secundario" onPress={() => setAjusteCampo(null)} style={{ flex: 1 }} /><Botao titulo="Salvar correção" onPress={confirmarAjuste} carregando={m.ajustarTempo.isPending} style={{ flex: 1 }} /></View>
     </Cartao>) : null;
   const historicoAjustes = ajustes.length ? <View style={{ gap: 2 }}><Texto style={{ fontWeight: '700' }}>Histórico de correções de horário</Texto>{ajustes.map((a) => <Texto key={a.id} muted>{fmt(a.em)} · {a.campo === 'iniciado_em' ? 'início' : 'término'}: {fmt(a.antes)} → {fmt(a.depois)} — {a.justificativa}</Texto>)}</View> : null;
-  const emAndamento = os.usa_fluxo && !os.encerrado_em && etapa >= 2 && etapa <= 6;
+  const quem = (u: string | null) => (u && u === session?.user.id ? 'Você' : 'Outro usuário');
+  const eventos: { em: string; t: string }[] = [];
+  if (os.iniciado_em && os.modo_horas === 'automatico') eventos.push({ em: os.iniciado_em, t: 'Atendimento iniciado' });
+  for (const x of pausas) { eventos.push({ em: x.inicio, t: `Pausa${x.motivo ? ` (${x.motivo})` : ''} · ${quem(x.user_id)}` }); if (x.fim) eventos.push({ em: x.fim, t: 'Atendimento retomado' }); }
+  if (os.encerrado_em) eventos.push({ em: os.encerrado_em, t: 'Atendimento encerrado' });
+  for (const a of data.alteracoes) eventos.push({ em: a.em, t: `Alteração manual de ${({ iniciado_em: 'início', encerrado_em: 'término', pausa_total_seg: 'pausas (s)', horas_trabalhadas_seg: 'horas trabalhadas (s)', modo_horas: 'controle de horas', pausa: 'pausa' } as Record<string, string>)[a.campo] ?? a.campo}: ${a.antes ?? '—'} → ${a.depois ?? '—'}${a.justificativa ? ` · ${a.justificativa}` : ''} · ${quem(a.user_id)}` });
+  eventos.sort((x, y) => new Date(x.em).getTime() - new Date(y.em).getTime());
+  const linhaDoTempo = eventos.length ? <Cartao testID="linha-do-tempo"><Texto style={{ fontWeight: '800' }}>Linha do tempo do atendimento</Texto>{eventos.map((e, i) => <Texto key={i} muted>{fmt(e.em)} · {e.t}</Texto>)}</Cartao> : null;
+  const emAndamento = os.usa_fluxo && os.modo_horas === 'automatico' && !!os.iniciado_em && !os.encerrado_em && etapa >= 2 && etapa <= 6;
 
   return (
     <View style={{ gap: 12 }}>
       <Stepper etapa={etapa} situacoes={situ} onIr={ir} />
       {aviso ? <Erro mensagem={aviso} /> : null}
       <Texto muted style={{ fontSize: 12 }}>{p.salvando ? 'Salvando…' : p.salvoEm ? `Salvo automaticamente às ${p.salvoEm.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : 'As alterações são salvas automaticamente.'}</Texto>
-      {emAndamento ? <BarraTempo os={os} ocupado={m.pausar.isPending || m.retomar.isPending} onPausar={() => p.run(() => m.pausar.mutateAsync(os.id), 'Atendimento pausado.')} onRetomar={() => p.run(() => m.retomar.mutateAsync(os.id), 'Atendimento retomado.')} /> : null}
+      {emAndamento ? <BarraTempo os={os} ocupado={m.pausar.isPending || m.retomar.isPending} onPausar={(motivo) => p.run(() => m.pausar.mutateAsync({ id: os.id, motivo }), 'Atendimento pausado.')} onRetomar={() => p.run(() => m.retomar.mutateAsync(os.id), 'Atendimento retomado.')} /> : null}
 
       {etapa === 1 ? <>
         <Titulo>1. Identificação do atendimento</Titulo>
@@ -138,20 +167,30 @@ export function FluxoAtendimento(p: Props) {
       {etapa === 2 ? <>
         <Titulo>2. Início do atendimento</Titulo>
         {!os.usa_fluxo ? <>
-          <Texto muted>Ao iniciar, registramos a data e a hora, a O.S. passa para "Em atendimento" e o contador começa. Ele continua correndo mesmo com o app fechado ou o celular bloqueado.</Texto>
-          <Chip rotulo={usarLoc ? '✔ Registrar minha localização (o aparelho pede autorização)' : 'Não registrar localização'} ativo={usarLoc} onPress={() => setUsarLoc(!usarLoc)} />
-          <Botao titulo="Iniciar atendimento" onPress={iniciar} carregando={m.iniciar.isPending} style={{ minHeight: 64 }} testID="iniciar-atendimento" />
+          <Seletor rotulo="Controle de horas" titulo="Controle de horas" opcoes={OPCOES_HORAS} valor={modoLocal} onChange={(v) => v && setModoLocal(v as typeof os.modo_horas)} testID="sel-modo-horas-inicial" />
+          {modoLocal === 'automatico' ? <>
+            <Texto muted>Ao iniciar, registramos a data e a hora, a O.S. passa para "Em atendimento" e o contador começa. Ele continua correndo mesmo com o app fechado ou o celular bloqueado.</Texto>
+            <Chip rotulo={usarLoc ? '✔ Registrar minha localização (o aparelho pede autorização)' : 'Não registrar localização'} ativo={usarLoc} onPress={() => setUsarLoc(!usarLoc)} />
+            <Botao titulo="Iniciar atendimento" onPress={iniciar} carregando={m.iniciar.isPending} style={{ minHeight: 64 }} testID="iniciar-atendimento" />
+          </> : <EditorHoras key={modoLocal} os={os} pausas={pausas} modoInicial={modoLocal} onFeito={() => { setEtapaS(3); m.etapa.mutate({ id: os.id, etapa: 3 }); }} />}
+          {nav}
         </> : <>
-          <Cartao>
-            <Texto>Iniciado em {fmt(os.iniciado_em)}</Texto>
-            <Texto muted>{os.loc_inicio ? `Localização registrada (${os.loc_inicio.lat.toFixed(5)}, ${os.loc_inicio.lng.toFixed(5)})` : 'Localização não registrada'}</Texto>
-            <Botao titulo="Corrigir horário de início" variante="secundario" onPress={() => iniciaEdicao('iniciado_em')} style={{ minHeight: 44, marginTop: 6 }} />
+          <Cartao testID="resumo-inicio">
+            <Texto style={{ fontWeight: '700' }}>{OPCOES_HORAS.find((o) => o.id === os.modo_horas)?.rotulo}</Texto>
+            {os.modo_horas === 'sem' ? <Texto muted>Sem registro de horas nesta O.S.</Texto> : null}
+            {os.modo_horas === 'manual_total' ? <Texto>Horas informadas: {os.horas_manual_seg != null ? fmtHoras(os.horas_manual_seg) : '—'}</Texto> : null}
+            {os.modo_horas !== 'sem' && os.modo_horas !== 'manual_total' ? <>
+              <Texto>Iniciado em {fmt(os.iniciado_em)}</Texto>
+              <Texto muted>{os.loc_inicio ? `Localização registrada (${os.loc_inicio.lat.toFixed(5)}, ${os.loc_inicio.lng.toFixed(5)})` : 'Localização não registrada'}</Texto>
+              {os.modo_horas === 'automatico' ? <Botao titulo="Corrigir horário de início" variante="secundario" onPress={() => iniciaEdicao('iniciado_em')} style={{ minHeight: 44, marginTop: 6 }} /> : null}
+            </> : null}
+            {podeEditarHoras ? <Botao titulo="Editar horas" variante="secundario" onPress={() => setEditandoHoras(true)} style={{ minHeight: 44, marginTop: 6 }} testID="editar-horas" /> : null}
+            {os.modo_horas === 'automatico' && !os.iniciado_em ? <Botao titulo="Iniciar atendimento" onPress={iniciar} carregando={m.iniciar.isPending} testID="iniciar-atendimento" /> : null}
           </Cartao>
+          {editandoHoras ? <EditorHoras os={os} pausas={pausas} modoInicial={os.modo_horas} onFeito={() => setEditandoHoras(false)} onCancelar={() => setEditandoHoras(false)} /> : null}
           {ajusteForm}{historicoAjustes}{nav}
         </>}
-        {!['aguardando_finalizacao'].includes(os.status) ? <><Texto style={{ fontWeight: '700' }}>Outras situações</Texto><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {proximosStatus(os.status).filter((s) => !['concluida', 'aguardando_finalizacao', 'em_atendimento'].includes(s)).map((s) => <Chip key={s} rotulo={ROTULO_STATUS[s]} onPress={() => p.run(() => m.status.mutateAsync({ id: os.id, para: s as StatusOs }), `Status: ${ROTULO_STATUS[s]}`)} />)}</View></> : null}
-        {!os.usa_fluxo ? nav : null}
+        {!['aguardando_finalizacao'].includes(os.status) ? <><Seletor rotulo="Outras situações" titulo="Alterar status" placeholder="Alterar status da O.S." valor={null} opcoes={proximosStatus(os.status).filter((s) => !['concluida', 'aguardando_finalizacao', 'em_atendimento', 'pausada'].includes(s)).map((s) => ({ id: s, rotulo: ROTULO_STATUS[s] }))} onChange={(s) => { if (s) p.run(() => m.status.mutateAsync({ id: os.id, para: s as StatusOs }), `Status: ${ROTULO_STATUS[s as StatusOs]}`); }} testID="sel-status" /></> : null}
       </> : null}
 
       {etapa === 3 ? <><Titulo>3. Fotos antes do serviço</Titulo><Texto muted>Registre as condições iniciais do equipamento.{entrada.fotos_obrigatorias ? ' (Obrigatório nesta empresa.)' : ''}</Texto><FotosFase osId={os.id} fase="antes" midias={midias} editavel />{nav}</> : null}
@@ -168,10 +207,8 @@ export function FluxoAtendimento(p: Props) {
         <Campo rotulo="Recomendações ao cliente" value={campos.recomendacoes} onChangeText={(v) => editar({ recomendacoes: v })} multiline />
         <Campo rotulo="Serviços adicionais identificados" value={campos.servicos_adicionais} onChangeText={(v) => editar({ servicos_adicionais: v })} multiline />
         <Campo rotulo="Relatório técnico" value={campos.relatorio} onChangeText={(v) => editar({ relatorio: v })} multiline testID="os-relatorio" />
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <View style={{ flex: 1 }}><Campo rotulo="Km rodados" value={campos.km} onChangeText={(v) => editar({ km: v })} keyboardType="decimal-pad" /></View>
-          <View style={{ flex: 1 }}><Campo rotulo="Deslocamento (min)" value={campos.deslocamento_min} onChangeText={(v) => editar({ deslocamento_min: v })} keyboardType="number-pad" /></View>
-        </View>
+        <Campo rotulo="Deslocamento (min)" value={campos.deslocamento_min} onChangeText={(v) => editar({ deslocamento_min: v })} keyboardType="number-pad" />
+        <DeslocamentoKm os={os} deslocamentos={data.deslocamentos} empresaId={empresa!.id} />
         <Campo rotulo="Garantia (dias)" value={campos.garantia_dias} onChangeText={(v) => editar({ garantia_dias: v })} keyboardType="number-pad" />
         <Titulo>Valores</Titulo>
         <SeletorItens itens={itens} onChange={setItens} />
@@ -185,22 +222,33 @@ export function FluxoAtendimento(p: Props) {
       {etapa === 6 ? <>
         <Titulo>6. Encerramento do atendimento</Titulo>
         {!os.usa_fluxo ? <Erro mensagem="Inicie o atendimento (etapa 2) antes de encerrar." /> : null}
-        {os.usa_fluxo && !os.encerrado_em ? <>
-          <Texto muted>Ao encerrar, registramos o horário de término, calculamos o tempo trabalhado (descontando as pausas) e a O.S. passa para "Aguardando finalização".</Texto>
+        {os.usa_fluxo && os.modo_horas === 'automatico' && os.iniciado_em && !os.encerrado_em ? <>
+          <Texto muted>Ao encerrar, registramos o horário de término, calculamos o tempo trabalhado (descontando as pausas) e a O.S. passa para "Aguardando finalização". Pode encerrar mesmo com o atendimento pausado.</Texto>
           <Botao titulo="Encerrar atendimento" onPress={encerrar} carregando={m.encerrar.isPending} style={{ minHeight: 64 }} testID="encerrar-atendimento" />
         </> : null}
-        {os.encerrado_em ? <Cartao testID="resumo-horas">
+        {os.usa_fluxo && os.modo_horas === 'sem' ? <Cartao testID="resumo-horas"><Texto style={{ fontWeight: '800' }}>Sem controle de horas</Texto><Texto muted>Nenhuma hora será registrada nesta O.S. Você pode seguir para a revisão.</Texto>{podeEditarHoras ? <Botao titulo="Editar horas" variante="secundario" onPress={() => setEditandoHoras(true)} style={{ minHeight: 44 }} /> : null}</Cartao> : null}
+        {(os.encerrado_em || os.modo_horas === 'manual_total') && os.modo_horas !== 'sem' ? <Cartao testID="resumo-horas">
           <Texto style={{ fontWeight: '800' }}>Resumo das horas trabalhadas</Texto>
-          <Texto>Início: {fmt(os.iniciado_em)}</Texto><Texto>Término: {fmt(os.encerrado_em)}</Texto>
-          <Texto>Pausas: {pausas.length} · {formatDuracaoCurta(resumo?.pausa_seg ?? os.pausa_total_seg)}</Texto>
-          <Texto style={{ fontWeight: '800', fontSize: 20 }}>Total trabalhado: {formatDuracao(resumo?.trabalhado_seg ?? tempoSeg)}</Texto>
-          {pausas.map((x) => <Texto key={x.id} muted>Pausa {hora(x.inicio)} → {hora(x.fim)}</Texto>)}
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
-            <Botao titulo="Corrigir início" variante="secundario" onPress={() => iniciaEdicao('iniciado_em')} style={{ flex: 1, minHeight: 44 }} />
-            <Botao titulo="Corrigir término" variante="secundario" onPress={() => iniciaEdicao('encerrado_em')} style={{ flex: 1, minHeight: 44 }} />
+          {os.modo_horas !== 'manual_total' ? <>
+            <Texto>Início: {fmt(os.iniciado_em)}</Texto><Texto>Término: {fmt(os.encerrado_em)}</Texto>
+            <Texto>Tempo total decorrido: {formatDuracao(decorridoSeg(os, Date.now()) ?? 0)}</Texto>
+            <Texto>Pausas: {pausas.length} · {formatDuracaoCurta(resumo?.pausa_seg ?? os.pausa_total_seg)}</Texto>
+          </> : <Texto muted>Horas informadas manualmente.</Texto>}
+          <Texto style={{ fontWeight: '800', fontSize: 20 }} testID="total-trabalhado">Total trabalhado: {formatDuracao(resumo?.trabalhado_seg ?? efSeg ?? 0)}{efSeg ? ` (${(Math.round(efSeg / 36) / 100).toLocaleString('pt-BR')} h)` : ''}</Texto>
+          {vHora && efSeg ? <Texto muted>Mão de obra: {formatBRL(valorMaoObra(efSeg, Number(vHora)))} (hora técnica {formatBRL(Number(vHora))})</Texto> : null}
+          {pausas.map((x) => <View key={x.id} style={{ gap: 4 }}><Texto muted>Pausa {hora(x.inicio)} → {hora(x.fim)}{x.motivo ? ` · ${x.motivo}` : ''}</Texto>
+            {podeEditarHoras && x.fim && editPausa !== x.id ? <Botao titulo="Editar pausa" variante="secundario" onPress={() => setEditPausa(x.id)} style={{ minHeight: 36 }} /> : null}
+            {editPausa === x.id ? <EditorPausa pausa={x} exigeJust={emp?.exigir_justificativa ?? true} onFeito={() => setEditPausa(null)} /> : null}</View>)}
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
+            {os.modo_horas !== 'manual_total' ? <><Botao titulo="Corrigir início" variante="secundario" onPress={() => iniciaEdicao('iniciado_em')} style={{ flex: 1, minHeight: 44 }} />
+            <Botao titulo="Corrigir término" variante="secundario" onPress={() => iniciaEdicao('encerrado_em')} style={{ flex: 1, minHeight: 44 }} /></> : null}
+            {podeEditarHoras ? <Botao titulo="Editar horas" variante="secundario" onPress={() => setEditandoHoras(true)} style={{ flex: 1, minHeight: 44 }} testID="editar-horas" /> : null}
           </View>
         </Cartao> : null}
-        {ajusteForm}{historicoAjustes}{nav}
+        {editandoHoras ? <EditorHoras os={os} pausas={pausas} modoInicial={os.modo_horas} onFeito={() => setEditandoHoras(false)} onCancelar={() => setEditandoHoras(false)} /> : null}
+        {ajusteForm}{historicoAjustes}
+        {linhaDoTempo}
+        {nav}
       </> : null}
 
       {etapa === 7 ? <>
@@ -208,8 +256,8 @@ export function FluxoAtendimento(p: Props) {
         <Cartao testID="revisao">
           <Texto style={{ fontWeight: '800' }}>O.S. #{os.numero} — {os.clientes.nome}</Texto>
           <Texto muted>Equipamento: {eq ?? '—'}</Texto><Texto muted>Técnico: {tecnico}</Texto>
-          <Texto muted>Início: {fmt(os.iniciado_em)} · Término: {fmt(os.encerrado_em)}</Texto>
-          <Texto style={{ fontWeight: '700' }}>Tempo total trabalhado: {formatDuracao(tempoSeg)}</Texto>
+          {os.iniciado_em && os.modo_horas !== 'manual_total' ? <Texto muted>Início: {fmt(os.iniciado_em)} · Término: {fmt(os.encerrado_em)}</Texto> : null}
+          {efSeg != null ? <Texto style={{ fontWeight: '700' }}>Tempo total trabalhado: {formatDuracao(efSeg)}</Texto> : <Texto muted>Horas não registradas.</Texto>}{kmSoma > 0 && os.modo_km !== 'sem' ? <Texto muted>Quilometragem: {kmSoma.toLocaleString('pt-BR')} km</Texto> : null}
         </Cartao>
         <Cartao>
           <Texto style={{ fontWeight: '700' }}>Diagnóstico</Texto><Texto>{campos.diagnostico || '—'}</Texto>
@@ -242,7 +290,7 @@ export function FluxoAtendimento(p: Props) {
         <Campo rotulo="Primeiro vencimento (AAAA-MM-DD)" value={p.venc} onChangeText={p.setVenc} />
         <Campo rotulo="Número de parcelas" value={p.parcelas} onChangeText={p.setParcelas} keyboardType="number-pad" />
         <Texto style={{ fontWeight: '700' }}>Forma de pagamento prevista</Texto>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{FORMAS.map(([i, n]) => <Chip key={i} rotulo={n} ativo={p.forma === i} onPress={() => p.setForma(i)} />)}</View>
+        <Seletor rotulo="Forma de pagamento" opcoes={FORMAS.map(([i, n]) => ({ id: i, rotulo: n }))} valor={p.forma} onChange={(v) => p.setForma(v ?? 'pix')} />
         <Botao titulo="Finalizar O.S." onPress={p.onFinalizar} carregando={p.finalizando} desabilitado={pendencias.length > 0} />
         {nav}
       </> : null}

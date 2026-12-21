@@ -7,10 +7,13 @@ import { itensParaRpc } from '../../components/SeletorItens';
 import type { StatusOs } from '../os';
 
 export type Os = { id: string; numero: number; cliente_id: string; equipamento_id: string | null; endereco_id: string | null; tipo_id: string | null; categoria_id: string | null; tecnico_id: string | null; status: StatusOs; prioridade: string; descricao: string | null; defeito: string | null; diagnostico: string | null; servico: string | null; relatorio: string | null; recomendacoes: string | null; previsto_em: string | null; iniciado_em: string | null; finalizado_em: string | null; garantia_dias: number | null; desconto: number; forma_pagamento: string | null; condicoes_pagamento: string | null; km: number | null; deslocamento_min: number | null; assinatura_cliente_path: string | null; assinatura_tecnico_path: string | null; criado_em: string;
+  modo_horas: 'automatico' | 'manual_horarios' | 'manual_total' | 'sem'; horas_manual_seg: number | null; modo_km: 'inicial_final' | 'total' | 'sem'; valor_hora: number | null; valor_km: number | null; cobrar_hora: boolean | null; cobrar_km: boolean | null; orcamento_id: string | null;
   usa_fluxo: boolean; encerrado_em: string | null; pausado_em: string | null; pausa_total_seg: number; etapa_atual: number; loc_inicio: { lat: number; lng: number; em: string } | null;
   obs_iniciais: string | null; pecas_trocadas: string | null; materiais_usados: string | null; obs_tecnicas: string | null; servicos_adicionais: string | null;
   assinatura_cliente_em: string | null; assinatura_tecnico_em: string | null; versao: number };
-export type Pausa = { id: string; inicio: string; fim: string | null };
+export type Pausa = { id: string; inicio: string; fim: string | null; motivo: string | null; user_id: string | null };
+export type Alteracao = { id: string; campo: string; antes: string | null; depois: string | null; justificativa: string | null; em: string; user_id: string | null };
+export type Deslocamento = { id: string; veiculo: string | null; km_ini: number | null; km_fim: number | null; km_total: number };
 export type Ajuste = { id: string; campo: string; antes: string | null; depois: string; justificativa: string; em: string };
 
 export function useListaOs(status: string | null, busca: string) {
@@ -34,15 +37,17 @@ export function useOs(id?: string) {
   return useQuery({
     queryKey: ['os', id], enabled: !!id,
     queryFn: async () => {
-      const [o, it, tot, hist, mid, pa, aj, ver] = await Promise.all([
+      const [o, it, tot, hist, mid, pa, aj, ver, alt, des] = await Promise.all([
         supabase.from('ordens_servico').select('*, clientes(id,nome,whatsapp), equipamentos(nome,marca,modelo)').eq('id', id!).single(),
         supabase.from('os_itens').select('*').eq('os_id', id!).order('criado_em'),
         supabase.from('os_totais').select('*').eq('os_id', id!).single(),
         supabase.from('os_historico').select('*').eq('os_id', id!).order('em', { ascending: false }),
         supabase.from('os_midias').select('*').eq('os_id', id!).order('criado_em'),
-        supabase.from('os_pausas').select('id,inicio,fim').eq('os_id', id!).order('inicio'),
+        supabase.from('os_pausas').select('id,inicio,fim,motivo,user_id').eq('os_id', id!).order('inicio'),
         supabase.from('os_ajustes_tempo').select('id,campo,antes,depois,justificativa,em').eq('os_id', id!).order('em', { ascending: false }),
         supabase.from('os_versoes').select('id,versao,motivo,em').eq('os_id', id!).order('versao', { ascending: false }),
+        supabase.from('os_alteracoes').select('id,campo,antes,depois,justificativa,em,user_id').eq('os_id', id!).order('em', { ascending: false }),
+        supabase.from('os_deslocamentos').select('id,veiculo,km_ini,km_fim,km_total').eq('os_id', id!).order('criado_em'),
       ]);
       if (o.error) throw o.error;
       const osd = o.data as any;
@@ -56,7 +61,7 @@ export function useOs(id?: string) {
         conta = c.data;
         if (conta) conta.parcelas = [...(conta.parcelas ?? [])].sort((a: any, b: any) => a.numero - b.numero);
       }
-      return { os: o.data as any as Os & { clientes: { id: string; nome: string; whatsapp: string | null }; equipamentos: { nome: string; marca: string | null; modelo: string | null } | null }, itens: (it.data ?? []) as any[], totais: tot.data as any, historico: (hist.data ?? []) as any[], midias: (mid.data ?? []) as any[], conta, pausas: (pa.data ?? []) as Pausa[], ajustes: (aj.data ?? []) as Ajuste[], versoes: (ver.data ?? []) as { id: string; versao: number; motivo: string; em: string }[], tipo: (tp.data as any)?.nome as string | undefined, endereco: en.data as { logradouro: string | null; numero: string | null; complemento: string | null; bairro: string | null; cidade: string | null; uf: string | null } | null };
+      return { os: o.data as any as Os & { clientes: { id: string; nome: string; whatsapp: string | null }; equipamentos: { nome: string; marca: string | null; modelo: string | null } | null }, itens: (it.data ?? []) as any[], totais: tot.data as any, historico: (hist.data ?? []) as any[], midias: (mid.data ?? []) as any[], conta, pausas: (pa.data ?? []) as Pausa[], ajustes: (aj.data ?? []) as Ajuste[], alteracoes: (alt.data ?? []) as Alteracao[], deslocamentos: ((des.data ?? []) as any[]).map((d) => ({ ...d, km_ini: d.km_ini === null ? null : Number(d.km_ini), km_fim: d.km_fim === null ? null : Number(d.km_fim), km_total: Number(d.km_total) })) as Deslocamento[], versoes: (ver.data ?? []) as { id: string; versao: number; motivo: string; em: string }[], tipo: (tp.data as any)?.nome as string | undefined, endereco: en.data as { logradouro: string | null; numero: string | null; complemento: string | null; bairro: string | null; cidade: string | null; uf: string | null } | null };
     },
   });
 }
@@ -119,11 +124,32 @@ export function useOsMutations() {
       mutationFn: async ({ id, lat, lng }: { id: string; lat?: number | null; lng?: number | null }) => {
         const { error } = await supabase.rpc('os_iniciar', { p_os: id, p_lat: lat ?? null, p_lng: lng ?? null }); if (error) throw new Error('Não foi possível iniciar o atendimento.');
       }, onSuccess: inval }),
-    pausar: useMutation({ mutationFn: async (id: string) => { const { error } = await supabase.rpc('os_pausar', { p_os: id }); if (error) throw new Error('Não foi possível pausar o atendimento.'); }, onSuccess: inval }),
+    pausar: useMutation({ mutationFn: async (a: string | { id: string; motivo?: string }) => { const x = typeof a === 'string' ? { id: a } : a; const { error } = await supabase.rpc('os_pausar', { p_os: x.id, p_motivo: x.motivo ?? null }); if (error) throw new Error('Não foi possível pausar o atendimento.'); }, onSuccess: inval }),
     retomar: useMutation({ mutationFn: async (id: string) => { const { error } = await supabase.rpc('os_retomar', { p_os: id }); if (error) throw new Error('Não foi possível retomar o atendimento.'); }, onSuccess: inval }),
     encerrar: useMutation({
       mutationFn: async (id: string) => { const { data, error } = await supabase.rpc('os_encerrar', { p_os: id }); if (error) throw new Error(error.message.replace(/^.*?: /, '') || 'Não foi possível encerrar o atendimento.'); return data as { encerrado_em: string; pausa_seg: number; trabalhado_seg: number }; },
       onSuccess: inval }),
+    definirHoras: useMutation({
+      mutationFn: async (a: { id: string; modo: string; inicio?: string | null; fim?: string | null; pausaSeg?: number | null; totalSeg?: number | null; justificativa?: string }) => {
+        const { error } = await supabase.rpc('os_definir_horas', { p_os: a.id, p_modo: a.modo, p_inicio: a.inicio ?? null, p_fim: a.fim ?? null, p_pausa_seg: a.pausaSeg ?? null, p_total_seg: a.totalSeg ?? null, p_justificativa: a.justificativa ?? null });
+        if (error) throw new Error(error.message.replace(/^.*?: /, '') || 'Não foi possível salvar as horas.');
+      }, onSuccess: inval }),
+    editarPausa: useMutation({
+      mutationFn: async (a: { id: string; inicio: string; fim: string; justificativa?: string }) => {
+        const { error } = await supabase.rpc('os_editar_pausa', { p_pausa: a.id, p_inicio: a.inicio, p_fim: a.fim, p_justificativa: a.justificativa ?? null });
+        if (error) throw new Error(error.message.replace(/^.*?: /, '') || 'Não foi possível editar a pausa.');
+      }, onSuccess: inval }),
+    configKm: useMutation({
+      mutationFn: async (a: { id: string; modo_km?: string; valor_hora?: number | null; valor_km?: number | null; cobrar_hora?: boolean | null; cobrar_km?: boolean | null }) => {
+        const { id, ...resto } = a; const { error } = await supabase.from('ordens_servico').update(resto).eq('id', id); if (error) throw new Error('Não foi possível salvar.');
+      }, onSuccess: inval }),
+    salvarDesl: useMutation({
+      mutationFn: async (a: { id?: string; empresa_id: string; os_id: string; veiculo: string | null; km_ini: number | null; km_fim: number | null; km_total: number }) => {
+        const { id, ...row } = a; const r = id ? await supabase.from('os_deslocamentos').update(row).eq('id', id) : await supabase.from('os_deslocamentos').insert(row);
+        if (r.error) throw new Error(/km_ordem/.test(r.error.message) ? 'O KM final não pode ser menor que o KM inicial.' : 'Não foi possível salvar o deslocamento.');
+      }, onSuccess: inval }),
+    excluirDesl: useMutation({
+      mutationFn: async (id: string) => { const { error } = await supabase.from('os_deslocamentos').delete().eq('id', id); if (error) throw new Error('Não foi possível remover o deslocamento.'); }, onSuccess: inval }),
     ajustarTempo: useMutation({
       mutationFn: async ({ id, campo, novo, justificativa }: { id: string; campo: 'iniciado_em' | 'encerrado_em'; novo: string; justificativa: string }) => {
         const { error } = await supabase.rpc('os_ajustar_tempo', { p_os: id, p_campo: campo, p_novo: novo, p_justificativa: justificativa }); if (error) throw new Error(error.message.replace(/^.*?: /, '') || 'Não foi possível corrigir o horário.');

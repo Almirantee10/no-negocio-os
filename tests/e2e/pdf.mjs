@@ -13,7 +13,7 @@ const { data: orc } = await sb.from('orcamentos').select('id,numero').limit(1).s
 const { data: pg } = await sb.from('pagamentos').select('id').limit(1).single();
 const { data: osf } = await sb.from('ordens_servico').select('id,numero').eq('usa_fluxo', true).eq('status', 'concluida').ilike('diagnostico', '%Capacitor queimado%').order('numero', { ascending: false }).limit(1).single();
 { const rf = await call(sb, 'os', osf.id); check(rf.status === 200, 'PDF da O.S. do fluxo gerado'); const tf = await texto(rf.body.url, '/tmp/os-fluxo.pdf');
-  for (const frag of ['Tempo total trabalhado', 'Fotos antes do serviço', 'Fotos depois do serviço', 'Diagnóstico técnico', 'Capacitor queimado', 'Assinaturas', 'Assinado em', 'Técnico responsável']) check(tf.includes(frag), `PDF do fluxo contém "${frag}"`);
+  for (const frag of ['Horas efetivamente trabalhadas', 'Fotos antes do serviço', 'Fotos depois do serviço', 'Diagnóstico técnico', 'Capacitor queimado', 'Assinaturas', 'Assinado em', 'Técnico responsável']) check(tf.includes(frag), `PDF do fluxo contém "${frag}"`);
   execSync('pdftoppm -r 60 -png /tmp/os-fluxo.pdf /tmp/os-fluxo'); }
 let r = await call(sb, 'os', os.id); check(r.status === 200, 'PDF da O.S. gerado'); let t = await texto(r.body.url, '/tmp/os.pdf');
 check(t.includes(`#${os.numero}`) && t.includes('TOTAL'), 'PDF da O.S. contem numero e total');

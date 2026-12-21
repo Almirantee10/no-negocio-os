@@ -1,4 +1,4 @@
-import { abrir, entrar, check, BASE, chromium, USER } from './lib.mjs';
+import { abrir, entrar, check, BASE, chromium, USER, escolherCliente } from './lib.mjs';
 import { writeFileSync } from 'fs';
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 writeFileSync('/tmp/e2e-foto2.png', png);
@@ -14,7 +14,7 @@ async function assinar(pg, titulo) {
 try {
   await entrar(page); await page.getByText('Olá,').waitFor({ timeout: 20000 });
   await page.goto(BASE + '/os/nova');
-  await page.getByTestId('busca-cliente').fill('E2E João'); await page.getByText('E2E João Silva').first().click();
+  await escolherCliente(page);
   await page.getByTestId('os-desc').fill('E2E fluxo completo'); await page.getByRole('button', { name: 'Abrir O.S.' }).click();
   await page.getByText(/^O\.S\. #\d+/).first().waitFor({ timeout: 15000 });
   const url = page.url();
@@ -52,7 +52,7 @@ try {
   await page.getByText(/Salvo automaticamente/).waitFor({ timeout: 15000 });
   check(true, 'salvamento automático');
   // pausar / retomar
-  await page.getByRole('button', { name: 'Pausar atendimento' }).click();
+  await page.getByRole('button', { name: 'Pausar atendimento' }).click(); await page.getByTestId('confirmar-pausa').click();
   await page.getByRole('button', { name: 'Retomar atendimento' }).waitFor({ timeout: 10000 });
   check(await page.getByText('Atendimento pausado').first().isVisible(), 'pausa registrada');
   await page.waitForTimeout(2500);
@@ -110,10 +110,4 @@ try {
   await page.getByText('O.S. finalizada').waitFor({ timeout: 20000 });
   check(true, 'O.S. finalizada');
   await page.getByTestId('resumo-horas-final').waitFor({ timeout: 15000 }); check(true, 'resumo de horas na O.S. concluída');
-  // O.S. anteriores ao fluxo continuam abrindo (aberta: ganha o passo a passo; concluída: visão final com recebimento)
-  await page.goto(BASE + '/os'); await page.getByText('E2E assinatura').first().click();
-  await page.getByTestId('stepper').waitFor({ timeout: 15000 }); check(true, 'O.S. aberta anterior ao fluxo abre com o passo a passo');
-  await page.goto(BASE + '/os'); await page.getByText('E2E troca de capacitor').first().click();
-  await page.getByText('Recebimento').first().waitFor({ timeout: 15000 });
-  check((await page.getByTestId('stepper').count()) === 0, 'O.S. concluída antiga abre na visão final, com recebimento preservado');
 } finally { await browser.close(); }

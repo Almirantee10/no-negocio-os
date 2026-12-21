@@ -1,4 +1,4 @@
-import { abrir, entrar, check, BASE, chromium } from './lib.mjs';
+import { abrir, entrar, check, BASE, chromium, escolherCliente } from './lib.mjs';
 const { browser, page } = await abrir();
 try {
   await entrar(page); await page.getByText('Olá,').waitFor({ timeout: 20000 });
@@ -6,8 +6,7 @@ try {
   await page.getByRole('button', { name: '+ Novo orçamento' }).click();
   await page.getByRole('button', { name: 'Salvar orçamento' }).click();
   check(await page.getByText('Escolha o cliente.').isVisible(), 'valida cliente obrigatorio');
-  await page.getByLabel('Cliente *').fill('E2E João');
-  await page.getByText('E2E João Silva').first().click();
+  await escolherCliente(page);
   await page.getByRole('button', { name: 'Salvar orçamento' }).click();
   check(await page.getByText('Adicione pelo menos um item com descrição.').isVisible(), 'valida itens');
   await page.getByRole('button', { name: '+ Item avulso' }).click();

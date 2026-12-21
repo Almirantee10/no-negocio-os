@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { View } from 'react-native';
 import { useCliente } from '../../src/lib/queries/clientes';
 import { useOsMutations, useTiposECategorias } from '../../src/lib/queries/os';
 import { CampoCliente } from '../../src/components/CampoCliente';
-import { Botao, Cabecalho, Campo, Chip, Erro, Tela, Texto } from '../../src/components/ui';
+import { Botao, Cabecalho, Campo, Erro, Tela } from '../../src/components/ui';
+import { Seletor } from '../../src/components/Seletor';
 
 const PRIORIDADES = [{ id: 'baixa', n: 'Baixa' }, { id: 'normal', n: 'Normal' }, { id: 'alta', n: 'Alta' }, { id: 'urgente', n: 'Urgente' }];
 
@@ -32,13 +32,11 @@ export default function NovaOs() {
     <Tela>
       <Cabecalho titulo="Nova O.S." />
       <CampoCliente valor={clienteAtual} onChange={(c) => { setCliente(c); setEquip(null); setEnd(null); }} />
-      {cd.data?.equipamentos.length ? <><Texto style={{ fontWeight: '700' }}>Equipamento</Texto><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{cd.data.equipamentos.map((e: any) => <Chip key={e.id} rotulo={e.nome} ativo={equip === e.id} onPress={() => setEquip(equip === e.id ? null : e.id)} />)}</View></> : null}
-      {cd.data?.enderecos.length ? <><Texto style={{ fontWeight: '700' }}>Endereço do atendimento</Texto><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{cd.data.enderecos.map((e: any) => <Chip key={e.id} rotulo={e.rotulo || e.logradouro || 'Endereço'} ativo={end === e.id} onPress={() => setEnd(end === e.id ? null : e.id)} />)}</View></> : null}
-      <Texto style={{ fontWeight: '700' }}>Tipo de atendimento</Texto>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{tc.data?.tipos.map((t) => <Chip key={t.id} rotulo={t.nome} ativo={tipo === t.id} onPress={() => setTipo(tipo === t.id ? null : t.id)} />)}</View>
-      {tc.data?.categorias.length ? <><Texto style={{ fontWeight: '700' }}>Categoria do serviço</Texto><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{tc.data.categorias.map((t) => <Chip key={t.id} rotulo={t.nome} ativo={cat === t.id} onPress={() => setCat(cat === t.id ? null : t.id)} />)}</View></> : null}
-      <Texto style={{ fontWeight: '700' }}>Prioridade</Texto>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{PRIORIDADES.map((p) => <Chip key={p.id} rotulo={p.n} ativo={prio === p.id} onPress={() => setPrio(p.id)} />)}</View>
+      {cd.data?.equipamentos.length ? <Seletor rotulo="Equipamento" opcoes={cd.data.equipamentos.map((e: any) => ({ id: e.id, rotulo: e.nome, sub: [e.marca, e.modelo].filter(Boolean).join(' ') }))} valor={equip} onChange={setEquip} placeholder="Selecionar equipamento" testID="sel-equip" /> : null}
+      {cd.data?.enderecos.length ? <Seletor rotulo="Endereço do atendimento" opcoes={cd.data.enderecos.map((e: any) => ({ id: e.id, rotulo: e.rotulo || e.logradouro || 'Endereço', sub: e.logradouro }))} valor={end} onChange={setEnd} placeholder="Selecionar endereço" /> : null}
+      <Seletor rotulo="Tipo de atendimento" opcoes={(tc.data?.tipos ?? []).map((x) => ({ id: x.id, rotulo: x.nome }))} valor={tipo} onChange={setTipo} placeholder="Selecionar tipo" carregando={tc.isLoading} testID="sel-tipo" onNovo={() => router.push('/cadastros/tipos')} rotuloNovo="Cadastrar novo tipo" />
+      {tc.data?.categorias.length ? <Seletor rotulo="Categoria do serviço" opcoes={tc.data.categorias.map((x) => ({ id: x.id, rotulo: x.nome }))} valor={cat} onChange={setCat} placeholder="Selecionar categoria" /> : null}
+      <Seletor rotulo="Prioridade" opcoes={PRIORIDADES.map((x) => ({ id: x.id, rotulo: x.n }))} valor={prio} onChange={(v) => setPrio(v ?? 'normal')} testID="sel-prio" />
       <Campo rotulo="O que o cliente pediu? *" value={descricao} onChangeText={setDescricao} multiline testID="os-desc" />
       <Campo rotulo="Defeito informado" value={defeito} onChangeText={setDefeito} multiline />
       {erro ? <Erro mensagem={erro} /> : null}

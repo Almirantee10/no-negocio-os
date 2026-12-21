@@ -1,4 +1,4 @@
-import { abrir, entrar, check, BASE, concluirNoFluxo } from './lib.mjs';
+import { abrir, entrar, check, BASE, concluirNoFluxo, escolherCliente } from './lib.mjs';
 import { writeFileSync } from 'fs';
 const { browser, page } = await abrir();
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
@@ -9,8 +9,7 @@ try {
   await page.goto(BASE + '/os/nova');
   await page.getByRole('button', { name: 'Abrir O.S.' }).click();
   check(await page.getByText('Escolha o cliente.').isVisible(), 'valida cliente obrigatorio');
-  await page.getByTestId('busca-cliente').fill('E2E João');
-  await page.getByText('E2E João Silva').first().click();
+  await escolherCliente(page);
   await page.getByTestId('os-desc').fill('E2E troca de capacitor');
   await page.getByRole('button', { name: 'Abrir O.S.' }).click();
   await page.getByText(/^O\.S\. #\d+/).first().waitFor({ timeout: 15000 });

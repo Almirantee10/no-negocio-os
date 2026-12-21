@@ -1,13 +1,13 @@
 import { createRequire } from 'module'; const require = createRequire(import.meta.url);
 import { readFileSync } from 'fs';
-import { abrir, entrar, check, BASE, USER, concluirNoFluxo, assinarEm } from './lib.mjs';
+import { abrir, entrar, check, BASE, USER, concluirNoFluxo, assinarEm, escolherCliente } from './lib.mjs';
 const { createClient } = require('@supabase/supabase-js');
 const env = Object.fromEntries(readFileSync('.env.local', 'utf8').split('\n').filter(Boolean).map((l) => l.split(/=(.*)/s).slice(0, 2)));
 const { browser, page } = await abrir();
 try {
   await entrar(page); await page.getByText('Olá,').waitFor({ timeout: 20000 });
   await page.goto(BASE + '/os/nova');
-  await page.getByTestId('busca-cliente').fill('E2E João'); await page.getByText('E2E João Silva').first().click();
+  await escolherCliente(page);
   await page.getByTestId('os-desc').fill('E2E versões'); await page.getByRole('button', { name: 'Abrir O.S.' }).click();
   await page.getByText(/^O\.S\. #\d+/).first().waitFor({ timeout: 15000 });
   const url = page.url(); const id = url.split('/').pop();

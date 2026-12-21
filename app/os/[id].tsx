@@ -9,7 +9,7 @@ import { whatsappLink } from '../../src/lib/schemas/cliente';
 import { SeletorItens } from '../../src/components/SeletorItens';
 import { AntesDepois } from '../../src/components/FotosFase';
 import { FluxoAtendimento, type Campos } from '../../src/components/FluxoAtendimento';
-import { formatDuracao, tempoTrabalhadoSeg } from '../../src/lib/fluxo';
+import { formatDuracao, formatDuracaoCurta, horasEfetivasSeg, kmTotal } from '../../src/lib/fluxo';
 import { Recebimento, FORMAS } from '../../src/components/Recebimento';
 import { AcoesPdf } from '../../src/components/AcoesPdf';
 import { BotaoExcluir } from '../../src/components/BotaoExcluir';
@@ -62,7 +62,7 @@ export default function OsDetalhe() {
 
   if (isLoading) return <Tela><Cabecalho titulo="O.S." /><Carregando /></Tela>;
   if (error || !data) return <Tela><Cabecalho titulo="O.S." /><Erro mensagem="Não foi possível carregar a O.S." onTentar={() => refetch()} /></Tela>;
-  const { os, midias, historico, conta, versoes } = data; const final = os.status === 'concluida' || os.status === 'cancelada'; const t = totalItens(itens, parseBRL(desconto));
+  const { os, midias, historico, conta, versoes, deslocamentos } = data; const final = os.status === 'concluida' || os.status === 'cancelada'; const t = totalItens(itens, parseBRL(desconto));
   const run = async (fn: () => Promise<unknown>, ok?: string) => { setErro(null); setMsg(null); try { await fn(); if (ok) setMsg(ok); } catch (e: any) { setErro(e.message); } };
 
   async function finalizar() {
@@ -99,7 +99,7 @@ export default function OsDetalhe() {
       </> : <>
         <AcoesPdf tipo="os" id={os.id} rotulo={`Ordem de serviço #${os.numero} - ${empresa?.nome ?? ''}`} whatsapp={os.clientes.whatsapp} />
         {msg ? <Sucesso mensagem={msg} /> : null}{erro ? <Erro mensagem={erro} /> : null}
-        {os.usa_fluxo ? <Cartao testID="resumo-horas-final"><Texto style={{ fontWeight: '700' }}>Atendimento</Texto><Texto muted>Início {fmt(os.iniciado_em)} · Término {fmt(os.encerrado_em)}</Texto><Texto>Tempo trabalhado: {formatDuracao(tempoTrabalhadoSeg(os, Date.now()))}</Texto></Cartao> : null}
+        {os.usa_fluxo && os.modo_horas !== 'sem' ? <Cartao testID="resumo-horas-final"><Texto style={{ fontWeight: '700' }}>Atendimento</Texto>{os.modo_horas !== 'manual_total' ? <Texto muted>Início {fmt(os.iniciado_em)} · Término {fmt(os.encerrado_em)}</Texto> : null}{horasEfetivasSeg(os, Date.now()) != null ? <Texto>Tempo trabalhado: {formatDuracao(horasEfetivasSeg(os, Date.now())!)}{os.modo_horas !== 'manual_total' && os.pausa_total_seg ? ` · pausas ${formatDuracaoCurta(os.pausa_total_seg)}` : ''}</Texto> : null}{kmTotal(deslocamentos) > 0 && os.modo_km !== 'sem' ? <Texto muted>Quilometragem: {kmTotal(deslocamentos).toLocaleString('pt-BR')} km</Texto> : null}</Cartao> : null}
         <Titulo>Diagnóstico e execução</Titulo>
         {[['Defeito encontrado', campos.defeito], ['Diagnóstico técnico', campos.diagnostico], ['Serviço executado', campos.servico], ['Peças substituídas', campos.pecas_trocadas], ['Materiais utilizados', campos.materiais_usados], ['Observações técnicas', campos.obs_tecnicas], ['Recomendações', campos.recomendacoes], ['Serviços adicionais', campos.servicos_adicionais], ['Relatório técnico', campos.relatorio]].filter(([, v]) => v).map(([k, v]) => <Cartao key={k}><Texto muted>{k}</Texto><Texto>{v}</Texto></Cartao>)}
         <Titulo>Valores</Titulo>

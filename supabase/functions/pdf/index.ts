@@ -83,6 +83,7 @@ Deno.serve(async (req) => {
     if (!o) return json({ erro: 'sem acesso' }, 403);
     const { data: emp } = await user.from('empresas').select('*').eq('id', o.empresa_id).single();
     const { data: itens } = await user.from('os_itens').select('tipo,descricao,qtd,valor_unit').eq('os_id', o.id).order('criado_em');
+    const { data: desl } = await user.from('os_deslocamentos').select('veiculo,km_ini,km_fim,km_total').eq('os_id', o.id).order('criado_em');
     const { data: midias } = await user.from('os_midias').select('path,fase,tipo,legenda,criado_em').eq('os_id', o.id).eq('tipo', 'foto').order('criado_em');
     empresaId = o.empresa_id; nome = `os-${o.numero}`;
     // Baixa arquivos somente de caminhos da propria empresa (os caminhos vem de linhas ja liberadas pela RLS).
@@ -97,11 +98,25 @@ Deno.serve(async (req) => {
     if (o.equipamentos) doc.linha(`Equipamento: ${o.equipamentos.nome} ${o.equipamentos.marca ?? ''} ${o.equipamentos.modelo ?? ''}`);
     doc.linha(`Técnico responsável: ${emp.responsavel ?? '—'}`);
     doc.linha(`Data do atendimento: ${data(o.iniciado_em ?? o.criado_em)}`);
-    if (o.usa_fluxo && o.iniciado_em) {
-      const fim = o.encerrado_em ? new Date(o.encerrado_em).getTime() : Date.now();
-      doc.linha(`Início: ${dh(o.iniciado_em)}  ·  Término: ${dh(o.encerrado_em)}  ·  Tempo total trabalhado: ${hm((fim - new Date(o.iniciado_em).getTime()) / 1000 - (o.pausa_total_seg ?? 0))}`, { b: true });
-      if (o.pausa_total_seg) doc.linha(`Pausas descontadas: ${hm(o.pausa_total_seg)}`, { cor: 0.35 });
-    } else doc.linha(`Início: ${dh(o.iniciado_em)} · Conclusão: ${dh(o.finalizado_em)}`);
+    const mh = o.modo_horas ?? 'automatico'; const itensL = itens ?? [];
+    const fim = o.encerrado_em ? new Date(o.encerrado_em).getTime() : null;
+    const decorrido = o.iniciado_em && fim ? (fim - new Date(o.iniciado_em).getTime()) / 1000 : null;
+    const efetivas = mh === 'manual_total' ? o.horas_manual_seg : mh === 'sem' || decorrido === null ? null : Math.max(0, decorrido - (o.pausa_total_seg ?? 0));
+    if (o.usa_fluxo && emp.pdf_mostrar_horas !== false && mh !== 'sem' && efetivas) {
+      if (mh !== 'manual_total' && o.iniciado_em) {
+        doc.linha(`Início: ${dh(o.iniciado_em)}  ·  Término: ${dh(o.encerrado_em)}`, { b: true });
+        doc.linha(`Tempo total decorrido: ${hm(decorrido!)}${o.pausa_total_seg ? `  ·  Pausas: ${hm(o.pausa_total_seg)}` : ''}`);
+      }
+      doc.linha(`Horas efetivamente trabalhadas: ${hm(efetivas)}${mh === 'manual_total' ? ' (informado manualmente)' : ''}`, { b: true });
+      const mo = itensL.find((i: any) => i.descricao === 'Mão de obra (horas trabalhadas)');
+      if (mo) doc.linha(`Valor da hora técnica: ${brl(mo.valor_unit)}  ·  Mão de obra: ${brl(Number(mo.qtd) * Number(mo.valor_unit))}`);
+    } else if (o.iniciado_em || o.finalizado_em) doc.linha(`Início: ${dh(o.iniciado_em)} · Conclusão: ${dh(o.finalizado_em)}`);
+    if (o.modo_km !== 'sem' && emp.pdf_mostrar_km !== false && (desl ?? []).length) {
+      for (const d of desl!) doc.linha(`${d.veiculo ? d.veiculo + ' · ' : ''}${d.km_ini != null ? `KM inicial: ${Number(d.km_ini).toLocaleString('pt-BR')}  ·  KM final: ${Number(d.km_fim).toLocaleString('pt-BR')}  ·  ` : ''}Percorrido: ${Number(d.km_total).toLocaleString('pt-BR')} km`);
+      const tk = desl!.reduce((a: number, d: any) => a + Number(d.km_total), 0);
+      const dl = itensL.find((i: any) => i.descricao === 'Deslocamento (km percorridos)');
+      doc.linha(`Total de quilômetros percorridos: ${tk.toLocaleString('pt-BR')} km${dl ? `  ·  Valor por km: ${brl(dl.valor_unit)}  ·  Deslocamento: ${brl(Number(dl.qtd) * Number(dl.valor_unit))}` : ''}`, { b: true });
+    }
     doc.linha(`Status: ${o.status}`); doc.esp();
     for (const [r, v] of [['Solicitação', o.descricao], ['Observações iniciais', o.obs_iniciais], ['Defeito', o.defeito], ['Diagnóstico técnico', o.diagnostico], ['Serviços realizados', o.servico], ['Peças substituídas', o.pecas_trocadas], ['Materiais utilizados', o.materiais_usados], ['Observações técnicas', o.obs_tecnicas], ['Relatório técnico', o.relatorio], ['Serviços adicionais identificados', o.servicos_adicionais], ['Recomendações', o.recomendacoes]] as const) if (v) { doc.linha(r, { b: true }); doc.linha(String(v)); doc.esp(4); }
     doc.regua(); doc.tabela(itens ?? []);

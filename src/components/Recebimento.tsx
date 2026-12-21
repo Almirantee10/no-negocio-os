@@ -3,7 +3,8 @@ import { View } from 'react-native';
 import { useOsMutations } from '../lib/queries/os';
 import { formatBRL, parseBRL } from '../lib/money';
 import { AcoesPdf } from './AcoesPdf';
-import { Botao, Campo, Cartao, Chip, Erro, Sucesso, Texto } from './ui';
+import { Botao, Campo, Cartao, Erro, Sucesso, Texto } from './ui';
+import { Seletor } from './Seletor';
 
 export const FORMAS = [['pix', 'Pix'], ['dinheiro', 'Dinheiro'], ['credito', 'Crédito'], ['debito', 'Débito'], ['boleto', 'Boleto'], ['transferencia', 'Transferência'], ['outros', 'Outros']] as const;
 
@@ -26,7 +27,7 @@ export function Recebimento({ conta, pode }: { conta: any; pode: boolean }) {
           <Texto muted>{p.status === 'paga' ? 'Paga' : p.status === 'parcial' ? `Parcial (recebido ${formatBRL(Number(p.pago))})` : 'Em aberto'}</Texto>
           {pode && p.status !== 'paga' && p.status !== 'cancelada' ? (sel === p.id ? <>
             <Campo rotulo={`Valor recebido (saldo ${formatBRL(Number(p.valor) - Number(p.pago))})`} value={valor} onChangeText={setValor} keyboardType="decimal-pad" testID="pag-valor" />
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{FORMAS.map(([id, n]) => <Chip key={id} rotulo={n} ativo={forma === id} onPress={() => setForma(id)} />)}</View>
+            <Seletor rotulo="Forma de pagamento" opcoes={FORMAS.map(([id, n]) => ({ id, rotulo: n }))} valor={forma} onChange={(v) => setForma(v ?? 'pix')} />
             <Botao titulo="Confirmar recebimento" onPress={() => registrar(p)} carregando={pagar.isPending} />
           </> : <Botao titulo="Registrar recebimento" variante="secundario" onPress={() => { setSel(p.id); setValor(''); }} style={{ minHeight: 44 }} />) : null}
         </Cartao>))}

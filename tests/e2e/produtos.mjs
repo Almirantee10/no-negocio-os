@@ -5,7 +5,7 @@ try {
   await entrar(page);
   await page.getByText('Olá,').waitFor({ timeout: 20000 });
   await page.getByText('Mais', { exact: true }).click();
-  await page.getByText('Produtos e serviços', { exact: true }).click();
+  await page.getByText('Produtos, peças e serviços', { exact: true }).click();
   await page.getByRole('button', { name: '+ Novo item' }).click();
   await page.getByRole('button', { name: 'Salvar item' }).click();
   check(await page.getByText('Informe a descrição.').isVisible(), 'valida descricao');
@@ -17,10 +17,11 @@ try {
   await page.getByRole('button', { name: 'Salvar item' }).click();
   await page.getByText('E2E Capacitor 35uF').first().waitFor({ timeout: 15000 });
   check(true, 'item aparece no catalogo');
+  await page.waitForTimeout(1500);
   await page.getByRole('button', { name: '+ Novo item' }).click();
   await page.getByLabel('Descrição *', { exact: true }).fill('Outro');
   await page.getByLabel('Código', { exact: true }).fill(cod);
-  await page.getByRole('button', { name: 'Salvar item' }).click();
+  await page.waitForTimeout(900); await page.getByRole('button', { name: 'Salvar item' }).click();
   await page.getByText('Já existe um item com este código.').waitFor({ timeout: 15000 });
   check(true, 'codigo duplicado bloqueado com mensagem');
 } finally { await browser.close(); }

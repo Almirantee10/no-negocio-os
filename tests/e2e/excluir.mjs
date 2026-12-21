@@ -1,10 +1,10 @@
-import { abrir, entrar, check, BASE } from './lib.mjs';
+import { abrir, entrar, check, BASE, escolherCliente } from './lib.mjs';
 const { browser, page } = await abrir();
 try {
   await entrar(page); await page.getByText('Olá,').waitFor({ timeout: 20000 });
   // --- O.S. ---
   await page.goto(BASE + '/os/nova');
-  await page.getByTestId('busca-cliente').fill('E2E João'); await page.getByText('E2E João Silva').first().click();
+  await escolherCliente(page);
   await page.getByTestId('os-desc').fill('E2E para excluir'); await page.getByRole('button', { name: 'Abrir O.S.' }).click();
   await page.getByText(/^O\.S\. #\d+/).first().waitFor({ timeout: 15000 });
   const url = page.url();
@@ -20,7 +20,7 @@ try {
   // --- Orçamento ---
   await page.goto(BASE + '/orcamentos');
   await page.getByRole('button', { name: '+ Novo orçamento' }).click();
-  await page.getByLabel('Cliente *').fill('E2E João'); await page.getByText('E2E João Silva').first().click();
+  await escolherCliente(page);
   await page.getByRole('button', { name: '+ Item avulso' }).click();
   await page.getByLabel('Descrição', { exact: true }).last().fill('Item p/ excluir'); await page.getByLabel('Valor unitário (R$)').fill('50');
   await page.getByRole('button', { name: 'Salvar orçamento' }).click();

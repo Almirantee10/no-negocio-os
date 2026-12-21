@@ -6,7 +6,7 @@ try {
   await entrar(page);
   await page.getByText('Olá,').waitFor({ timeout: 20000 });
   await page.getByText('Mais', { exact: true }).click();
-  await page.getByText('Clientes', { exact: true }).click();
+  await page.getByText('Clientes e equipamentos', { exact: true }).click();
   await page.getByRole('button', { name: '+ Novo cliente' }).click();
   await page.getByRole('button', { name: 'Salvar cliente' }).click();
   check(await page.getByText('Informe o nome do cliente').isVisible(), 'valida nome obrigatorio');
@@ -23,7 +23,7 @@ try {
   check(true, 'equipamento salvo');
   // duplicado
   await page.goto(BASE); await page.getByText('Olá,').waitFor({ timeout: 20000 });
-  await page.getByText('Mais', { exact: true }).click(); await page.getByText('Clientes', { exact: true }).click();
+  await page.getByText('Mais', { exact: true }).click(); await page.getByText('Clientes e equipamentos', { exact: true }).click();
   await page.getByRole('button', { name: '+ Novo cliente' }).click();
   await page.getByLabel('Nome ou razão social *').fill('E2E Outro Nome');
   await page.getByLabel('WhatsApp').fill(zap);

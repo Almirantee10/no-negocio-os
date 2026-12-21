@@ -48,3 +48,9 @@ export async function concluirNoFluxo(page, { item, valor, parcelas = '1', ate }
   await page.getByRole('button', { name: 'Finalizar O.S.' }).click();
   await page.getByText('O.S. finalizada').waitFor({ timeout: 20000 });
 }
+
+export async function escolherCliente(page, nome = 'E2E João Silva') {
+  await page.getByTestId('busca-cliente').click();
+  await page.getByLabel('Pesquisar').fill(nome.split(' ')[0] + ' ' + nome.split(' ')[1]);
+  await page.getByRole('button', { name: nome, exact: true }).click();
+}

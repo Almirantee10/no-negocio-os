@@ -2,8 +2,10 @@
 export const ETAPAS = ['Identificação', 'Início do atendimento', 'Fotos antes', 'Diagnóstico e execução', 'Fotos depois', 'Encerramento', 'Revisão', 'Assinaturas', 'Finalização'] as const;
 export type SituacaoEtapa = 'pendente' | 'andamento' | 'concluida' | 'erro';
 
+export type ModoHoras = 'automatico' | 'manual_horarios' | 'manual_total' | 'sem';
+export type ModoKm = 'inicial_final' | 'total' | 'sem';
 export type EntradaFluxo = {
-  etapa: number; usa_fluxo: boolean; encerrado_em: string | null; concluida: boolean;
+  modo_horas?: ModoHoras; etapa: number; usa_fluxo: boolean; encerrado_em: string | null; concluida: boolean;
   diagnostico: string | null; servico: string | null; assinatura_cliente: boolean; assinatura_tecnico: boolean;
   fotos_antes: number; fotos_depois: number; fotos_obrigatorias: boolean;
 };
@@ -13,11 +15,11 @@ const preenchido = (v: string | null | undefined) => !!v && v.trim().length > 0;
 export function criterios(e: EntradaFluxo): { ok: boolean; obrig: boolean; motivo: string }[] {
   return [
     { ok: true, obrig: false, motivo: '' },
-    { ok: e.usa_fluxo, obrig: true, motivo: 'Inicie o atendimento.' },
+    { ok: e.usa_fluxo, obrig: true, motivo: (e.modo_horas ?? 'automatico') === 'automatico' ? 'Inicie o atendimento.' : 'Informe as horas ou escolha “Sem controle de horas”.' },
     { ok: e.fotos_antes > 0 || (!e.fotos_obrigatorias && e.etapa > 3), obrig: e.fotos_obrigatorias, motivo: 'Adicione ao menos uma foto antes do serviço.' },
     { ok: preenchido(e.diagnostico) && preenchido(e.servico), obrig: true, motivo: 'Preencha o diagnóstico técnico e os serviços realizados.' },
     { ok: e.fotos_depois > 0 || (!e.fotos_obrigatorias && e.etapa > 5), obrig: e.fotos_obrigatorias, motivo: 'Adicione ao menos uma foto depois do serviço.' },
-    { ok: !!e.encerrado_em, obrig: true, motivo: 'Encerre o atendimento.' },
+    { ok: !!e.encerrado_em || e.modo_horas === 'sem' || e.modo_horas === 'manual_total', obrig: true, motivo: 'Encerre o atendimento.' },
     { ok: e.etapa > 7 || e.concluida, obrig: false, motivo: '' },
     { ok: e.assinatura_cliente && e.assinatura_tecnico, obrig: true, motivo: 'Colete as assinaturas do cliente e do técnico.' },
     { ok: e.concluida, obrig: true, motivo: '' },
@@ -60,4 +62,38 @@ export function formatDuracao(seg: number): string {
 export function formatDuracaoCurta(seg: number): string {
   const s = Math.max(0, Math.round(seg)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
   return h ? `${h} h ${m} min` : `${m} min`;
+}
+
+// ===== Horas efetivas e cobrança (regras puras; o banco aplica as mesmas em core.horas_seg) =====
+export type DadosHoras = { modo_horas?: ModoHoras | null; horas_manual_seg?: number | null; iniciado_em: string | null; encerrado_em: string | null; pausado_em: string | null; pausa_total_seg: number };
+
+// Horas efetivamente trabalhadas = decorrido - pausas. Retorna null quando não há controle/registro (nunca "zero" falso).
+export function horasEfetivasSeg(o: DadosHoras, agora: number): number | null {
+  const modo = o.modo_horas ?? 'automatico';
+  if (modo === 'sem') return null;
+  if (modo === 'manual_total') return o.horas_manual_seg ?? null;
+  if (!o.iniciado_em) return null;
+  return tempoTrabalhadoSeg({ iniciado_em: o.iniciado_em, encerrado_em: o.encerrado_em, pausado_em: o.pausado_em, pausa_total_seg: o.pausa_total_seg }, agora);
+}
+export const decorridoSeg = (o: DadosHoras, agora: number): number | null => !o.iniciado_em ? null : Math.max(0, Math.floor(((o.encerrado_em ? new Date(o.encerrado_em).getTime() : agora) - new Date(o.iniciado_em).getTime()) / 1000));
+// 7h30min -> 7,5 h (duas casas)
+export const horasDecimais = (seg: number) => Math.round(seg / 36) / 100;
+export const arred2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+export const valorMaoObra = (seg: number, valorHora: number) => arred2(horasDecimais(seg) * valorHora);
+
+export type Desloc = { km_ini: number | null; km_fim: number | null; km_total: number };
+export function kmPercurso(ini: number, fim: number): number | null { return Number.isFinite(ini) && Number.isFinite(fim) && ini >= 0 && fim >= ini ? Math.round((fim - ini) * 10) / 10 : null; }
+export const kmTotal = (rows: Desloc[]) => Math.round(rows.reduce((a, r) => a + Number(r.km_total), 0) * 10) / 10;
+export const valorDeslocamento = (km: number, valorKm: number) => arred2(km * valorKm);
+
+export const ROTULO_MAO_OBRA = 'Mão de obra (horas trabalhadas)';
+export const ROTULO_DESLOC = 'Deslocamento (km percorridos)';
+type ItemAuto = { tipo: string; descricao: string; qtd: number; valor_unit: number; custo_unit?: number; produto_id?: string | null };
+// Substitui/remove as linhas automáticas de mão de obra e deslocamento mantendo as demais intactas.
+export function aplicarCobrancaAuto<T extends ItemAuto>(itens: T[], o: { horasSeg: number | null; valorHora: number | null; cobrarHora: boolean; km: number; valorKm: number | null; cobrarKm: boolean }, novo: (i: ItemAuto) => T): T[] {
+  const base = itens.filter((i) => i.descricao !== ROTULO_MAO_OBRA && i.descricao !== ROTULO_DESLOC);
+  const extra: T[] = [];
+  if (o.cobrarHora && o.horasSeg && o.valorHora) extra.push(novo({ tipo: 'servico', descricao: ROTULO_MAO_OBRA, qtd: horasDecimais(o.horasSeg), valor_unit: o.valorHora, custo_unit: 0 }));
+  if (o.cobrarKm && o.km > 0 && o.valorKm) extra.push(novo({ tipo: 'deslocamento', descricao: ROTULO_DESLOC, qtd: o.km, valor_unit: o.valorKm, custo_unit: 0 }));
+  return [...base, ...extra];
 }

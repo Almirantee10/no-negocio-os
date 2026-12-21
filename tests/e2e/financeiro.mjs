@@ -1,10 +1,10 @@
-import { abrir, entrar, check, BASE, concluirNoFluxo } from './lib.mjs';
+import { abrir, entrar, check, BASE, concluirNoFluxo, escolherCliente } from './lib.mjs';
 const { browser, page } = await abrir();
 try {
   await entrar(page); await page.getByText('Olá,').waitFor({ timeout: 20000 });
   // cria e finaliza uma O.S. de R$ 100 em 2 parcelas para ter contas a receber
   await page.goto(BASE + '/os/nova');
-  await page.getByTestId('busca-cliente').fill('E2E João'); await page.getByText('E2E João Silva').first().click();
+  await escolherCliente(page);
   await page.getByTestId('os-desc').fill('E2E financeiro');
   await page.getByRole('button', { name: 'Abrir O.S.' }).click();
   await page.getByText(/^O\.S\. #\d+/).first().waitFor({ timeout: 15000 });

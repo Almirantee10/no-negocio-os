@@ -1,10 +1,9 @@
-import { abrir, entrar, check, BASE } from './lib.mjs';
+import { abrir, entrar, check, BASE, escolherCliente } from './lib.mjs';
 const { browser, page } = await abrir();
 const dia = new Date(Date.now() + (3 + Math.floor(Math.random() * 300)) * 86400000 + 5 * 3600000).toISOString().slice(0, 10);
 async function novaOs(txt) {
   await page.goto(BASE + '/os/nova');
-  await page.getByTestId('busca-cliente').fill('E2E João');
-  await page.getByText('E2E João Silva').first().click();
+  await escolherCliente(page);
   await page.getByTestId('os-desc').fill(txt);
   await page.getByRole('button', { name: 'Abrir O.S.' }).click();
   await page.getByText(/^O\.S\. #\d+/).first().waitFor({ timeout: 15000 });

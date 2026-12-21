@@ -17,9 +17,9 @@ export function Titulo({ children }: { children: React.ReactNode }) {
   const t = useTheme();
   return <Text style={{ color: t.fg, fontSize: 24, fontWeight: '800' }}>{children}</Text>;
 }
-export function Texto({ children, muted, style }: { children: React.ReactNode; muted?: boolean; style?: any }) {
+export function Texto({ children, muted, style, testID }: { children: React.ReactNode; muted?: boolean; style?: any; testID?: string }) {
   const t = useTheme();
-  return <Text style={[{ color: muted ? t.muted : t.fg, fontSize: 16 }, style]}>{children}</Text>;
+  return <Text testID={testID} style={[{ color: muted ? t.muted : t.fg, fontSize: 16 }, style]}>{children}</Text>;
 }
 
 export function Botao({ titulo, onPress, variante = 'primario', carregando, desabilitado, style, testID }: {
