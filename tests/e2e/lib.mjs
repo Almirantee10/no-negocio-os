@@ -54,3 +54,11 @@ export async function escolherCliente(page, nome = 'E2E João Silva') {
   await page.getByLabel('Pesquisar').fill(nome.split(' ')[0] + ' ' + nome.split(' ')[1]);
   await page.getByRole('button', { name: nome, exact: true }).click();
 }
+
+// Liga/desliga "Usar contas a pagar e despesas" pela própria tela de configuração.
+export async function definirDespesas(page, ligado) {
+  await page.goto(BASE + '/negocio/atendimento');
+  const chip = page.getByText('Usar contas a pagar e despesas (opcional)').first(); await chip.waitFor({ timeout: 15000 });
+  const atual = (await chip.innerText()).startsWith('✔');
+  if (atual !== ligado) { await chip.click(); await page.getByTestId('cfg-salvar').click(); await page.getByText('Preferências salvas.').waitFor({ timeout: 15000 }); }
+}

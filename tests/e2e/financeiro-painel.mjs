@@ -1,7 +1,8 @@
-import { abrir, entrar, check, BASE } from './lib.mjs';
+import { abrir, entrar, check, BASE, definirDespesas } from './lib.mjs';
 const { browser, page } = await abrir();
 try {
   await entrar(page); await page.getByText('Olá,').waitFor({ timeout: 20000 });
+  await definirDespesas(page, false);
   await page.goto(BASE + '/financeiro');
   await page.getByTestId('fin-liquido').waitFor({ timeout: 20000 }); check(true, 'painel financeiro carrega com dados reais');
   check(await page.getByText('Visão geral').isVisible() && await page.getByText('Contas a receber').first().isVisible() && await page.getByText('Metas', { exact: true }).isVisible(), 'abas Visão geral / Contas a receber / Metas');

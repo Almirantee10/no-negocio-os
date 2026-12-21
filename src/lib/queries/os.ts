@@ -1,3 +1,4 @@
+import React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../supabase';
 import { uuid } from '../uuid';
@@ -194,4 +195,41 @@ export function useExcluirOs() {
     },
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['os'] }); void qc.invalidateQueries({ queryKey: ['dashboard'] }); void qc.invalidateQueries({ queryKey: ['financeiro'] }); void qc.invalidateQueries({ queryKey: ['agenda'] }); void qc.invalidateQueries({ queryKey: ['orcamentos'] }); },
   });
+}
+
+// ---- Quadro (Kanban) ----
+export type OsKanban = { id: string; numero: number; descricao: string | null; status: StatusOs; prioridade: string; modalidade: string; previsto_em: string | null; criado_em: string; tipo_id: string | null; tecnico_id: string | null; iniciado_em: string | null; encerrado_em: string | null; pausado_em: string | null; pausa_total_seg: number; horas_manual_seg: number | null; modo_horas: string; clientes: { nome: string } | null; equipamentos: { nome: string } | null; tipos_atendimento: { nome: string } | null; total: number | null };
+export function useKanban() {
+  const { empresa, pode } = useSessao(); const qc = useQueryClient();
+  React.useEffect(() => {
+    if (!empresa) return;
+    const ch = supabase.channel(`os-${empresa.id}`).on('postgres_changes', { event: '*', schema: 'public', table: 'ordens_servico', filter: `empresa_id=eq.${empresa.id}` }, () => { void qc.invalidateQueries({ queryKey: ['os', 'kanban'] }); }).subscribe();
+    return () => { void supabase.removeChannel(ch); };
+  }, [empresa?.id, qc]);
+  return useQuery({
+    queryKey: ['os', 'kanban', empresa?.id], enabled: !!empresa,
+    queryFn: async () => {
+      const desde = new Date(Date.now() - 30 * 86400000).toISOString();
+      const { data, error } = await supabase.from('ordens_servico').select('id,numero,descricao,status,prioridade,modalidade,previsto_em,criado_em,tipo_id,tecnico_id,iniciado_em,encerrado_em,pausado_em,pausa_total_seg,horas_manual_seg,modo_horas,atualizado_em,clientes(nome),equipamentos(nome),tipos_atendimento(nome)')
+        .or(`status.not.in.(concluida,cancelada),atualizado_em.gte.${desde}`).order('numero', { ascending: false }).limit(400);
+      if (error) throw error; const rows = (data ?? []) as any[];
+      let tot: Record<string, number> = {};
+      if (pode('financeiro.ver') && rows.length) { const { data: t } = await supabase.from('os_totais').select('os_id,total').in('os_id', rows.map((r) => r.id)); tot = Object.fromEntries((t ?? []).map((x: any) => [x.os_id, Number(x.total)])); }
+      return rows.map((r) => ({ ...r, total: pode('financeiro.ver') ? (tot[r.id] ?? 0) : null, pausa_total_seg: Number(r.pausa_total_seg ?? 0) })) as OsKanban[];
+    },
+  });
+}
+export function useMoverOs() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: async ({ id, coluna }: { id: string; coluna: string }) => {
+    const { data, error } = await supabase.rpc('os_mover', { p_os: id, p_coluna: coluna }); if (error) throw new Error('Não foi possível mover a O.S.');
+    return data as { ok: boolean; erro?: string; finalizar?: boolean };
+  }, onSettled: () => { void qc.invalidateQueries({ queryKey: ['os'] }); } });
+}
+export function usePreferencia<T>(chave: string, padrao: T) {
+  const { session } = useSessao() as any; const qc = useQueryClient();
+  const q = useQuery({ queryKey: ['pref', chave, session?.user?.id], enabled: !!session, staleTime: Infinity,
+    queryFn: async () => { const { data } = await supabase.from('preferencias_usuario').select('valor').eq('chave', chave).maybeSingle(); return (data?.valor ?? null) as T | null; } });
+  const salvar = async (valor: T) => { qc.setQueryData(['pref', chave, session?.user?.id], valor); await supabase.from('preferencias_usuario').upsert({ user_id: session.user.id, chave, valor }, { onConflict: 'user_id,chave' }); };
+  return [q.data ?? padrao, salvar, q.isLoading] as const;
 }

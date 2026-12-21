@@ -1,8 +1,8 @@
-export const STATUS = ['aberta','agendada','em_deslocamento','em_atendimento','aguardando_orcamento','aguardando_aprovacao','aguardando_pecas','em_execucao','aguardando_pagamento','aguardando_finalizacao','concluida','cancelada'] as const;
+export const STATUS = ['aberta','agendada','em_deslocamento','em_atendimento','pausada','aguardando_orcamento','aguardando_aprovacao','aguardando_pecas','em_execucao','aguardando_pagamento','aguardando_finalizacao','concluida','cancelada'] as const;
 export type StatusOs = (typeof STATUS)[number];
 
 export const ROTULO_STATUS: Record<StatusOs, string> = {
-  aberta: 'Aberta', agendada: 'Agendada', em_deslocamento: 'Em deslocamento', em_atendimento: 'Em atendimento',
+  aberta: 'Aberta', agendada: 'Agendada', em_deslocamento: 'Em deslocamento', em_atendimento: 'Em atendimento', pausada: 'Pausada',
   aguardando_orcamento: 'Aguardando orçamento', aguardando_aprovacao: 'Aguardando aprovação', aguardando_pecas: 'Aguardando peças',
   em_execucao: 'Em execução', aguardando_pagamento: 'Aguardando pagamento', aguardando_finalizacao: 'Aguardando finalização', concluida: 'Concluída', cancelada: 'Cancelada',
 };
@@ -12,9 +12,9 @@ export function transicaoOk(de: StatusOs, para: StatusOs): boolean {
   if (de === para) return false;
   if (de === 'concluida' || de === 'cancelada') return false;
   if (para === 'cancelada') return true;
-  if (para === 'concluida') return ['em_execucao', 'em_atendimento', 'aguardando_pagamento', 'aguardando_finalizacao'].includes(de);
-  if (para === 'aguardando_pagamento') return ['em_execucao', 'em_atendimento', 'aguardando_pecas', 'aguardando_finalizacao'].includes(de);
-  if (para === 'aguardando_finalizacao') return ['em_execucao', 'em_atendimento', 'aguardando_pecas'].includes(de);
+  if (para === 'concluida') return ['em_execucao', 'em_atendimento', 'pausada', 'aguardando_pagamento', 'aguardando_finalizacao'].includes(de);
+  if (para === 'aguardando_pagamento') return ['em_execucao', 'em_atendimento', 'pausada', 'aguardando_pecas', 'aguardando_finalizacao'].includes(de);
+  if (para === 'aguardando_finalizacao') return ['em_execucao', 'em_atendimento', 'pausada', 'aguardando_pecas'].includes(de);
   return true;
 }
 export const proximosStatus = (de: StatusOs): StatusOs[] => STATUS.filter((s) => transicaoOk(de, s));

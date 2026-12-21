@@ -37,3 +37,16 @@ Após a validação, os dados de teste (empresa/usuários "E2E", schema `tests`)
 6. Link de acesso web: o app roda na web (`expo export`); hospedagem (ex.: Vercel) só com sua confirmação, Fase 3.
 7. Offline, equipe/convites, estoque, garantias, assinatura eletrônica avançada, portal do cliente completo: Fases 2/3.
 8. Chave Pix: QR estático sem confirmação automática (o app avisa).
+
+## Atualizações posteriores (interface, horas/km, financeiro, Kanban)
+
+Verificado (testes unitários 98/98 + e2e em navegador contra o Supabase real):
+- Barra inferior Mais, Início, +, O.S., Agenda; "Mais" abre menu lateral; menu "+" em semicírculo; seletores com busca.
+- Controle de horas por O.S. (automático, manual por horário, manual por total, sem controle), pausas com motivo, edição com justificativa e histórico, km com vários deslocamentos, cobrança automática por hora/km, PDF v5.
+- Financeiro: painel (competência x caixa), indicadores por situação das O.S. com detalhamento, gráficos, metas do mês. Contas a pagar/despesas são opcionais (Meu negócio · Atendimento).
+- Kanban de O.S.: 9 colunas, arrastar (web) e menu "Mover para…" (toque longo/⋯), regras de início/pausa/retomada reaproveitadas, bloqueio de "Finalizadas" por arraste, filtros, visões Kanban/Lista/Calendário com preferência por usuário, atualização em tempo real.
+
+Não implementado / limites conhecidos:
+- Sem teste em aparelho real (iOS/Android); sem fila offline real; áudio com IA e login Google/Apple pendentes.
+- Financeiro: status financeiro por O.S. na tela da O.S., recebimento com desconto/juros/comprovante, parcelamento/alteração de vencimento, contas bancárias e fluxo por conta, rentabilidade detalhada, despesas recorrentes/parceladas, limite de desconto por usuário, IA financeira e relatórios PDF/Excel.
+- Kanban: no celular a movimentação é por toque longo/⋯ (sem arrastar com o dedo); o nome do técnico aparece como "você"/"equipe".
