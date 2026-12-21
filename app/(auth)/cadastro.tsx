@@ -23,7 +23,7 @@ export default function Cadastro() {
       <Texto muted>7 dias grátis para testar tudo. Sem cartão.</Texto>
       <Campo rotulo="E-mail" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" testID="email" />
       <Campo rotulo="Senha (mín. 8 caracteres)" value={senha} onChangeText={setSenha} secureTextEntry testID="senha" />
-      <Campo rotulo="Repita a senha" value={conf} onChangeText={setConf} secureTextEntry testID="conf" />
+      <Campo rotulo="Confirmar senha" value={conf} onChangeText={setConf} secureTextEntry testID="conf" />
       {erro ? <Erro mensagem={erro} /> : null}
       {ok ? <Sucesso mensagem="Enviamos um link de confirmação para o seu e-mail. Confirme e depois entre." /> : null}
       <Botao titulo="Criar conta" onPress={criar} carregando={carregando} />
