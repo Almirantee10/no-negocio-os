@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Linking, View } from 'react-native';
-import { useOs, useOsMutations } from '../../src/lib/queries/os';
+import { useOs, useExcluirOs, useOsMutations } from '../../src/lib/queries/os';
 import { useSessao } from '../../src/lib/queries/sessao';
 import { camposFaltantes, proximosStatus, ROTULO_CAMPO, ROTULO_STATUS, type StatusOs } from '../../src/lib/os';
 import { formatBRL, parseBRL, totalItens, type Item } from '../../src/lib/money';
@@ -11,6 +11,7 @@ import { AssinaturaCanvas } from '../../src/components/AssinaturaCanvas';
 import { Midias } from '../../src/components/Midias';
 import { Recebimento, FORMAS } from '../../src/components/Recebimento';
 import { AcoesPdf } from '../../src/components/AcoesPdf';
+import { BotaoExcluir } from '../../src/components/BotaoExcluir';
 import { Botao, Cabecalho, Campo, Cartao, Carregando, Chip, Erro, Sucesso, Tela, Texto, Titulo } from '../../src/components/ui';
 
 const hoje = () => new Date().toISOString().slice(0, 10);
@@ -18,7 +19,7 @@ const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString('pt-BR',
 
 export default function OsDetalhe() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data, isLoading, error, refetch } = useOs(id); const m = useOsMutations(); const { empresa, pode } = useSessao();
+  const { data, isLoading, error, refetch } = useOs(id); const m = useOsMutations(); const excluirOs = useExcluirOs(); const { empresa, pode } = useSessao();
   const [campos, setCampos] = useState({ diagnostico: '', servico: '', relatorio: '', recomendacoes: '', km: '', deslocamento_min: '', garantia_dias: '', condicoes_pagamento: '' });
   const [itens, setItens] = useState<Item[]>([]); const [desconto, setDesconto] = useState('');
   const [venc, setVenc] = useState(hoje()); const [parcelas, setParcelas] = useState('1'); const [forma, setForma] = useState('pix');
@@ -110,6 +111,8 @@ export default function OsDetalhe() {
 
       {final && conta ? <><Titulo>Recebimento</Titulo><Recebimento conta={conta} pode={pode('financeiro.editar')} /></> : null}
       {final && !conta && os.status === 'concluida' ? <Texto muted>Sem conta a receber (valor total zero).</Texto> : null}
+
+      {pode('os.ver_todas') && pode('os.editar') ? <BotaoExcluir rotulo="Excluir O.S." aviso={`Excluir a O.S. #${os.numero}? Itens, fotos, assinaturas, agenda e conta a receber (sem recebimentos) serão apagados. Isso não pode ser desfeito.`} onExcluir={async () => { await excluirOs.mutateAsync(os.id); router.replace('/os'); }} /> : null}
 
       <Titulo>Histórico</Titulo>
       {historico.map((h) => <Texto key={h.id} muted>{fmt(h.em)} · {ROTULO_STATUS[h.para_status as StatusOs]}{h.nota ? ` — ${h.nota}` : ''}</Texto>)}

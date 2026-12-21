@@ -115,3 +115,17 @@ export async function urlAssinada(path: string): Promise<string | null> {
   const { data } = await supabase.storage.from('midias').createSignedUrl(path, 3600);
   return data?.signedUrl ?? null;
 }
+
+export function useExcluirOs() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (osId: string) => {
+      const { data: m } = await supabase.from('os_midias').select('path').eq('os_id', osId);
+      const { error } = await supabase.rpc('excluir_os', { p_os: osId });
+      if (error) throw new Error(error.message);
+      const paths = (m ?? []).map((x: any) => x.path).filter(Boolean);
+      if (paths.length) await supabase.storage.from('midias').remove(paths).catch(() => undefined);
+    },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['os'] }); void qc.invalidateQueries({ queryKey: ['dashboard'] }); void qc.invalidateQueries({ queryKey: ['financeiro'] }); void qc.invalidateQueries({ queryKey: ['agenda'] }); void qc.invalidateQueries({ queryKey: ['orcamentos'] }); },
+  });
+}

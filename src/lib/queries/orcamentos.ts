@@ -70,3 +70,11 @@ export function useAcaoOrcamento() {
     converter: useMutation({ mutationFn: async (id: string) => { const { data, error } = await supabase.rpc('converter_orcamento', { p_orc: id }); if (error) throw new Error(error.message.includes('aprovado') ? 'O orçamento precisa estar aprovado.' : 'Não foi possível converter.'); return data as string; }, onSuccess: inval }),
   };
 }
+
+export function useExcluirOrcamento() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => { const { error } = await supabase.rpc('excluir_orcamento', { p_orc: id }); if (error) throw new Error(error.message); },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['orcamentos'] }); void qc.invalidateQueries({ queryKey: ['dashboard'] }); },
+  });
+}

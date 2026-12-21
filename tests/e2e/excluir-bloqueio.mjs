@@ -1,0 +1,10 @@
+import { abrir, entrar, BASE } from './lib.mjs';
+const { browser, page } = await abrir();
+await entrar(page); await page.getByText('Olá,').waitFor({ timeout: 20000 });
+await page.goto(BASE + '/financeiro'); await page.waitForTimeout(2500);
+await page.goto(BASE + '/os'); await page.getByText('E2E troca de capacitor').first().click();
+await page.getByRole('button', { name: 'Excluir O.S.' }).click();
+await page.getByRole('button', { name: 'Confirmar exclusão' }).click();
+await page.getByText(/recebimento registrado/).waitFor({ timeout: 10000 });
+console.log('ok  - bloqueia exclusão de O.S. com recebimento');
+await browser.close();
