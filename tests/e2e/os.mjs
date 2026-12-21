@@ -8,7 +8,7 @@ try {
   await page.getByText('Olá,').waitFor({ timeout: 20000 });
   await page.goto(BASE + '/os/nova');
   await page.getByRole('button', { name: 'Abrir O.S.' }).click();
-  check(await page.getByText(/Selecione/i).first().isVisible().catch(() => false), 'valida cliente obrigatorio');
+  check(await page.getByText('Escolha o cliente.').isVisible(), 'valida cliente obrigatorio');
   await page.getByTestId('busca-cliente').fill('E2E João');
   await page.getByText('E2E João Silva').first().click();
   await page.getByTestId('os-desc').fill('E2E troca de capacitor');
