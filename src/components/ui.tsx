@@ -84,3 +84,15 @@ export function Sucesso({ mensagem }: { mensagem: string }) {
   const t = useTheme();
   return <View style={{ padding: 12, borderRadius: 12, backgroundColor: t.primary }}><Text style={{ color: t.onPrimary, fontWeight: '700' }}>{mensagem}</Text></View>;
 }
+
+import { router } from 'expo-router';
+export function Cabecalho({ titulo, voltar = true, direita }: { titulo: string; voltar?: boolean; direita?: React.ReactNode }) {
+  const t = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 4 }}>
+      {voltar ? <Pressable accessibilityLabel="Voltar" onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))} style={{ minWidth: 44, minHeight: 44, justifyContent: 'center' }}><Text style={{ color: t.primary, fontSize: 28, fontWeight: '700' }}>‹</Text></Pressable> : null}
+      <Text style={{ color: t.fg, fontSize: 22, fontWeight: '800', flex: 1 }}>{titulo}</Text>
+      {direita}
+    </View>
+  );
+}
