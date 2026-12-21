@@ -29,7 +29,7 @@ Após a validação, os dados de teste (empresa/usuários "E2E", schema `tests`)
 - **Ação sua:** ativar "Leaked password protection" em Authentication do painel Supabase (não é configurável por migração).
 
 ## Pendências honestas
-1. **Task 17 — O.S. por áudio com IA: BLOQUEADA.** Pronto e testado: limite mensal por plano (`reservar_uso_ia`), resolvedor de rascunho (cliente/técnico/data amanhã 08:00 no fuso; pergunta quando ambíguo) e função com resposta 503 sem chave. Falta a chave do provedor (transcrição de áudio + extração) e então: chamada ao provedor, `GravadorAudio`, tela de confirmação do rascunho, teste real. A IA nunca grava a O.S. sem confirmação.
+1. **Task 17 — O.S. por áudio com IA: ADIADA por decisão do usuário (sem IA por enquanto; recomendação: OpenAI para transcrição e extração, uma chave).** Pronto e testado: limite mensal por plano (`reservar_uso_ia`), resolvedor de rascunho (cliente/técnico/data amanhã 08:00 no fuso; pergunta quando ambíguo) e função com resposta 503 sem chave. Falta a chave do provedor (transcrição de áudio + extração) e então: chamada ao provedor, `GravadorAudio`, tela de confirmação do rascunho, teste real. A IA nunca grava a O.S. sem confirmação.
 2. PDF: o logo da empresa e a imagem da assinatura (SVG) ainda não são embutidos no PDF (o PDF indica "assinatura registrada no aplicativo"). Recibo sem sequência numérica própria (usa prefixo do id).
 3. Limite de requisições do portal é em memória por instância (suficiente para MVP; Redis/tabela em produção).
 4. Técnico consegue ler valores dos itens da O.S. mesmo sem `financeiro.ver` (adiado; esconder na UI/limitar via view).
