@@ -42,6 +42,7 @@ export default function Portal() {
       {o.validade ? <Texto muted>Válido até {o.validade}</Texto> : null}
       {o.condicoes_pagamento ? <Texto muted>Pagamento: {o.condicoes_pagamento}</Texto> : null}
       {o.garantia ? <Texto muted>Garantia: {o.garantia}</Texto> : null}
+      {d.empresa.chave_pix ? <Cartao><Texto muted>Pagamento por Pix</Texto><Texto style={{ fontWeight: '700' }}>{d.empresa.chave_pix}</Texto></Cartao> : null}
       {msg ? (msg.includes('aprovado') || msg.includes('recusado') ? <Sucesso mensagem={msg} /> : <Erro mensagem={msg} />) : null}
       {aberto ? <>
         <Campo rotulo="Seu nome" value={nome} onChangeText={setNome} testID="portal-nome" />

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { contatosSchema } from './contatos';
 
 export const soDigitos = (s: string) => s.replace(/\D/g, '');
 
@@ -34,12 +35,12 @@ export const empresaSchema = z
     nome: texto.min(1, 'Informe o nome da empresa'),
     responsavel: texto.min(1, 'Informe o nome do responsável'),
     doc: opcional,
-    telefone: opcional.transform((v) => (v ? soDigitos(v) : v)),
     whatsapp: opcional.transform((v) => (v ? soDigitos(v) : v)),
     email: opcional,
     segmento: opcional,
     qtd_funcionarios: z.coerce.number().int().min(0).optional(),
     chave_pix: opcional,
+    contatos: contatosSchema.optional().transform((v) => v ?? []),
     garantia_padrao: opcional,
   })
   .superRefine((v, ctx) => {

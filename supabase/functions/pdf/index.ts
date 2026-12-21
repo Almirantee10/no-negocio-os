@@ -82,6 +82,7 @@ Deno.serve(async (req) => {
     doc.regua(); doc.tabela(itens ?? []);
     const t = totais(itens ?? [], o.desconto); if (Number(o.desconto) > 0) doc.linha(`Desconto: -${brl(o.desconto)}`); doc.linha(`TOTAL: ${brl(t.total)}`, { b: true, s: 13 });
     doc.esp(); for (const [r, v] of [['Prazo de execução', o.prazo_execucao], ['Condições de pagamento', o.condicoes_pagamento], ['Garantia', o.garantia], ['Observações', o.obs]] as const) if (v) doc.linha(`${r}: ${v}`);
+    if (emp.chave_pix) { doc.esp(); doc.linha(`Pagamento por Pix — chave: ${emp.chave_pix}`, { b: true }); }
   } else {
     const { data: pg } = await user.from('pagamentos').select('id,valor,forma,pago_em,empresa_id,parcelas(numero,valor,contas_receber(descricao,clientes(nome,doc),ordens_servico(numero)))').eq('id', b.id).maybeSingle();
     if (!pg) return json({ erro: 'sem acesso' }, 403);

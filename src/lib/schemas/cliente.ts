@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { contatosSchema } from './contatos';
 import { cnpjValido, cpfValido, soDigitos } from './empresa';
 
 const t = z.string().trim();
@@ -8,7 +9,8 @@ const fone = t.optional().transform((v) => vazioNull(v ? soDigitos(v) : undefine
 export const clienteSchema = z.object({
   nome: t.min(1, 'Informe o nome do cliente'),
   doc: t.optional().transform((v) => vazioNull(v ? soDigitos(v) : undefined)).refine((v) => v === null || cpfValido(v) || cnpjValido(v), 'CPF ou CNPJ inválido'),
-  telefone: fone, whatsapp: fone,
+  whatsapp: fone,
+  contatos: contatosSchema.optional().transform((v) => v ?? []),
   email: t.optional().transform((v) => vazioNull(v)).refine((v) => v === null || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), 'E-mail inválido'),
   contato: t.optional().transform((v) => vazioNull(v)),
   obs: t.optional().transform((v) => vazioNull(v)),

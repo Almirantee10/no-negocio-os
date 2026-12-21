@@ -1,17 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../supabase';
 import { uuid } from '../uuid';
+import type { ContatoExtra } from '../schemas/contatos';
 import type { ClienteData } from '../schemas/cliente';
 import { useSessao } from './sessao';
 
-export type Cliente = { id: string; nome: string; doc: string | null; telefone: string | null; whatsapp: string | null; email: string | null; contato: string | null; obs: string | null };
+export type Cliente = { id: string; nome: string; doc: string | null; telefone: string | null; contatos: ContatoExtra[]; whatsapp: string | null; email: string | null; contato: string | null; obs: string | null };
 
 export function useClientes(busca: string) {
   const { empresa } = useSessao();
   return useQuery({
     queryKey: ['clientes', empresa?.id, busca], enabled: !!empresa,
     queryFn: async () => {
-      let q = supabase.from('clientes').select('id,nome,doc,telefone,whatsapp,email,contato,obs').order('nome').limit(100);
+      let q = supabase.from('clientes').select('id,nome,doc,telefone,contatos,whatsapp,email,contato,obs').order('nome').limit(100);
       if (busca.trim()) q = q.ilike('nome', `%${busca.trim().replace(/[%_]/g, '')}%`);
       const { data, error } = await q; if (error) throw error; return data as Cliente[];
     },
@@ -45,7 +46,7 @@ export function useSalvarCliente() {
       const { error } = await supabase.from('clientes').upsert({ ...dados, id: novoId, empresa_id: empresa!.id }, { onConflict: 'id' });
       if (error) {
         if (error.code === '23505') {
-          let q = supabase.from('clientes').select('id,nome,doc,telefone,whatsapp,email,contato,obs').neq('id', novoId);
+          let q = supabase.from('clientes').select('id,nome,doc,telefone,contatos,whatsapp,email,contato,obs').neq('id', novoId);
           const filtros = [dados.doc ? `doc.eq.${dados.doc}` : null, dados.whatsapp ? `whatsapp.eq.${dados.whatsapp}` : null].filter(Boolean).join(',');
           const { data } = filtros ? await q.or(filtros).limit(1) : { data: null };
           return { ok: false, duplicado: (data?.[0] as Cliente) ?? undefined, mensagem: 'Já existe um cliente com este CPF/CNPJ ou WhatsApp.' };

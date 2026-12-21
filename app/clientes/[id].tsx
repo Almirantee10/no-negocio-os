@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Linking } from 'react-native';
+import { Linking, View } from 'react-native';
 import { useCliente, useSalvarEndereco, useSalvarEquipamento } from '../../src/lib/queries/clientes';
 import { equipamentoSchema, whatsappLink } from '../../src/lib/schemas/cliente';
 import { FormCliente } from '../../src/components/FormCliente';
@@ -30,7 +30,13 @@ export default function ClienteDetalhe() {
       <Cabecalho titulo={c.nome} />
       {editando ? <FormCliente inicial={c} aoSalvar={() => setEditando(false)} /> : (
         <Cartao>
-          <Texto muted>{c.whatsapp ?? c.telefone ?? 'Sem telefone'} {c.doc ? `· ${c.doc}` : ''}</Texto>
+          <Texto muted>{c.whatsapp ?? c.telefone ?? 'Sem WhatsApp'} {c.doc ? `· ${c.doc}` : ''}</Texto>
+          {(c.contatos ?? []).map((x, i) => (
+            <View key={i} style={{ marginTop: 6 }}>
+              <Texto muted>{x.rotulo ? `${x.rotulo}: ` : 'Contato: '}{x.numero}</Texto>
+              <Botao titulo={`WhatsApp${x.rotulo ? ' · ' + x.rotulo : ''}`} variante="secundario" onPress={() => Linking.openURL(whatsappLink(x.numero))} style={{ minHeight: 40, marginTop: 4 }} />
+            </View>
+          ))}
           {c.email ? <Texto muted>{c.email}</Texto> : null}
           <Botao titulo="Editar dados" variante="secundario" onPress={() => setEditando(true)} style={{ marginTop: 8 }} />
           {c.whatsapp ? <Botao titulo="Conversar no WhatsApp" onPress={() => Linking.openURL(whatsappLink(c.whatsapp!))} style={{ marginTop: 8 }} /> : null}

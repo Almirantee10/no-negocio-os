@@ -3,10 +3,14 @@ import { clienteSchema, equipamentoSchema, whatsappLink } from '../../src/lib/sc
 
 describe('clienteSchema', () => {
   it('exige nome', () => { expect(clienteSchema.safeParse({ nome: ' ' }).success).toBe(false); });
-  it('normaliza telefone e whatsapp para dígitos', () => {
-    const r = clienteSchema.safeParse({ nome: 'João', whatsapp: '(11) 99999-0000', telefone: '11 3333-4444' });
+  it('normaliza whatsapp e contatos extras para dígitos', () => {
+    const r = clienteSchema.safeParse({ nome: 'João', whatsapp: '(11) 99999-0000', contatos: [{ rotulo: ' Esposa ', numero: '11 3333-4444' }, { rotulo: '', numero: '' }] });
     expect(r.success && r.data.whatsapp).toBe('11999990000');
-    expect(r.success && r.data.telefone).toBe('1133334444');
+    expect(r.success && r.data.contatos).toEqual([{ rotulo: 'Esposa', numero: '1133334444' }]);
+  });
+  it('contato extra preenchido pela metade é rejeitado', () => {
+    expect(clienteSchema.safeParse({ nome: 'J', contatos: [{ rotulo: 'Sócio', numero: '' }] }).success).toBe(false);
+    expect(clienteSchema.safeParse({ nome: 'J', contatos: [{ rotulo: 'Sócio', numero: '123' }] }).success).toBe(false);
   });
   it('rejeita whatsapp com tamanho impossível', () => {
     expect(clienteSchema.safeParse({ nome: 'João', whatsapp: '123' }).success).toBe(false);

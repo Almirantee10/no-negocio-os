@@ -18,7 +18,7 @@ export default function Clientes() {
         data.map((c) => (
           <Cartao key={c.id} onPress={() => router.push(`/clientes/${c.id}`)}>
             <Texto style={{ fontWeight: '700' }}>{c.nome}</Texto>
-            <Texto muted>{c.whatsapp ?? c.telefone ?? 'Sem telefone'}</Texto>
+            <Texto muted>{c.whatsapp ?? c.telefone ?? 'Sem WhatsApp'}{(c.contatos ?? []).length ? ` · +${c.contatos.length} contato(s)` : ''}</Texto>
             {c.whatsapp ? <Botao titulo="WhatsApp" variante="secundario" onPress={() => Linking.openURL(whatsappLink(c.whatsapp!))} style={{ minHeight: 40, marginTop: 6 }} /> : null}
           </Cartao>))}
     </Tela>
