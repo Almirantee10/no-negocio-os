@@ -1,0 +1,34 @@
+create or replace function tests.os() returns void language plpgsql as $$
+declare ua uuid := tests.mk_user(); ub uuid := tests.mk_user(); ut uuid := tests.mk_user(); ut2 uuid := tests.mk_user(); ea uuid; eb uuid; ca uuid := gen_random_uuid(); cb uuid := gen_random_uuid();
+ o1 uuid := gen_random_uuid(); o2 uuid := gen_random_uuid(); o3 uuid := gen_random_uuid(); ob uuid := gen_random_uuid(); n int; ok boolean; r record;
+begin
+ ea := tests.mk_empresa(ua); eb := tests.mk_empresa(ub);
+ insert into public.membros(empresa_id,user_id,papel) values (ea,ut,'tecnico'),(ea,ut2,'tecnico');
+ insert into public.clientes(id,empresa_id,nome) values (ca,ea,'Cli A'),(cb,eb,'Cli B');
+ perform tests.as_user(ua);
+ insert into public.ordens_servico(id,empresa_id,numero,cliente_id,tecnico_id,descricao) values (o1,ea,999,ca,ut,'d1'),(o2,ea,null,ca,ut2,'d2'),(o3,ea,null,ca,null,'d3');
+ select string_agg(numero::text,',' order by numero) into r from public.ordens_servico; assert r.string_agg='1,2,3','numeracao sequencial ignora numero do cliente: '||r.string_agg;
+ perform tests.as_user(ub);
+ insert into public.ordens_servico(id,empresa_id,cliente_id,descricao) values (ob,eb,cb,'b1');
+ select numero into n from public.ordens_servico where id=ob; assert n=1,'numeracao independente por empresa';
+ select count(*) into n from public.ordens_servico where id=o1; assert n=0,'B nao ve OS de A';
+ perform tests.as_user(ut);
+ select count(*) into n from public.ordens_servico; assert n=1,'tecnico ve so as suas, viu '||n;
+ ok:=false; begin insert into public.ordens_servico(empresa_id,cliente_id,descricao) values (ea,ca,'x'); exception when insufficient_privilege then ok:=true; end; assert ok,'tecnico sem os.criar nao abre OS';
+ perform tests.as_user(ua);
+ insert into public.os_itens(empresa_id,os_id,tipo,descricao,qtd,valor_unit,custo_unit) values (ea,o1,'servico','Limpeza',2,100,0),(ea,o1,'peca','Capacitor',1,50,30);
+ select * into r from public.os_totais where os_id=o1; assert r.mao_obra=200 and r.pecas=50 and r.total=250 and r.custo=30 and r.margem=220,'totais sem desconto: '||r::text;
+ update public.ordens_servico set desconto=20 where id=o1;
+ select * into r from public.os_totais where os_id=o1; assert r.total=230 and r.margem=200,'totais com desconto: '||r::text;
+ update public.ordens_servico set desconto=1000 where id=o1;
+ select * into r from public.os_totais where os_id=o1; assert r.total=0,'total nunca negativo';
+ ok:=false; begin update public.ordens_servico set status='concluida' where id=o1; exception when raise_exception then ok:=true; end; assert ok,'aberta->concluida invalida';
+ update public.ordens_servico set status='em_execucao' where id=o1;
+ perform public.mudar_status(o1,'aguardando_pagamento','aguardando pix');
+ update public.ordens_servico set status='concluida' where id=o1;
+ ok:=false; begin update public.ordens_servico set status='aberta' where id=o1; exception when raise_exception then ok:=true; end; assert ok,'concluida e final';
+ select count(*) into n from public.os_historico where os_id=o1 and user_id=ua; assert n=4,'historico: 1 criacao + 3 mudancas, viu '||n;
+ select count(*) into n from public.os_historico where os_id=o1 and nota='aguardando pix'; assert n=1,'nota no historico';
+ perform tests.as_admin();
+ raise exception 'TESTES_OK';
+end $$;

@@ -1,0 +1,36 @@
+create or replace function tests.dashboard() returns void language plpgsql as $$
+declare ua uuid := tests.mk_user(); ut uuid := tests.mk_user(); ub uuid := tests.mk_user(); ea uuid; eb uuid; ca uuid := gen_random_uuid();
+ o1 uuid := gen_random_uuid(); o2 uuid := gen_random_uuid(); o3 uuid := gen_random_uuid(); c1 uuid; c2 uuid; p uuid; d jsonb; ok boolean;
+begin
+ ea := tests.mk_empresa(ua); eb := tests.mk_empresa(ub);
+ insert into public.membros(empresa_id,user_id,papel) values (ea,ut,'tecnico');
+ insert into public.clientes(id,empresa_id,nome) values (ca,ea,'Cli');
+ perform tests.as_user(ua);
+ insert into public.ordens_servico(id,empresa_id,cliente_id,descricao) values (o1,ea,ca,'1'),(o2,ea,ca,'2');
+ insert into public.ordens_servico(id,empresa_id,cliente_id,descricao,tecnico_id,previsto_em) values (o3,ea,ca,'3',ut,now()-interval '2 days');
+ insert into public.os_itens(empresa_id,os_id,tipo,descricao,qtd,valor_unit) values (ea,o1,'servico','S',1,100),(ea,o2,'servico','S',1,200),(ea,o3,'servico','S',1,999);
+ perform public.mudar_status(o1,'em_execucao'); perform public.mudar_status(o2,'em_execucao');
+ c1 := public.finalizar_os(o1,current_date+10,1); c2 := public.finalizar_os(o2,current_date-5,1);
+ select id into p from public.parcelas where conta_id=c1; perform public.registrar_pagamento(p,100,'pix');
+ select id into p from public.parcelas where conta_id=c2; perform public.registrar_pagamento(p,50,'pix');
+ insert into public.contas_pagar(empresa_id,descricao,valor,vencimento,status,pago_em) values (ea,'Peca',30,current_date,'paga',now());
+ d := public.dashboard(ea,current_date-1,current_date+1);
+ assert (d->>'faturado')::numeric=300,'faturado 300: '||d::text;
+ assert (d->>'recebido')::numeric=150,'recebido 150 (diferente de faturado)';
+ assert (d->>'a_receber')::numeric=150,'a receber 150';
+ assert (d->>'vencido')::numeric=150,'vencido 150';
+ assert (d->>'ticket_medio')::numeric=150,'ticket medio = faturado/concluidas';
+ assert (d->>'os_concluidas')::int=2 and (d->>'os_abertas')::int=1 and (d->>'os_atrasadas')::int=1,'contadores: '||d::text;
+ assert (d->>'despesas')::numeric=30 and (d->>'lucro_estimado')::numeric=120,'despesas/lucro';
+ assert jsonb_array_length(d->'por_mes')=6,'6 meses';
+ d := public.dashboard(ea,current_date-1,current_date+1,ut);
+ assert (d->>'os_abertas')::int=1 and (d->>'os_concluidas')::int=0 and (d->>'faturado')::numeric=0,'filtro tecnico';
+ perform tests.as_user(ut);
+ d := public.dashboard(ea,current_date-1,current_date+1);
+ assert not (d ? 'faturado') and not (d ? 'recebido') and not (d ? 'lucro_estimado'),'tecnico sem campos financeiros';
+ assert (d->>'os_abertas')::int=1,'tecnico ve so as proprias';
+ perform tests.as_user(ub);
+ ok:=false; begin perform public.dashboard(ea,current_date-1,current_date+1); exception when insufficient_privilege then ok:=true; end; assert ok,'outra empresa bloqueada';
+ perform tests.as_admin();
+ raise exception 'TESTES_OK';
+end $$;
