@@ -1,13 +1,31 @@
-import { Stack } from 'expo-router';
+import React from 'react';
+import { Redirect, Slot, useSegments } from 'expo-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StatusBar } from 'expo-status-bar';
+import { SessaoProvider, useSessao } from '../src/lib/queries/sessao';
+import { Carregando } from '../src/components/ui';
 
-const qc = new QueryClient();
+const qc = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 15_000 } } });
+
+function Guarda() {
+  const { carregando, session, empresa } = useSessao();
+  const seg = useSegments() as string[];
+  if (seg[0] === 'p') return <Slot />; // portal publico do cliente
+  if (carregando) return <Carregando />;
+  const noAuth = seg[0] === '(auth)';
+  if (!session) return noAuth && seg[1] !== 'onboarding' ? <Slot /> : <Redirect href="/(auth)/entrar" />;
+  if (!empresa) return seg[1] === 'onboarding' ? <Slot /> : <Redirect href="/(auth)/onboarding" />;
+  if (noAuth) return <Redirect href="/(tabs)" />;
+  return <Slot />;
+}
+
 export default function Layout() {
   return (
     <QueryClientProvider client={qc}>
-      <StatusBar style="auto" />
-      <Stack screenOptions={{ headerShown: false }} />
+      <SessaoProvider>
+        <StatusBar style="auto" />
+        <Guarda />
+      </SessaoProvider>
     </QueryClientProvider>
   );
 }

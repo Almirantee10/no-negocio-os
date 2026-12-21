@@ -1,0 +1,86 @@
+import React from 'react';
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
+import { useTheme } from '../lib/useTheme';
+
+export function Tela({ children, scroll = true, padding = 16 }: { children: React.ReactNode; scroll?: boolean; padding?: number }) {
+  const t = useTheme();
+  const Wrap: any = scroll ? ScrollView : View;
+  return (
+    <Wrap style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={scroll ? { padding, gap: 12, maxWidth: 720, width: '100%', alignSelf: 'center' } : undefined}>
+      {scroll ? children : <View style={{ flex: 1, padding, gap: 12 }}>{children}</View>}
+    </Wrap>
+  );
+}
+
+export function Titulo({ children }: { children: React.ReactNode }) {
+  const t = useTheme();
+  return <Text style={{ color: t.fg, fontSize: 24, fontWeight: '800' }}>{children}</Text>;
+}
+export function Texto({ children, muted, style }: { children: React.ReactNode; muted?: boolean; style?: any }) {
+  const t = useTheme();
+  return <Text style={[{ color: muted ? t.muted : t.fg, fontSize: 16 }, style]}>{children}</Text>;
+}
+
+export function Botao({ titulo, onPress, variante = 'primario', carregando, desabilitado, style }: {
+  titulo: string; onPress: () => void; variante?: 'primario' | 'secundario' | 'perigo'; carregando?: boolean; desabilitado?: boolean; style?: ViewStyle;
+}) {
+  const t = useTheme();
+  const bg = variante === 'primario' ? t.primary : variante === 'perigo' ? t.danger : 'transparent';
+  const fg = variante === 'primario' ? t.onPrimary : variante === 'perigo' ? '#fff' : t.fg;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={titulo} disabled={carregando || desabilitado} onPress={onPress}
+      style={[{ minHeight: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, backgroundColor: bg,
+        borderWidth: variante === 'secundario' ? 1.5 : 0, borderColor: t.border, opacity: carregando || desabilitado ? 0.6 : 1 }, style]}>
+      {carregando ? <ActivityIndicator color={fg} /> : <Text style={{ color: fg, fontSize: 17, fontWeight: '700' }}>{titulo}</Text>}
+    </Pressable>
+  );
+}
+
+export function Campo({ rotulo, erro, ...rest }: TextInputProps & { rotulo: string; erro?: string }) {
+  const t = useTheme();
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={{ color: t.fg, fontWeight: '600' }}>{rotulo}</Text>
+      <TextInput accessibilityLabel={rotulo} placeholderTextColor={t.muted}
+        style={{ minHeight: 50, borderRadius: 12, borderWidth: 1.5, borderColor: erro ? t.danger : t.border, backgroundColor: t.card, color: t.fg, paddingHorizontal: 14, fontSize: 16 }} {...rest} />
+      {erro ? <Text style={{ color: t.danger }}>{erro}</Text> : null}
+    </View>
+  );
+}
+
+export function Cartao({ children, onPress, style }: { children: React.ReactNode; onPress?: () => void; style?: ViewStyle }) {
+  const t = useTheme();
+  const base: ViewStyle = { backgroundColor: t.card, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: t.border, gap: 4 };
+  return onPress ? <Pressable onPress={onPress} style={[base, style]}>{children}</Pressable> : <View style={[base, style]}>{children}</View>;
+}
+
+export function Chip({ rotulo, ativo, onPress }: { rotulo: string; ativo?: boolean; onPress?: () => void }) {
+  const t = useTheme();
+  return (
+    <Pressable onPress={onPress} style={{ paddingVertical: 10, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1.5,
+      borderColor: ativo ? t.primary : t.border, backgroundColor: ativo ? t.primary : 'transparent' }}>
+      <Text style={{ color: ativo ? t.onPrimary : t.fg, fontWeight: '600' }}>{rotulo}</Text>
+    </Pressable>
+  );
+}
+
+export function Carregando({ texto = 'Carregando…' }: { texto?: string }) {
+  const t = useTheme();
+  return <View style={{ padding: 24, alignItems: 'center', gap: 8 }}><ActivityIndicator color={t.primary} /><Text style={{ color: t.muted }}>{texto}</Text></View>;
+}
+export function Erro({ mensagem, onTentar }: { mensagem: string; onTentar?: () => void }) {
+  const t = useTheme();
+  return (
+    <View style={{ padding: 16, borderRadius: 12, borderWidth: 1.5, borderColor: t.danger, gap: 8 }}>
+      <Text style={{ color: t.danger, fontWeight: '600' }}>{mensagem}</Text>
+      {onTentar ? <Botao titulo="Tentar de novo" variante="secundario" onPress={onTentar} /> : null}
+    </View>
+  );
+}
+export function EstadoVazio({ titulo, texto, acao }: { titulo: string; texto?: string; acao?: React.ReactNode }) {
+  return <View style={{ padding: 24, alignItems: 'center', gap: 8 }}><Titulo>{titulo}</Titulo>{texto ? <Texto muted style={{ textAlign: 'center' }}>{texto}</Texto> : null}{acao}</View>;
+}
+export function Sucesso({ mensagem }: { mensagem: string }) {
+  const t = useTheme();
+  return <View style={{ padding: 12, borderRadius: 12, backgroundColor: t.primary }}><Text style={{ color: t.onPrimary, fontWeight: '700' }}>{mensagem}</Text></View>;
+}

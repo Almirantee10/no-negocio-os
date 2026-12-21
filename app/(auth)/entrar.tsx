@@ -1,0 +1,29 @@
+import React, { useState } from 'react';
+import { Link } from 'expo-router';
+import { View } from 'react-native';
+import { supabase } from '../../src/lib/supabase';
+import { Botao, Campo, Erro, Texto, Tela, Titulo } from '../../src/components/ui';
+import { MARCA } from '../../src/lib/theme';
+
+export default function Entrar() {
+  const [email, setEmail] = useState(''); const [senha, setSenha] = useState('');
+  const [erro, setErro] = useState<string | null>(null); const [carregando, setCarregando] = useState(false);
+  async function entrar() {
+    setErro(null);
+    if (!email.trim() || !senha) { setErro('Informe e-mail e senha.'); return; }
+    setCarregando(true);
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password: senha });
+    setCarregando(false);
+    if (error) setErro(error.message === 'Invalid login credentials' ? 'E-mail ou senha incorretos.' : error.message);
+  }
+  return (
+    <Tela>
+      <View style={{ gap: 4, marginTop: 40 }}><Titulo>{MARCA.nome}</Titulo><Texto muted>{MARCA.slogan}</Texto></View>
+      <Campo rotulo="E-mail" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" testID="email" />
+      <Campo rotulo="Senha" value={senha} onChangeText={setSenha} secureTextEntry testID="senha" onSubmitEditing={entrar} />
+      {erro ? <Erro mensagem={erro} /> : null}
+      <Botao titulo="Entrar" onPress={entrar} carregando={carregando} />
+      <Link href="/(auth)/cadastro"><Texto>Ainda não tem conta? <Texto style={{ fontWeight: '700' }}>Criar conta grátis</Texto></Texto></Link>
+    </Tela>
+  );
+}
