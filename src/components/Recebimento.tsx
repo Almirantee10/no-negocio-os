@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 import { useOsMutations } from '../lib/queries/os';
 import { formatBRL, parseBRL } from '../lib/money';
+import { AcoesPdf } from './AcoesPdf';
 import { Botao, Campo, Cartao, Chip, Erro, Sucesso, Texto } from './ui';
 
 export const FORMAS = [['pix', 'Pix'], ['dinheiro', 'Dinheiro'], ['credito', 'Crédito'], ['debito', 'Débito'], ['boleto', 'Boleto'], ['transferencia', 'Transferência'], ['outros', 'Outros']] as const;
@@ -21,6 +22,7 @@ export function Recebimento({ conta, pode }: { conta: any; pode: boolean }) {
       {conta.parcelas.map((p: any) => (
         <Cartao key={p.id}>
           <Texto style={{ fontWeight: '700' }}>Parcela {p.numero} · {formatBRL(Number(p.valor))} · vence {p.vencimento}</Texto>
+          {(p.pagamentos ?? []).map((g: any) => <View key={g.id} style={{ gap: 4 }}><Texto muted>Recebido {formatBRL(Number(g.valor))} ({g.forma}) em {new Date(g.pago_em).toLocaleDateString('pt-BR')}</Texto><AcoesPdf tipo="recibo" id={g.id} rotulo={`Recibo de pagamento ${formatBRL(Number(g.valor))}`} /></View>)}
           <Texto muted>{p.status === 'paga' ? 'Paga' : p.status === 'parcial' ? `Parcial (recebido ${formatBRL(Number(p.pago))})` : 'Em aberto'}</Texto>
           {pode && p.status !== 'paga' && p.status !== 'cancelada' ? (sel === p.id ? <>
             <Campo rotulo={`Valor recebido (saldo ${formatBRL(Number(p.valor) - Number(p.pago))})`} value={valor} onChangeText={setValor} keyboardType="decimal-pad" testID="pag-valor" />

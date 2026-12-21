@@ -7,6 +7,7 @@ import { portalUrl } from '../../src/lib/links';
 import { whatsappLink } from '../../src/lib/schemas/cliente';
 import { formatBRL } from '../../src/lib/money';
 import { FormOrcamento } from '../../src/components/FormOrcamento';
+import { AcoesPdf } from '../../src/components/AcoesPdf';
 import { Botao, Cabecalho, Cartao, Carregando, Erro, Sucesso, Tela, Texto, Titulo } from '../../src/components/ui';
 import { ROTULO } from './index';
 
@@ -42,6 +43,7 @@ export default function OrcamentoDetalhe() {
       {itens.map((i) => <Cartao key={i.id}><Texto>{i.descricao}</Texto><Texto muted>{Number(i.qtd)} × {formatBRL(Number(i.valor_unit))}</Texto></Cartao>)}
       {Number(orc.desconto) > 0 ? <Texto muted>Desconto: {formatBRL(Number(orc.desconto))}</Texto> : null}
       <Titulo>Total {formatBRL(total)}</Titulo>
+      <AcoesPdf tipo="orcamento" id={orc.id} rotulo={`Orçamento #${orc.numero} - ${empresa?.nome ?? ''}`} whatsapp={orc.clientes.whatsapp} />
       {msg ? <Sucesso mensagem={msg} /> : null}{erro ? <Erro mensagem={erro} /> : null}
       {link ? <Cartao><Texto muted>Link do cliente</Texto><Texto>{link}</Texto></Cartao> : null}
       {editavel ? <>

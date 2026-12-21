@@ -39,7 +39,7 @@ export function useOs(id?: string) {
       if (o.error) throw o.error;
       let conta: any = null;
       if (pode('financeiro.ver')) {
-        const c = await supabase.from('contas_receber').select('id,valor_total, parcelas(id,numero,valor,vencimento,pago,status)').eq('os_id', id!).maybeSingle();
+        const c = await supabase.from('contas_receber').select('id,valor_total, parcelas(id,numero,valor,vencimento,pago,status,pagamentos(id,valor,forma,pago_em))').eq('os_id', id!).maybeSingle();
         conta = c.data;
         if (conta) conta.parcelas = [...(conta.parcelas ?? [])].sort((a: any, b: any) => a.numero - b.numero);
       }

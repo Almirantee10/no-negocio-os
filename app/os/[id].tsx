@@ -10,6 +10,7 @@ import { SeletorItens } from '../../src/components/SeletorItens';
 import { AssinaturaCanvas } from '../../src/components/AssinaturaCanvas';
 import { Midias } from '../../src/components/Midias';
 import { Recebimento, FORMAS } from '../../src/components/Recebimento';
+import { AcoesPdf } from '../../src/components/AcoesPdf';
 import { Botao, Cabecalho, Campo, Cartao, Carregando, Chip, Erro, Sucesso, Tela, Texto, Titulo } from '../../src/components/ui';
 
 const hoje = () => new Date().toISOString().slice(0, 10);
@@ -64,6 +65,7 @@ export default function OsDetalhe() {
         <Texto muted>Início: {fmt(os.iniciado_em)} · Fim: {fmt(os.finalizado_em)}</Texto>
         {os.clientes.whatsapp ? <Botao titulo="WhatsApp do cliente" variante="secundario" onPress={() => Linking.openURL(whatsappLink(os.clientes.whatsapp!))} style={{ minHeight: 44, marginTop: 6 }} /> : null}
       </Cartao>
+      <AcoesPdf tipo="os" id={os.id} rotulo={`Ordem de serviço #${os.numero} - ${empresa?.nome ?? ''}`} whatsapp={os.clientes.whatsapp} />
       {msg ? <Sucesso mensagem={msg} /> : null}{erro ? <Erro mensagem={erro} /> : null}
 
       {!final ? <><Titulo>Andamento</Titulo><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
