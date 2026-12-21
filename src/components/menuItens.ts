@@ -1,0 +1,14 @@
+import { Ionicons } from '@expo/vector-icons';
+
+export type Item = { t: string; i: keyof typeof Ionicons.glyphMap; r?: string; perm?: string; acao?: 'sair' | 'fotos' };
+export const GRUPOS: { g: string; itens: Item[] }[] = [
+  { g: 'Operacional', itens: [
+    { t: 'Ordens de serviço', i: 'construct-outline', r: '/os' }, { t: 'Orçamentos', i: 'document-text-outline', r: '/orcamentos' },
+    { t: 'Agenda', i: 'calendar-outline', r: '/agenda' }, { t: 'Clientes e equipamentos', i: 'people-outline', r: '/clientes' } ] },
+  { g: 'Cadastros', itens: [
+    { t: 'Produtos, peças e serviços', i: 'cube-outline', r: '/produtos' },
+    { t: 'Tipos de atendimento', i: 'pricetags-outline', r: '/cadastros/tipos', perm: 'config.editar' }, { t: 'Categorias de serviço', i: 'albums-outline', r: '/cadastros/tipos?aba=categorias', perm: 'config.editar' } ] },
+  { g: 'Gestão', itens: [{ t: 'Financeiro', i: 'wallet-outline', r: '/financeiro', perm: 'financeiro.ver' }] },
+  { g: 'Configurações', itens: [{ t: 'Meu negócio · Atendimento', i: 'settings-outline', r: '/negocio/atendimento', perm: 'config.editar' }, { t: 'Sair', i: 'log-out-outline', acao: 'sair' }] },
+];
+

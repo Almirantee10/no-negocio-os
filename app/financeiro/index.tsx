@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { router } from 'expo-router';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useSessao } from '../../src/lib/queries/sessao';
 import { useFinMutations, usePagar, useReceber, useResumo, vencida } from '../../src/lib/queries/financeiro';
 import { formatBRL, parseBRL } from '../../src/lib/money';
 import { FORMAS } from '../../src/components/Recebimento';
+import { FinGeral } from '../../src/components/FinGeral';
+import { FinMetas } from '../../src/components/FinMetas';
 import { PixQr } from '../../src/components/PixQr';
 import { Botao, Cabecalho, Campo, Cartao, Carregando, Chip, Erro, EstadoVazio, Sucesso, Tela, Texto, Titulo } from '../../src/components/ui';
 
@@ -12,7 +14,7 @@ const hoje = new Date(); const ym = hoje.toISOString().slice(0, 7);
 const dataBR = (d: string) => d.split('-').reverse().join('/');
 
 export default function Financeiro() {
-  const { pode, empresa } = useSessao(); const [aba, setAba] = useState<'receber' | 'pagar'>('receber');
+  const { pode, empresa } = useSessao(); const [aba, setAba] = useState<'geral' | 'receber' | 'pagar' | 'metas'>('geral');
   const ini = `${ym}-01`; const fim = hoje.toISOString().slice(0, 10);
   const resumo = useResumo(ini, fim); const rec = useReceber(); const pag = usePagar(); const m = useFinMutations();
   const [sel, setSel] = useState<string | null>(null); const [valor, setValor] = useState(''); const [forma, setForma] = useState('pix'); const [pixId, setPixId] = useState<string | null>(null);
@@ -36,19 +38,10 @@ export default function Financeiro() {
   return (
     <Tela>
       <Cabecalho titulo="Financeiro" />
-      <Cartao>
-        <Texto muted>Mês atual — faturamento (O.S. concluídas) é diferente de recebimento (dinheiro que entrou).</Texto>
-        {resumo.isLoading ? <Carregando /> : resumo.error ? <Erro mensagem="Não foi possível carregar o resumo." onTentar={() => resumo.refetch()} /> : r ? <>
-          <Texto>Faturado: <Texto style={{ fontWeight: '800' }}>{formatBRL(r.faturado)}</Texto></Texto>
-          <Texto>Recebido: <Texto style={{ fontWeight: '800' }}>{formatBRL(r.recebido)}</Texto></Texto>
-          <Texto>A receber: <Texto style={{ fontWeight: '800' }}>{formatBRL(r.a_receber)}</Texto> · Vencido: <Texto style={{ fontWeight: '800', color: r.vencido > 0 ? '#d33' : undefined }}>{formatBRL(r.vencido)}</Texto></Texto>
-          <Texto>Despesas pagas: <Texto style={{ fontWeight: '800' }}>{formatBRL(r.despesas)}</Texto> · Lucro estimado (caixa): <Texto style={{ fontWeight: '800' }}>{formatBRL(r.lucro_estimado)}</Texto></Texto>
-        </> : null}
-      </Cartao>
-      <View style={{ flexDirection: 'row', gap: 8 }}><Chip rotulo="A receber" ativo={aba === 'receber'} onPress={() => setAba('receber')} /><Chip rotulo="A pagar" ativo={aba === 'pagar'} onPress={() => setAba('pagar')} /></View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}><Chip rotulo="Visão geral" ativo={aba === 'geral'} onPress={() => setAba('geral')} /><Chip rotulo="Contas a receber" ativo={aba === 'receber'} onPress={() => setAba('receber')} />{empresa?.usar_despesas ? <Chip rotulo="Contas a pagar" ativo={aba === 'pagar'} onPress={() => setAba('pagar')} /> : null}<Chip rotulo="Metas" ativo={aba === 'metas'} onPress={() => setAba('metas')} /></ScrollView>
       {ok ? <Sucesso mensagem={ok} /> : null}{erro ? <Erro mensagem={erro} /> : null}
 
-      {aba === 'receber' ? (rec.isLoading ? <Carregando /> : rec.error ? <Erro mensagem="Não foi possível carregar." onTentar={() => rec.refetch()} /> : !rec.data?.length ? <EstadoVazio titulo="Nada a receber" texto="Quando você finalizar uma O.S., o valor aparece aqui." /> :
+      {aba === 'geral' ? <FinGeral /> : aba === 'metas' ? <FinMetas /> : aba === 'receber' ? (rec.isLoading ? <Carregando /> : rec.error ? <Erro mensagem="Não foi possível carregar." onTentar={() => rec.refetch()} /> : !rec.data?.length ? <EstadoVazio titulo="Nada a receber" texto="Quando você finalizar uma O.S., o valor aparece aqui." /> :
         rec.data.map((p) => { const v = vencida(p.vencimento, p.status); const saldo = p.valor - p.pago; const c = p.contas_receber; return (
           <Cartao key={p.id}>
             <Texto style={{ fontWeight: '700' }}>{c?.clientes?.nome} {c?.ordens_servico ? `· O.S. #${c.ordens_servico.numero}` : ''}</Texto>
@@ -63,7 +56,7 @@ export default function Financeiro() {
             </> : <Botao titulo="Registrar recebimento" variante="secundario" onPress={() => { setSel(p.id); setValor(''); setErro(null); }} style={{ minHeight: 44 }} />) : null}
             {empresa?.chave_pix ? (pixId === p.id ? <><PixQr chave={empresa.chave_pix} valor={saldo} nome={empresa.nome} cidade={empresa.endereco?.cidade ?? 'BRASIL'} txid={`OS${c?.ordens_servico?.numero ?? ''}P${p.numero}`} /><Botao titulo="Ocultar Pix" variante="secundario" onPress={() => setPixId(null)} style={{ minHeight: 44 }} /></> : <Botao titulo="Gerar QR Pix" variante="secundario" onPress={() => setPixId(p.id)} style={{ minHeight: 44 }} />) : <Texto muted>Cadastre a chave Pix da empresa para gerar o QR Pix.</Texto>}
             {c?.os_id ? <Botao titulo="Abrir O.S." variante="secundario" onPress={() => router.push(`/os/${c.os_id}`)} style={{ minHeight: 44 }} /> : null}
-          </Cartao>); })) : (<>
+          </Cartao>); })) : aba === 'pagar' ? (<>
         {editar ? (nova ? <Cartao>
           <Titulo>Nova despesa</Titulo>
           <Campo rotulo="Descrição *" value={d.descricao} onChangeText={(v) => setD({ ...d, descricao: v })} />
@@ -81,7 +74,7 @@ export default function Financeiro() {
               <Texto style={{ color: v ? '#d33' : undefined, fontWeight: v ? '800' : '400' }}>{x.status === 'paga' ? `Paga em ${dataBR((x.pago_em ?? '').slice(0, 10))}` : `${v ? 'VENCIDA em ' : 'Vence em '}${dataBR(x.vencimento)}`}</Texto>
               {editar && x.status === 'aberta' ? <Botao titulo="Dar baixa (paga)" variante="secundario" onPress={() => m.pagarDespesa.mutate(x.id, { onSuccess: () => setOk('Despesa baixada.'), onError: (e: any) => setErro(e.message) })} style={{ minHeight: 44 }} /> : null}
             </Cartao>); })}
-      </>)}
+      </>) : null}
     </Tela>
   );
 }

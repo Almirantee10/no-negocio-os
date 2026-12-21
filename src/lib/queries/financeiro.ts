@@ -52,3 +52,42 @@ export function useFinMutations() {
     }, onSuccess: inval }),
   };
 }
+
+// ---- Painel financeiro (RPCs fin_painel / fin_os_lista / fin_metas) ----
+export type Par = { qtd: number; valor: number };
+export type Painel = {
+  usa_despesas: boolean; faturamento_bruto: number; descontos: number; faturamento_liquido: number; recebido: number; a_receber: number; vencido: number; a_vencer: number; parcialmente_recebido: number;
+  despesas: number | null; custo_pecas_materiais: number; custo_mao_obra: number | null; lucro_estimado: number; margem: number | null; ticket_medio: number; os_concluidas: number; inadimplencia: number; saldo_fluxo: number;
+  anterior: { liquido: number; recebido: number };
+  os: Record<'abertas' | 'em_atendimento' | 'finalizadas' | 'recebidas' | 'nao_recebidas' | 'parciais' | 'vencidas' | 'canceladas', Par>;
+  aging: Record<'ate_7' | 'de_8_15' | 'de_16_30' | 'de_31_60' | 'acima_60', number>;
+  formas: { forma: string; valor: number }[]; clientes: { cliente: string; valor: number; qtd: number }[];
+  mensal: { mes: string; bruto: number; descontos: number; liquido: number; recebido: number; despesas: number | null }[]; despesas_categoria: { categoria: string; valor: number }[] | null;
+};
+export type OsFin = { os_id: string; numero: number; cliente: string; status: string; valor: number; pago: number; saldo: number; status_fin: string; finalizado_em: string | null };
+export type Meta = { tipo: string; meta: number; realizado: number; percentual: number | null; restante: number; dias_restantes: number; projecao: number; por_dia_necessario: number | null };
+
+export function useFinPainel(ini: string, fim: string) {
+  const { empresa, pode } = useSessao();
+  return useQuery({ queryKey: ['fin-painel', empresa?.id, ini, fim], enabled: !!empresa && pode('financeiro.ver'),
+    queryFn: async () => { const { data, error } = await supabase.rpc('fin_painel', { p_empresa: empresa!.id, p_ini: ini, p_fim: fim }); if (error) throw error; return data as Painel; } });
+}
+export function useFinOsLista(ini: string, fim: string, grupo: string | null) {
+  const { empresa } = useSessao();
+  return useQuery({ queryKey: ['fin-os-lista', empresa?.id, ini, fim, grupo], enabled: !!empresa && !!grupo,
+    queryFn: async () => { const { data, error } = await supabase.rpc('fin_os_lista', { p_empresa: empresa!.id, p_ini: ini, p_fim: fim, p_grupo: grupo }); if (error) throw error; return (data ?? []).map((r: any) => ({ ...r, valor: Number(r.valor), pago: Number(r.pago ?? 0), saldo: Number(r.saldo ?? 0) })) as OsFin[]; } });
+}
+export function useMetas() {
+  const { empresa, pode } = useSessao();
+  return useQuery({ queryKey: ['fin-metas', empresa?.id], enabled: !!empresa && pode('financeiro.ver'),
+    queryFn: async () => { const { data, error } = await supabase.rpc('fin_metas', { p_empresa: empresa!.id }); if (error) throw error; return (data ?? []) as Meta[]; } });
+}
+export function useSalvarMeta() {
+  const qc = useQueryClient(); const { empresa } = useSessao();
+  return useMutation({ mutationFn: async (v: { tipo: string; valor: number | null }) => {
+    if (v.valor === null) { const { error } = await supabase.from('metas_financeiras').delete().eq('empresa_id', empresa!.id).eq('tipo', v.tipo); if (error) throw new Error('Não foi possível remover a meta.'); return; }
+    const { error } = await supabase.from('metas_financeiras').upsert({ empresa_id: empresa!.id, tipo: v.tipo, valor: v.valor, atualizado_em: new Date().toISOString() }, { onConflict: 'empresa_id,tipo' });
+    if (error) throw new Error('Não foi possível salvar a meta.');
+  }, onSuccess: () => { void qc.invalidateQueries({ queryKey: ['fin-metas'] }); } });
+}
+export { PERIODOS, intervalo, variacao } from '../periodos';
