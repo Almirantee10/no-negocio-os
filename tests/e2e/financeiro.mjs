@@ -1,4 +1,4 @@
-import { abrir, entrar, check, BASE } from './lib.mjs';
+import { abrir, entrar, check, BASE, concluirNoFluxo } from './lib.mjs';
 const { browser, page } = await abrir();
 try {
   await entrar(page); await page.getByText('Olá,').waitFor({ timeout: 20000 });
@@ -8,11 +8,7 @@ try {
   await page.getByTestId('os-desc').fill('E2E financeiro');
   await page.getByRole('button', { name: 'Abrir O.S.' }).click();
   await page.getByText(/^O\.S\. #\d+/).first().waitFor({ timeout: 15000 });
-  await page.getByRole('button', { name: '+ Item avulso' }).click();
-  await page.getByLabel('Descrição').last().fill('Serviço'); await page.getByLabel('Valor unitário (R$)').last().fill('100');
-  await page.getByLabel('Número de parcelas').fill('2');
-  await page.getByRole('button', { name: 'Finalizar O.S.' }).click();
-  await page.getByText('O.S. finalizada').waitFor({ timeout: 15000 });
+  await concluirNoFluxo(page, { item: 'Serviço', valor: '100', parcelas: '2' });
   await page.goto(BASE + '/financeiro');
   await page.getByText(/Parcela \d/).first().waitFor({ timeout: 15000 });
   check(true, 'lista a receber');

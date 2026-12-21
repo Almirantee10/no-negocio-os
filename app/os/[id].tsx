@@ -7,8 +7,9 @@ import { camposFaltantes, proximosStatus, ROTULO_CAMPO, ROTULO_STATUS, type Stat
 import { formatBRL, parseBRL, totalItens, type Item } from '../../src/lib/money';
 import { whatsappLink } from '../../src/lib/schemas/cliente';
 import { SeletorItens } from '../../src/components/SeletorItens';
-import { AssinaturaCanvas } from '../../src/components/AssinaturaCanvas';
-import { Midias } from '../../src/components/Midias';
+import { AntesDepois } from '../../src/components/FotosFase';
+import { FluxoAtendimento, type Campos } from '../../src/components/FluxoAtendimento';
+import { formatDuracao, tempoTrabalhadoSeg } from '../../src/lib/fluxo';
 import { Recebimento, FORMAS } from '../../src/components/Recebimento';
 import { AcoesPdf } from '../../src/components/AcoesPdf';
 import { BotaoExcluir } from '../../src/components/BotaoExcluir';
@@ -20,26 +21,50 @@ const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString('pt-BR',
 export default function OsDetalhe() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, isLoading, error, refetch } = useOs(id); const m = useOsMutations(); const excluirOs = useExcluirOs(); const { empresa, pode } = useSessao();
-  const [campos, setCampos] = useState({ diagnostico: '', servico: '', relatorio: '', recomendacoes: '', km: '', deslocamento_min: '', garantia_dias: '', condicoes_pagamento: '' });
-  const [itens, setItens] = useState<Item[]>([]); const [desconto, setDesconto] = useState('');
+  const [campos, setCampos] = useState<Campos>({ diagnostico: '', servico: '', relatorio: '', recomendacoes: '', km: '', deslocamento_min: '', garantia_dias: '', condicoes_pagamento: '', defeito: '', pecas_trocadas: '', materiais_usados: '', obs_tecnicas: '', servicos_adicionais: '', obs_iniciais: '' });
+  const [itens, setItensS] = useState<Item[]>([]); const [desconto, setDescontoS] = useState('');
   const [venc, setVenc] = useState(hoje()); const [parcelas, setParcelas] = useState('1'); const [forma, setForma] = useState('pix');
   const [msg, setMsg] = useState<string | null>(null); const [erro, setErro] = useState<string | null>(null);
+  const [motivo, setMotivo] = useState(''); const [reabrindo, setReabrindo] = useState(false);
+  const [sujo, setSujo] = useState(false); const [salvoEm, setSalvoEm] = useState<Date | null>(null); const [salvando, setSalvando] = useState(false);
+  const editar = (p: Partial<Campos>) => { setCampos((c) => ({ ...c, ...p })); setSujo(true); };
+  const setItens = (i: Item[]) => { setItensS(i); setSujo(true); };
+  const setDesconto = (d: string) => { setDescontoS(d); setSujo(true); };
+  const txt = (v: string) => (v.trim() ? v : null);
+  const num = (v: string) => (v.trim() === '' ? null : parseBRL(v));
+  const camposDb = () => ({ diagnostico: txt(campos.diagnostico), servico: txt(campos.servico), relatorio: txt(campos.relatorio), recomendacoes: txt(campos.recomendacoes), km: num(campos.km), deslocamento_min: campos.deslocamento_min.trim() ? Math.round(parseBRL(campos.deslocamento_min)) : null, garantia_dias: campos.garantia_dias.trim() ? Math.round(parseBRL(campos.garantia_dias)) : null, condicoes_pagamento: txt(campos.condicoes_pagamento), forma_pagamento: forma, defeito: txt(campos.defeito), pecas_trocadas: txt(campos.pecas_trocadas), materiais_usados: txt(campos.materiais_usados), obs_tecnicas: txt(campos.obs_tecnicas), servicos_adicionais: txt(campos.servicos_adicionais), obs_iniciais: txt(campos.obs_iniciais) });
 
+  // Carrega os campos uma vez por O.S. (não sobrescreve o que o técnico está digitando).
   useEffect(() => {
     if (!data) return; const o = data.os;
-    setCampos({ diagnostico: o.diagnostico ?? '', servico: o.servico ?? '', relatorio: o.relatorio ?? '', recomendacoes: o.recomendacoes ?? '', km: o.km != null ? String(o.km) : '', deslocamento_min: o.deslocamento_min != null ? String(o.deslocamento_min) : '', garantia_dias: o.garantia_dias != null ? String(o.garantia_dias) : '', condicoes_pagamento: o.condicoes_pagamento ?? '' });
-    setItens(data.itens.map((i) => ({ tipo: i.tipo, descricao: i.descricao, qtd: Number(i.qtd), valor_unit: Number(i.valor_unit), custo_unit: Number(i.custo_unit), produto_id: i.produto_id })));
-    setDesconto(Number(o.desconto) ? String(o.desconto).replace('.', ',') : ''); setForma(o.forma_pagamento ?? 'pix');
+    setCampos({ diagnostico: o.diagnostico ?? '', servico: o.servico ?? '', relatorio: o.relatorio ?? '', recomendacoes: o.recomendacoes ?? '', km: o.km != null ? String(o.km) : '', deslocamento_min: o.deslocamento_min != null ? String(o.deslocamento_min) : '', garantia_dias: o.garantia_dias != null ? String(o.garantia_dias) : '', condicoes_pagamento: o.condicoes_pagamento ?? '', defeito: o.defeito ?? '', pecas_trocadas: o.pecas_trocadas ?? '', materiais_usados: o.materiais_usados ?? '', obs_tecnicas: o.obs_tecnicas ?? '', servicos_adicionais: o.servicos_adicionais ?? '', obs_iniciais: o.obs_iniciais ?? '' });
+    setDescontoS(Number(o.desconto) ? String(o.desconto).replace('.', ',') : ''); setForma(o.forma_pagamento ?? 'pix'); setSujo(false);
+  }, [data?.os.id]);
+  useEffect(() => {
+    if (!data || sujo) return;
+    setItensS(data.itens.map((i) => ({ tipo: i.tipo, descricao: i.descricao, qtd: Number(i.qtd), valor_unit: Number(i.valor_unit), custo_unit: Number(i.custo_unit), produto_id: i.produto_id })));
   }, [data?.os.id, data?.itens.length]);
+
+  // Salvamento automático (1,2 s após a última alteração).
+  const concluido = data ? ['concluida', 'cancelada'].includes(data.os.status) : true;
+  useEffect(() => {
+    if (!sujo || !data || concluido) return;
+    const h = setTimeout(async () => {
+      setSalvando(true);
+      try {
+        await m.atualizar.mutateAsync({ id: data.os.id, campos: camposDb() });
+        await m.itens.mutateAsync({ id: data.os.id, itens, desconto: parseBRL(desconto) });
+        setSujo(false); setSalvoEm(new Date()); setErro(null);
+      } catch (e: any) { setErro(e.message); } finally { setSalvando(false); }
+    }, 1200);
+    return () => clearTimeout(h);
+  }, [campos, itens, desconto, forma, sujo]);
 
   if (isLoading) return <Tela><Cabecalho titulo="O.S." /><Carregando /></Tela>;
   if (error || !data) return <Tela><Cabecalho titulo="O.S." /><Erro mensagem="Não foi possível carregar a O.S." onTentar={() => refetch()} /></Tela>;
-  const { os, midias, historico, conta } = data; const final = os.status === 'concluida' || os.status === 'cancelada'; const t = totalItens(itens, parseBRL(desconto));
+  const { os, midias, historico, conta, versoes } = data; const final = os.status === 'concluida' || os.status === 'cancelada'; const t = totalItens(itens, parseBRL(desconto));
   const run = async (fn: () => Promise<unknown>, ok?: string) => { setErro(null); setMsg(null); try { await fn(); if (ok) setMsg(ok); } catch (e: any) { setErro(e.message); } };
-  const num = (s: string) => (s.trim() === '' ? null : parseBRL(s));
 
-  const salvarCampos = () => run(() => m.atualizar.mutateAsync({ id: os.id, campos: { diagnostico: campos.diagnostico || null, servico: campos.servico || null, relatorio: campos.relatorio || null, recomendacoes: campos.recomendacoes || null, km: num(campos.km), deslocamento_min: campos.deslocamento_min.trim() ? Math.round(parseBRL(campos.deslocamento_min)) : null, garantia_dias: campos.garantia_dias.trim() ? Math.round(parseBRL(campos.garantia_dias)) : null, condicoes_pagamento: campos.condicoes_pagamento || null, forma_pagamento: forma } }), 'Dados salvos.');
-  const mover = (para: StatusOs) => run(() => m.status.mutateAsync({ id: os.id, para, iniciar: ['em_atendimento', 'em_execucao'].includes(para) }), `Status: ${ROTULO_STATUS[para]}`);
   async function finalizar() {
     const obrig = empresa?.campos_obrigatorios_conclusao ?? [];
     const falta = camposFaltantes({ ...os, ...{ diagnostico: campos.diagnostico, servico: campos.servico, relatorio: campos.relatorio, recomendacoes: campos.recomendacoes, garantia_dias: campos.garantia_dias } }, obrig);
@@ -47,7 +72,7 @@ export default function OsDetalhe() {
     const n = Math.round(parseBRL(parcelas)); if (!(n >= 1 && n <= 24)) return setErro('Parcelas: informe de 1 a 24.');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(venc)) return setErro('Vencimento deve estar no formato AAAA-MM-DD.');
     await run(async () => {
-      await m.atualizar.mutateAsync({ id: os.id, campos: { diagnostico: campos.diagnostico || null, servico: campos.servico || null, relatorio: campos.relatorio || null, recomendacoes: campos.recomendacoes || null, garantia_dias: campos.garantia_dias.trim() ? Math.round(parseBRL(campos.garantia_dias)) : null, forma_pagamento: forma } });
+      await m.atualizar.mutateAsync({ id: os.id, campos: camposDb() });
       await m.itens.mutateAsync({ id: os.id, itens, desconto: parseBRL(desconto) });
       if (!proximosStatus(os.status).includes('concluida') && os.status !== 'concluida') await m.status.mutateAsync({ id: os.id, para: 'em_atendimento', iniciar: true });
       await m.finalizar.mutateAsync({ id: os.id, vencimento: venc, parcelas: n });
@@ -66,48 +91,30 @@ export default function OsDetalhe() {
         <Texto muted>Início: {fmt(os.iniciado_em)} · Fim: {fmt(os.finalizado_em)}</Texto>
         {os.clientes.whatsapp ? <Botao titulo="WhatsApp do cliente" variante="secundario" onPress={() => Linking.openURL(whatsappLink(os.clientes.whatsapp!))} style={{ minHeight: 44, marginTop: 6 }} /> : null}
       </Cartao>
-      <AcoesPdf tipo="os" id={os.id} rotulo={`Ordem de serviço #${os.numero} - ${empresa?.nome ?? ''}`} whatsapp={os.clientes.whatsapp} />
-      {msg ? <Sucesso mensagem={msg} /> : null}{erro ? <Erro mensagem={erro} /> : null}
-
-      {!final ? <><Titulo>Andamento</Titulo><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {proximosStatus(os.status).filter((s) => s !== 'concluida').map((s) => <Chip key={s} rotulo={ROTULO_STATUS[s]} onPress={() => mover(s)} />)}</View></> : null}
-
-      <Titulo>Diagnóstico e execução</Titulo>
-      <Campo rotulo="Diagnóstico técnico" value={campos.diagnostico} onChangeText={(v) => setCampos({ ...campos, diagnostico: v })} multiline editable={!final} />
-      <Campo rotulo="Serviço executado" value={campos.servico} onChangeText={(v) => setCampos({ ...campos, servico: v })} multiline editable={!final} />
-      <Campo rotulo="Relatório técnico" value={campos.relatorio} onChangeText={(v) => setCampos({ ...campos, relatorio: v })} multiline editable={!final} testID="os-relatorio" />
-      <Campo rotulo="Recomendações ao cliente" value={campos.recomendacoes} onChangeText={(v) => setCampos({ ...campos, recomendacoes: v })} multiline editable={!final} />
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <View style={{ flex: 1 }}><Campo rotulo="Km rodados" value={campos.km} onChangeText={(v) => setCampos({ ...campos, km: v })} keyboardType="decimal-pad" editable={!final} /></View>
-        <View style={{ flex: 1 }}><Campo rotulo="Deslocamento (min)" value={campos.deslocamento_min} onChangeText={(v) => setCampos({ ...campos, deslocamento_min: v })} keyboardType="number-pad" editable={!final} /></View>
-      </View>
-      <Campo rotulo="Garantia (dias)" value={campos.garantia_dias} onChangeText={(v) => setCampos({ ...campos, garantia_dias: v })} keyboardType="number-pad" editable={!final} />
-      {!final ? <Botao titulo="Salvar dados" variante="secundario" onPress={salvarCampos} carregando={m.atualizar.isPending} /> : null}
-
-      <Titulo>Valores</Titulo>
-      {final ? itens.map((i, k) => <Cartao key={k}><Texto>{i.descricao}</Texto><Texto muted>{i.qtd} × {formatBRL(i.valor_unit)}</Texto></Cartao>) : <SeletorItens itens={itens} onChange={setItens} />}
-      <Campo rotulo="Desconto (R$)" value={desconto} onChangeText={setDesconto} keyboardType="decimal-pad" editable={!final} />
-      <Cartao><Texto muted>Subtotal {formatBRL(t.subtotal)}</Texto><Texto style={{ fontWeight: '800', fontSize: 20 }}>Total {formatBRL(t.total)}</Texto>
-        {pode('financeiro.ver') ? <Texto muted>Custo interno {formatBRL(t.custo)} · Margem estimada {formatBRL(t.margem)}</Texto> : null}</Cartao>
-      {!final ? <Botao titulo="Salvar itens e valores" variante="secundario" onPress={() => run(() => m.itens.mutateAsync({ id: os.id, itens, desconto: parseBRL(desconto) }), 'Itens salvos.')} carregando={m.itens.isPending} /> : null}
-
-      <Titulo>Fotos</Titulo>
-      <Midias osId={os.id} midias={midias} editavel={!final} />
-
       {!final ? <>
-        <Titulo>Assinaturas</Titulo>
-        <Texto muted>{os.assinatura_cliente_path ? '✔ Assinatura do cliente registrada' : 'Assinatura do cliente pendente'} · {os.assinatura_tecnico_path ? '✔ Assinatura do técnico registrada' : 'Assinatura do técnico pendente'}</Texto>
-        <AssinaturaCanvas titulo="Assinatura do cliente" assinada={!!os.assinatura_cliente_path} carregando={m.assinatura.isPending} onSalvar={(svg) => run(() => m.assinatura.mutateAsync({ os: os.id, quem: 'cliente', svg }), 'Assinatura do cliente salva.')} />
-        <AssinaturaCanvas titulo="Assinatura do técnico" assinada={!!os.assinatura_tecnico_path} carregando={m.assinatura.isPending} onSalvar={(svg) => run(() => m.assinatura.mutateAsync({ os: os.id, quem: 'tecnico', svg }), 'Assinatura do técnico salva.')} />
-
-        <Titulo>Finalizar atendimento</Titulo>
-        <Texto muted>Revise os dados acima. Ao finalizar, a O.S. é concluída e a conta a receber é gerada.</Texto>
-        <Campo rotulo="Primeiro vencimento (AAAA-MM-DD)" value={venc} onChangeText={setVenc} />
-        <Campo rotulo="Número de parcelas" value={parcelas} onChangeText={setParcelas} keyboardType="number-pad" />
-        <Texto style={{ fontWeight: '700' }}>Forma de pagamento prevista</Texto>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{FORMAS.map(([i, n]) => <Chip key={i} rotulo={n} ativo={forma === i} onPress={() => setForma(i)} />)}</View>
-        <Botao titulo="Finalizar O.S." onPress={finalizar} carregando={m.finalizar.isPending} />
-      </> : null}
+        {msg ? <Sucesso mensagem={msg} /> : null}{erro ? <Erro mensagem={erro} /> : null}
+        <FluxoAtendimento data={data} campos={campos} editar={editar} itens={itens} setItens={setItens} desconto={desconto} setDesconto={setDesconto}
+          salvando={salvando} salvoEm={salvoEm} venc={venc} setVenc={setVenc} parcelas={parcelas} setParcelas={setParcelas} forma={forma} setForma={setForma}
+          onFinalizar={finalizar} finalizando={m.finalizar.isPending} run={run} />
+      </> : <>
+        <AcoesPdf tipo="os" id={os.id} rotulo={`Ordem de serviço #${os.numero} - ${empresa?.nome ?? ''}`} whatsapp={os.clientes.whatsapp} />
+        {msg ? <Sucesso mensagem={msg} /> : null}{erro ? <Erro mensagem={erro} /> : null}
+        {os.usa_fluxo ? <Cartao testID="resumo-horas-final"><Texto style={{ fontWeight: '700' }}>Atendimento</Texto><Texto muted>Início {fmt(os.iniciado_em)} · Término {fmt(os.encerrado_em)}</Texto><Texto>Tempo trabalhado: {formatDuracao(tempoTrabalhadoSeg(os, Date.now()))}</Texto></Cartao> : null}
+        <Titulo>Diagnóstico e execução</Titulo>
+        {[['Defeito encontrado', campos.defeito], ['Diagnóstico técnico', campos.diagnostico], ['Serviço executado', campos.servico], ['Peças substituídas', campos.pecas_trocadas], ['Materiais utilizados', campos.materiais_usados], ['Observações técnicas', campos.obs_tecnicas], ['Recomendações', campos.recomendacoes], ['Serviços adicionais', campos.servicos_adicionais], ['Relatório técnico', campos.relatorio]].filter(([, v]) => v).map(([k, v]) => <Cartao key={k}><Texto muted>{k}</Texto><Texto>{v}</Texto></Cartao>)}
+        <Titulo>Valores</Titulo>
+        {itens.map((i, k) => <Cartao key={k}><Texto>{i.descricao}</Texto><Texto muted>{i.qtd} × {formatBRL(i.valor_unit)}</Texto></Cartao>)}
+        <Cartao><Texto muted>Subtotal {formatBRL(t.subtotal)}</Texto><Texto style={{ fontWeight: '800', fontSize: 20 }}>Total {formatBRL(t.total)}</Texto>
+          {pode('financeiro.ver') ? <Texto muted>Custo interno {formatBRL(t.custo)} · Margem estimada {formatBRL(t.margem)}</Texto> : null}</Cartao>
+        <Titulo>Fotos antes e depois</Titulo>
+        <AntesDepois midias={midias} />
+        {os.status === 'concluida' && pode('os.concluir') && pode('os.editar') ? (reabrindo ? <Cartao testID="form-reabrir"><Texto style={{ fontWeight: '700' }}>Reabrir para correção</Texto><Texto muted>A versão atual fica guardada no histórico. As assinaturas serão limpas e será preciso assinar e finalizar de novo.</Texto>
+          <Campo rotulo="Motivo da reabertura (obrigatório)" value={motivo} onChangeText={setMotivo} multiline testID="motivo-reabrir" />
+          <View style={{ flexDirection: 'row', gap: 8 }}><Botao titulo="Cancelar" variante="secundario" onPress={() => setReabrindo(false)} style={{ flex: 1 }} /><Botao titulo="Confirmar reabertura" onPress={() => run(async () => { await m.reabrir.mutateAsync({ id: os.id, motivo }); setReabrindo(false); setMotivo(''); }, 'O.S. reaberta como nova versão. Corrija, assine novamente e finalize.')} carregando={m.reabrir.isPending} style={{ flex: 1 }} /></View></Cartao>
+          : <Botao titulo="Reabrir para correção (nova versão)" variante="secundario" onPress={() => setReabrindo(true)} />) : null}
+        {versoes.length ? <Cartao testID="versoes-anteriores"><Texto style={{ fontWeight: '700' }}>Versões anteriores</Texto>{versoes.map((v) => <Texto key={v.id} muted>Versão {v.versao} · guardada em {fmt(v.em)} — {v.motivo}</Texto>)}</Cartao> : null}
+        <Texto muted>{os.assinatura_cliente_path ? '✔ Assinatura do cliente registrada' : 'Sem assinatura do cliente'} · {os.assinatura_tecnico_path ? '✔ Assinatura do técnico registrada' : 'Sem assinatura do técnico'}</Texto>
+      </>}
 
       {final && conta ? <><Titulo>Recebimento</Titulo><Recebimento conta={conta} pode={pode('financeiro.editar')} /></> : null}
       {final && !conta && os.status === 'concluida' ? <Texto muted>Sem conta a receber (valor total zero).</Texto> : null}

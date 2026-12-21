@@ -3,7 +3,7 @@ import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../supabase';
 
 export type Papel = 'proprietario' | 'gestor' | 'tecnico';
-export type Empresa = { id: string; nome: string; responsavel: string; segmento: string | null; chave_pix: string | null; endereco?: Record<string, any>; logo_path: string | null; whatsapp: string | null; telefone: string | null; email: string | null; doc: string | null; garantia_padrao: string | null; campos_obrigatorios_conclusao: string[] };
+export type Empresa = { id: string; nome: string; responsavel: string; segmento: string | null; chave_pix: string | null; endereco?: Record<string, any>; logo_path: string | null; whatsapp: string | null; telefone: string | null; email: string | null; doc: string | null; garantia_padrao: string | null; campos_obrigatorios_conclusao: string[]; fotos_obrigatorias?: boolean };
 export type Sessao = {
   carregando: boolean; session: Session | null; empresa: Empresa | null; papel: Papel | null;
   pode: (chave: string) => boolean; recarregar: () => Promise<void>; sair: () => Promise<void>;

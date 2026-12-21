@@ -1,4 +1,4 @@
-import { abrir, entrar, check, BASE } from './lib.mjs';
+import { abrir, entrar, check, BASE, concluirNoFluxo } from './lib.mjs';
 import { writeFileSync } from 'fs';
 const { browser, page } = await abrir();
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
@@ -15,23 +15,7 @@ try {
   await page.getByRole('button', { name: 'Abrir O.S.' }).click();
   await page.getByText(/^O\.S\. #\d+/).first().waitFor({ timeout: 15000 });
   check(true, 'O.S. criada e detalhe aberto');
-  await page.getByText('Em atendimento', { exact: true }).click();
-  await page.getByText('Status: Em atendimento').waitFor({ timeout: 10000 });
-  check(true, 'status avancou');
-  await page.getByRole('button', { name: '+ Item avulso' }).click();
-  await page.getByLabel('Descrição').last().fill('Mão de obra');
-  await page.getByLabel('Valor unitário (R$)').last().fill('150');
-  await page.getByRole('button', { name: 'Salvar itens e valores' }).click();
-  await page.getByText('Itens salvos.').waitFor({ timeout: 10000 });
-  check(await page.getByText(/Total R\$\s*150,00/).isVisible(), 'itens salvos com total correto');
-  const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Galeria (antes)' }).click()]);
-  await fc.setFiles('/tmp/e2e-foto.png');
-  await page.waitForTimeout(3000);
-  check(await page.locator('img').count() > 0, 'foto enviada');
-  // finalizar sem relatorio nao bloqueia se nao obrigatorio; finaliza
-  await page.getByLabel('Número de parcelas').fill('2');
-  await page.getByRole('button', { name: 'Finalizar O.S.' }).click();
-  await page.getByText('O.S. finalizada').waitFor({ timeout: 15000 });
+  await concluirNoFluxo(page, { item: 'Mão de obra', valor: '150', parcelas: '2' });
   check(true, 'O.S. finalizada');
   await page.getByText(/Parcela 1/).waitFor({ timeout: 10000 });
   check(await page.getByText(/Parcela 2/).isVisible(), 'conta a receber com 2 parcelas');

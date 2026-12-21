@@ -1,4 +1,4 @@
-import { chromium, BASE, USER, check } from './lib.mjs';
+import { chromium, BASE, USER, check, concluirNoFluxo } from './lib.mjs';
 // Roda com contexto de toque (celular). Precisa de uma O.S. aberta do usuário e2e.
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -12,6 +12,8 @@ try {
   await page.getByTestId('busca-cliente').fill('E2E João'); await page.getByText('E2E João Silva').first().click();
   await page.getByTestId('os-desc').fill('E2E assinatura'); await page.getByRole('button', { name: 'Abrir O.S.' }).click();
   await page.getByText(/^O\.S\. #\d+/).first().waitFor({ timeout: 15000 });
+  await concluirNoFluxo(page, { item: 'Item', valor: '10', ate: 8 });
+  // o fluxo roda em desktop; a etapa 8 é aberta aqui e o desenho é testado em contexto de toque
   const btn = page.getByRole('button', { name: 'Abrir área de assinatura' }).first();
   await btn.scrollIntoViewIfNeeded(); await btn.click();
   const canvas = page.getByTestId('canvas-Assinatura do cliente');
@@ -24,6 +26,7 @@ try {
   await page.getByRole('button', { name: 'Confirmar assinatura' }).click();
   check(await page.getByText('Desenhe a assinatura antes de confirmar.').isVisible(), 'não confirma assinatura vazia');
   // desenhar com ponteiro
+  await page.waitForTimeout(900);
   const b = await canvas.boundingBox(); const sy0 = await page.evaluate(() => window.scrollY);
   await page.mouse.move(b.x + 20, b.y + 20); await page.mouse.down();
   for (let i = 1; i <= 12; i++) await page.mouse.move(b.x + 20 + i * 20, b.y + 20 + (i % 3) * 20);

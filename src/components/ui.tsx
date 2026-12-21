@@ -22,14 +22,14 @@ export function Texto({ children, muted, style }: { children: React.ReactNode; m
   return <Text style={[{ color: muted ? t.muted : t.fg, fontSize: 16 }, style]}>{children}</Text>;
 }
 
-export function Botao({ titulo, onPress, variante = 'primario', carregando, desabilitado, style }: {
-  titulo: string; onPress: () => void; variante?: 'primario' | 'secundario' | 'perigo'; carregando?: boolean; desabilitado?: boolean; style?: ViewStyle;
+export function Botao({ titulo, onPress, variante = 'primario', carregando, desabilitado, style, testID }: {
+  testID?: string; titulo: string; onPress: () => void; variante?: 'primario' | 'secundario' | 'perigo'; carregando?: boolean; desabilitado?: boolean; style?: ViewStyle;
 }) {
   const t = useTheme();
   const bg = variante === 'primario' ? t.primary : variante === 'perigo' ? t.danger : 'transparent';
   const fg = variante === 'primario' ? t.onPrimary : variante === 'perigo' ? '#fff' : t.fg;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={titulo} disabled={carregando || desabilitado} onPress={onPress}
+    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={titulo} disabled={carregando || desabilitado} onPress={onPress}
       style={[{ minHeight: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, backgroundColor: bg,
         borderWidth: variante === 'secundario' ? 1.5 : 0, borderColor: t.border, opacity: carregando || desabilitado ? 0.6 : 1 }, style]}>
       {carregando ? <ActivityIndicator color={fg} /> : <Text style={{ color: fg, fontSize: 17, fontWeight: '700' }}>{titulo}</Text>}
@@ -60,10 +60,10 @@ export function Campo({ rotulo, erro, secureTextEntry, ...rest }: TextInputProps
   );
 }
 
-export function Cartao({ children, onPress, style }: { children: React.ReactNode; onPress?: () => void; style?: ViewStyle }) {
+export function Cartao({ children, onPress, style, testID }: { testID?: string; children: React.ReactNode; onPress?: () => void; style?: ViewStyle }) {
   const t = useTheme();
   const base: ViewStyle = { backgroundColor: t.card, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: t.border, gap: 4 };
-  return onPress ? <Pressable onPress={onPress} style={[base, style]}>{children}</Pressable> : <View style={[base, style]}>{children}</View>;
+  return onPress ? <Pressable testID={testID} onPress={onPress} style={[base, style]}>{children}</Pressable> : <View testID={testID} style={[base, style]}>{children}</View>;
 }
 
 export function Chip({ rotulo, ativo, onPress }: { rotulo: string; ativo?: boolean; onPress?: () => void }) {
