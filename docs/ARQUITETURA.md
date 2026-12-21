@@ -13,6 +13,8 @@ Status: proposta aprovada pelo usuário ("pode seguir"). Pendente: decisão sobr
 | Estado/dados | TanStack Query + cliente supabase-js. Validação com Zod. |
 | Testes | Vitest (unidade), testes SQL de RLS (pgTAP/SQL), Playwright (web e2e). |
 
+**Link de acesso web:** o app é distribuído também como site (export web do Expo). O prestador entra pelo navegador e o cliente final acessa o portal por link seguro (`/p/<token>`). Hospedagem e domínio serão definidos na Fase 3, com confirmação do usuário antes de qualquer deploy.
+
 ## 2. Multiempresa e base compartilhada (preparada para outros produtos)
 Schema `core` (compartilhado): `empresas`, `perfis` (1:1 auth.users), `membros` (usuário↔empresa+papel), `permissoes_papel`, `planos`, `assinaturas`, `uso_ia`, `auditoria`, `notificacoes`, `arquivos`.
 Schema `os` (este produto): clientes, endereços, equipamentos, O.S., orçamentos, catálogo, estoque, financeiro, garantias, agenda, manutenção.
