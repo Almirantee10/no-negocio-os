@@ -96,8 +96,8 @@ export default function OsDetalhe() {
       {!final ? <>
         <Titulo>Assinaturas</Titulo>
         <Texto muted>{os.assinatura_cliente_path ? '✔ Assinatura do cliente registrada' : 'Assinatura do cliente pendente'} · {os.assinatura_tecnico_path ? '✔ Assinatura do técnico registrada' : 'Assinatura do técnico pendente'}</Texto>
-        <AssinaturaCanvas titulo="Assinatura do cliente" carregando={m.assinatura.isPending} onSalvar={(svg) => run(() => m.assinatura.mutateAsync({ os: os.id, quem: 'cliente', svg }), 'Assinatura do cliente salva.')} />
-        <AssinaturaCanvas titulo="Assinatura do técnico" carregando={m.assinatura.isPending} onSalvar={(svg) => run(() => m.assinatura.mutateAsync({ os: os.id, quem: 'tecnico', svg }), 'Assinatura do técnico salva.')} />
+        <AssinaturaCanvas titulo="Assinatura do cliente" assinada={!!os.assinatura_cliente_path} carregando={m.assinatura.isPending} onSalvar={(svg) => run(() => m.assinatura.mutateAsync({ os: os.id, quem: 'cliente', svg }), 'Assinatura do cliente salva.')} />
+        <AssinaturaCanvas titulo="Assinatura do técnico" assinada={!!os.assinatura_tecnico_path} carregando={m.assinatura.isPending} onSalvar={(svg) => run(() => m.assinatura.mutateAsync({ os: os.id, quem: 'tecnico', svg }), 'Assinatura do técnico salva.')} />
 
         <Titulo>Finalizar atendimento</Titulo>
         <Texto muted>Revise os dados acima. Ao finalizar, a O.S. é concluída e a conta a receber é gerada.</Texto>
