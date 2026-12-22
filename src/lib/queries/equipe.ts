@@ -3,7 +3,7 @@ import { supabase } from '../supabase';
 import { useSessao } from './sessao';
 import { usePreferencia } from './os';
 
-export type Membro = { user_id: string; nome: string; papel: 'proprietario' | 'gestor' | 'tecnico'; ativo: boolean; eu: boolean; email: string | null; telefone: string | null; whatsapp: string | null; cargo: string | null; especialidade: string | null; admissao: string | null; cpf: string | null; permissoes_extra: Record<string, boolean> | null };
+export type Membro = { atende: boolean; login: string | null; email_contato: string | null; ultimo_acesso: string | null; user_id: string; nome: string; papel: 'proprietario' | 'gestor' | 'tecnico'; ativo: boolean; eu: boolean; email: string | null; telefone: string | null; whatsapp: string | null; cargo: string | null; especialidade: string | null; admissao: string | null; cpf: string | null; permissoes_extra: Record<string, boolean> | null };
 export type Vagas = { plano: string; limite: number; usados: number; restantes: number };
 export type Produtividade = { user_id: string; nome: string; papel: string; ativo: boolean; atribuidas: number; finalizadas: number; pendentes: number; horas: number; km: number; tempo_medio_min: number | null; faturamento: number | null; descontos: number | null };
 export type MeuTrabalho = { hoje: number; proximos: number; abertas: number; em_atendimento: number; pendentes: number; atrasadas: number; finalizadas: number; horas: number; km: number; orcamentos_meus: number };
@@ -43,17 +43,20 @@ export function useMeuTrabalho(ini: string, fim: string) {
   return useQuery({ queryKey: ['meu-trabalho', empresa?.id, ini, fim], enabled: !!empresa, queryFn: async () => {
     const { data, error } = await supabase.rpc('meu_trabalho', { p_empresa: empresa!.id, p_ini: ini, p_fim: fim }); if (error) throw error; return data as MeuTrabalho; } });
 }
-const limpar = (m: string, padrao: string) => (/Limite do plano|já possui|Informe|Somente|proprietário/.test(m) ? m : padrao);
+async function chamar(corpo: Record<string, unknown>) {
+  const { data, error } = await supabase.functions.invoke('equipe-usuario', { body: corpo });
+  if (error) { let msg = 'Não foi possível concluir a ação.'; try { const j = await (error as any).context?.json?.(); if (j?.erro) msg = j.erro; } catch { /* mantém padrão */ } throw new Error(msg); }
+  if (data?.erro) throw new Error(data.erro); return data;
+}
+const limpar = (m: string, padrao: string) => (/Limite do plano|já possui|Informe|Somente|proprietário|Perfil/.test(m) ? m : padrao);
 export function useEquipeMut() {
   const qc = useQueryClient(); const { empresa } = useSessao();
   const inval = () => { for (const k of ['equipe', 'equipe-vagas', 'equipe-prod']) void qc.invalidateQueries({ queryKey: [k] }); };
   return {
     salvar: useMutation({ mutationFn: async (v: { user: string; dados: Record<string, unknown> }) => {
       const { error } = await supabase.rpc('equipe_salvar', { p_empresa: empresa!.id, p_user: v.user, p: v.dados }); if (error) throw new Error(limpar(error.message, 'Não foi possível salvar.')); }, onSuccess: inval }),
-    convidar: useMutation({ mutationFn: async (v: { email: string; nome: string; telefone?: string; whatsapp?: string; cargo?: string; especialidade?: string; admissao?: string; cpf?: string }) => {
-      const { data, error } = await supabase.functions.invoke('convidar-tecnico', { body: { ...v, empresa_id: empresa!.id } });
-      if (error) { let msg = 'Não foi possível enviar o convite.'; try { const j = await (error as any).context?.json?.(); if (j?.erro) msg = j.erro; } catch { /* mantém padrão */ } throw new Error(msg); }
-      if (data?.erro) throw new Error(data.erro); }, onSuccess: inval }),
+    criarUsuario: useMutation({ mutationFn: async (v: Record<string, unknown>) => chamar({ ...v, acao: 'criar', empresa_id: empresa!.id }), onSuccess: inval }),
+    acaoUsuario: useMutation({ mutationFn: async (v: { acao: 'senha' | 'ativo'; user_id: string; senha?: string; ativo?: boolean }) => chamar({ ...v, empresa_id: empresa!.id }), onSuccess: inval }),
   };
 }
 

@@ -28,16 +28,16 @@ try {
   await page.goto(BASE + '/'); await page.getByRole('button', { name: 'Gestão do negócio' }).click();
   await page.getByTestId('tab-mais').click(); await page.getByText('Minha equipe').first().waitFor({ timeout: 10000 }); check(true, 'menu Gestão mostra Minha equipe');
   await page.getByText('Minha equipe').first().click();
-  await page.getByText(/Técnicos adicionais:/).waitFor({ timeout: 15000 });
+  await page.getByText(/Usuários adicionais:/).waitFor({ timeout: 15000 });
   const txt = await page.getByTestId('vagas-texto').innerText(); check(/0 de 3/.test(txt) && /3 vagas livres/.test(txt), 'PRO: 3 vagas adicionais livres; administrador não consome vaga (' + txt + ')');
   await page.getByText(/Carlos E2E \(você\)/).first().waitFor(); check(true, 'administrador listado como profissional');
   await page.getByText('Produtividade', { exact: true }).waitFor(); await page.getByTestId('prod-Carlos E2E').waitFor({ timeout: 10000 }); check(true, 'administrador na comparação de produtividade');
 
-  // convite: validações
-  await page.getByTestId('convidar').click(); await page.getByTestId('conv-enviar').click();
+  // criar usuário: validações
+  await page.getByTestId('criar-usuario').click(); await page.getByTestId('usr-criar').click();
   await page.getByText('Informe o nome completo.').waitFor({ timeout: 5000 });
-  await page.getByTestId('conv-nome').fill('Fulano Técnico'); await page.getByTestId('conv-email').fill('invalido'); await page.getByTestId('conv-enviar').click();
-  await page.getByText('Informe um e-mail válido.').waitFor({ timeout: 5000 }); check(true, 'convite valida nome e e-mail');
+  await page.getByTestId('usr-nome').fill('Fulano Técnico'); await page.getByTestId('usr-login').fill('fulano.e2e'); await page.getByTestId('usr-senha').fill('abc'); await page.getByTestId('usr-confirma').fill('abc'); await page.getByTestId('usr-criar').click();
+  await page.getByText(/pelo menos 8 caracteres/).waitFor({ timeout: 5000 }); check(true, 'criar usuário valida nome, login e senha');
 
   // editar o próprio perfil
   await page.reload(); await page.getByTestId('editar-Carlos E2E').click();

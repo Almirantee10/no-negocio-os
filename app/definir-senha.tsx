@@ -4,7 +4,7 @@ import { supabase } from '../src/lib/supabase';
 import { useSessao } from '../src/lib/queries/sessao';
 import { Botao, Campo, Erro, Tela, Texto, Titulo } from '../src/components/ui';
 
-// Primeiro acesso de um técnico convidado: ele cria a própria senha (a do proprietário nunca é compartilhada).
+// Primeiro acesso (ou após redefinição pelo gestor): o usuário troca a senha provisória por uma só dele.
 export default function DefinirSenha() {
   const { empresa, recarregar } = useSessao();
   const [s1, setS1] = useState(''); const [s2, setS2] = useState(''); const [erro, setErro] = useState<string | null>(null); const [carregando, setCarregando] = useState(false);
@@ -21,7 +21,7 @@ export default function DefinirSenha() {
   return (
     <Tela>
       <Titulo>Crie sua senha</Titulo>
-      <Texto muted>{empresa ? `Você foi convidado para ${empresa.nome}. ` : ''}Defina uma senha só sua para acessar o aplicativo.</Texto>
+      <Texto muted>{empresa ? `Bem-vindo a ${empresa.nome}. ` : ''}A senha que você recebeu é provisória: defina uma senha só sua para continuar.</Texto>
       <Campo rotulo="Nova senha" value={s1} onChangeText={setS1} secureTextEntry testID="nova-senha" />
       <Campo rotulo="Confirmar senha" value={s2} onChangeText={setS2} secureTextEntry testID="confirmar-senha" />
       {erro ? <Erro mensagem={erro} /> : null}

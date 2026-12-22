@@ -10,16 +10,16 @@ export default function Entrar() {
   const [erro, setErro] = useState<string | null>(null); const [carregando, setCarregando] = useState(false);
   async function entrar() {
     setErro(null);
-    if (!email.trim() || !senha) { setErro('Informe e-mail e senha.'); return; }
+    if (!email.trim() || !senha) { setErro('Informe e-mail (ou login) e senha.'); return; }
     setCarregando(true);
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password: senha });
+    const { error } = await supabase.auth.signInWithPassword({ email: email.includes('@') ? email.trim() : `${email.trim().toLowerCase()}@usuarios.nonegocio.app`, password: senha });
     setCarregando(false);
-    if (error) setErro(error.message === 'Invalid login credentials' ? 'E-mail ou senha incorretos.' : error.message);
+    if (error) setErro(error.message === 'Invalid login credentials' ? 'Login/e-mail ou senha incorretos.' : error.message);
   }
   return (
     <Tela>
       <View style={{ gap: 4, marginTop: 40 }}><Titulo>{MARCA.nome}</Titulo><Texto muted>{MARCA.slogan}</Texto></View>
-      <Campo rotulo="E-mail" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" testID="email" />
+      <Campo rotulo="E-mail ou login" value={email} onChangeText={setEmail} autoCapitalize="none" testID="email" />
       <Campo rotulo="Senha" value={senha} onChangeText={setSenha} secureTextEntry testID="senha" onSubmitEditing={entrar} />
       {erro ? <Erro mensagem={erro} /> : null}
       <Botao titulo="Entrar" onPress={entrar} carregando={carregando} />

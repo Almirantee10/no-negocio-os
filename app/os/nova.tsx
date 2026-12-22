@@ -20,7 +20,7 @@ export default function NovaOs() {
   const [descricao, setDescricao] = useState(''); const [defeito, setDefeito] = useState(''); const [erro, setErro] = useState<string | null>(null);
   const tc = useTiposECategorias(); const { criar } = useOsMutations();
   const { session, pode } = useSessao(); const eq = useEquipe(); const [tecnico, setTecnico] = useState<string | null>(null);
-  const profissionais = (eq.data ?? []).filter((m) => m.ativo); const euId = session?.user.id ?? null;
+  const profissionais = (eq.data ?? []).filter((m) => m.ativo && m.atende); const euId = session?.user.id ?? null;
   const tecnicoAtual = tecnico ?? (profissionais.length <= 1 ? euId : euId); // sozinho: ele mesmo; com equipe: padrão = eu, editável
   const podeEscolher = pode('os.ver_todas') && profissionais.length > 1;
   const cd = useCliente(clienteAtual?.id);
