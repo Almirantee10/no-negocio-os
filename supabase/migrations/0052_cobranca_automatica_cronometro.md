@@ -8,3 +8,10 @@
 - Regra: um técnico não mantém dois cronômetros ativos (não pausados) em O.S. diferentes (`core.tecnico_tem_cronometro_ativo` + gatilho `t_os_um_cronometro` no cronômetro principal).
 - Cobrança: uma linha "Mão de obra (horas trabalhadas) · Nome" por técnico, com o valor da hora gravado ao encerrar.
 - Valores unitários (hora/km): campo salva sozinho ao digitar e ao sair; atualização otimista do cache.
+
+## 0054 — Apontar KM / mão de obra (janelas), valor por registro, histórico
+- `os_itens.qtd` agora numeric(12,4) (1h20 = 1,3333 h); view `os_totais` recriada somando `round(qtd*valor_unit,2)` por linha.
+- `os_deslocamentos.valor_km/obs`, `os_apontamentos.tipo('automatico'|'manual')/valor_hora/obs`.
+- `os_valores_historico` + triggers (deslocamento, apontamento, O.S.): registram alteração de valor unitário.
+- RPCs: `os_apontar_horas` (horas totais, sem cronômetro), `os_apontamento_editar`, `os_apontamento_excluir`; `os_novo_apontamento` guarda o valor da hora vigente.
+- PDF (edge function v12): soma linhas de mão de obra/deslocamento com valores diferentes.

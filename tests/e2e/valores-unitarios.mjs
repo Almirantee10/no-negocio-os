@@ -15,8 +15,9 @@ try {
   await page.waitForTimeout(1500); await page.getByTestId('topico-horas').click();
   check((await page.getByTestId('valor-hora-topico').inputValue()) === '150', 'valor da hora continua após trocar de tópico');
   await page.getByTestId('topico-km').click(); await page.getByTestId('valor-km').fill('2,5'); await page.waitForTimeout(1200);
-  await page.getByTestId('km-add').click(); await page.getByTestId('km-ini').fill('1000'); await page.getByTestId('km-fim').fill('1040'); await page.getByTestId('km-salvar').click();
-  await page.getByText(/Total percorrido: 40/).waitFor({ timeout: 10000 });
+  await page.getByTestId('apontar-km').click(); await page.getByTestId('opt-km-auto').click(); await page.getByTestId('km-ini').fill('1000'); await page.getByTestId('iniciar-desl').click();
+  await page.getByTestId('finalizar-desl').click(); await page.getByTestId('km-fim').fill('1040'); await page.getByTestId('concluir-desl').click();
+  await page.getByText(/40 km registrados/).waitFor({ timeout: 10000 });
   await page.getByTestId('topico-financeiro').click();
   await page.getByText(/40 km × R\$ 2,50/).waitFor({ timeout: 15000 }); check(true, 'resumo: 40 km × R$ 2,50');
   check(/R\$\s*100,00/.test(await page.getByTestId('resumo-km').innerText()), 'resumo: deslocamento R$ 100,00');

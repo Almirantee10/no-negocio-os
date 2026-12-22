@@ -44,7 +44,7 @@ class Doc {
   col(t: string, x: number, o: { b?: boolean; s?: number } = {}) { if (this.y < 60) this.nova(); this.page.drawText(seguro(t), { x, y: this.y, size: o.s ?? 9, font: o.b ? this.bold : this.font }); }
   tabela(itens: { tipo: string; descricao: string; qtd: number; valor_unit: number }[]) {
     this.col('Item', this.M, { b: true }); this.col('Qtd', 360, { b: true }); this.col('Unit.', 420, { b: true }); this.col('Total', 495, { b: true }); this.y -= 14;
-    for (const i of itens) { this.col(`${TIPOS[i.tipo] ?? i.tipo}: ${i.descricao}`.slice(0, 62), this.M); this.col(String(i.qtd), 360); this.col(brl(i.valor_unit), 420); this.col(brl(i.qtd * i.valor_unit), 495); this.y -= 13; }
+    for (const i of itens) { this.col(`${TIPOS[i.tipo] ?? i.tipo}: ${i.descricao}`.slice(0, 62), this.M); this.col(Number(i.qtd).toLocaleString('pt-BR', { maximumFractionDigits: 2 }), 360); this.col(brl(i.valor_unit), 420); this.col(brl(i.qtd * i.valor_unit), 495); this.y -= 13; }
     this.regua();
   }
   cabecalho(emp: any, titulo: string, numero: string, logo?: any) {
@@ -106,7 +106,7 @@ class Doc {
   async bytes() { this.numerarPaginas(); return await this.pdf.save(); }
 }
 
-function totais(itens: any[], desc: number) { const sub = itens.reduce((a, i) => a + Number(i.qtd) * Number(i.valor_unit), 0); return { sub, total: Math.max(sub - Number(desc || 0), 0) }; }
+function totais(itens: any[], desc: number) { const sub = itens.reduce((a, i) => a + Math.round(Number(i.qtd) * Number(i.valor_unit) * 100) / 100, 0); return { sub, total: Math.max(sub - Number(desc || 0), 0) }; }
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
@@ -166,14 +166,14 @@ Deno.serve(async (req) => {
         doc.linha(`Tempo total decorrido: ${hm(decorrido ?? 0)}${o.pausa_total_seg ? `  ·  Pausas: ${hm(o.pausa_total_seg)}` : ''}${ant ? `  ·  Apontamentos anteriores: ${hm(ant)}` : ''}`);
       }
       doc.linha(`Horas efetivamente trabalhadas: ${hm(efetivas)}${mh === 'manual_total' ? ' (informado manualmente)' : ''}`, { b: true });
-      const mo = itensL.find((i: any) => i.descricao === 'Mão de obra (horas trabalhadas)');
-      if (mo) doc.linha(`Valor da hora técnica: ${brl(mo.valor_unit)}  ·  Mão de obra: ${brl(Number(mo.qtd) * Number(mo.valor_unit))}`);
+      const mos = itensL.filter((i: any) => i.descricao === 'Mão de obra (horas trabalhadas)' || String(i.descricao).startsWith('Mão de obra (horas trabalhadas) · '));
+      if (mos.length) doc.linha(`${mos.length === 1 ? `Valor da hora técnica: ${brl(mos[0].valor_unit)}` : 'Valor da hora técnica: conforme cada apontamento'}  ·  Mão de obra: ${brl(mos.reduce((a: number, i: any) => a + Math.round(Number(i.qtd) * Number(i.valor_unit) * 100) / 100, 0))}`);
     } else if (o.iniciado_em || o.finalizado_em) doc.linha(`Início: ${dh(o.iniciado_em)} · Conclusão: ${dh(o.finalizado_em)}`);
     if (o.modo_km !== 'sem' && emp.pdf_mostrar_km !== false && (desl ?? []).length) {
       for (const d of desl!.filter((x: any) => !(x.km_ini != null && x.km_fim == null))) doc.linha(`${d.veiculo ? d.veiculo + ' · ' : ''}${d.km_ini != null && d.km_fim != null ? `KM inicial: ${Number(d.km_ini).toLocaleString('pt-BR')}  ·  KM final: ${Number(d.km_fim).toLocaleString('pt-BR')}  ·  ` : ''}Percorrido: ${Number(d.km_total).toLocaleString('pt-BR')} km`);
       const tk = desl!.reduce((a: number, d: any) => a + Number(d.km_total), 0);
-      const dl = itensL.find((i: any) => i.descricao === 'Deslocamento (km percorridos)');
-      doc.linha(`Total de quilômetros percorridos: ${tk.toLocaleString('pt-BR')} km${dl ? `  ·  Valor por km: ${brl(dl.valor_unit)}  ·  Deslocamento: ${brl(Number(dl.qtd) * Number(dl.valor_unit))}` : ''}`, { b: true });
+      const dls = itensL.filter((i: any) => i.descricao === 'Deslocamento (km percorridos)' || String(i.descricao).startsWith('Deslocamento (km percorridos) · '));
+      doc.linha(`Total de quilômetros percorridos: ${tk.toLocaleString('pt-BR')} km${dls.length ? `  ·  ${dls.length === 1 ? `Valor por km: ${brl(dls[0].valor_unit)}` : 'Valor por km: conforme cada deslocamento'}  ·  Deslocamento: ${brl(dls.reduce((a: number, i: any) => a + Math.round(Number(i.qtd) * Number(i.valor_unit) * 100) / 100, 0))}` : ''}`, { b: true });
     }
     doc.linha(`Status: ${o.status}`); doc.esp();
     for (const [r, v] of [['Solicitação', o.descricao], ['Observações iniciais', o.obs_iniciais], ['Defeito', o.defeito], ['Diagnóstico técnico', o.diagnostico], ['Serviços realizados', o.servico], ['Peças substituídas', o.pecas_trocadas], ['Materiais utilizados', o.materiais_usados], ['Observações técnicas', o.obs_tecnicas], ['Relatório técnico', o.relatorio], ['Serviços adicionais identificados', o.servicos_adicionais], ['Recomendações', o.recomendacoes]] as const) if (v) { doc.linha(r, { b: true }); doc.linha(String(v)); doc.esp(4); }

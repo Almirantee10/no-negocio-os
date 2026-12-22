@@ -1,5 +1,5 @@
 // Cronômetro: relógio circular, estimativa no resumo, cobrança automática de horas, relógio flutuante global e regra de um cronômetro por técnico.
-import { abrir, entrar, check, BASE, escolherCliente } from './lib.mjs';
+import { abrir, entrar, check, BASE, escolherCliente, iniciarHoras } from './lib.mjs';
 const { browser, page } = await abrir();
 const criar = async () => {
   await page.goto(BASE + '/os/nova'); await page.getByTestId('os-tipo-negocio').waitFor(); await escolherCliente(page);
@@ -15,7 +15,7 @@ try {
   await page.getByTestId('segmento-salvar').click(); await page.getByText('Segmento de atuação salvo').waitFor({ timeout: 10000 });
   const url1 = await criar();
   await page.getByTestId('topico-horas').click();
-  await page.getByTestId('iniciar-atendimento').click(); await page.getByTestId('relogio-circular').waitFor({ timeout: 15000 }); check(true, 'relógio circular exibido');
+  await iniciarHoras(page); await page.getByTestId('relogio-circular').waitFor({ timeout: 15000 }); check(true, 'relógio circular exibido');
   check(await page.getByTestId('valor-acumulado').isVisible(), 'valor acumulado abaixo do relógio');
   await page.getByTestId('topico-financeiro').click(); await page.waitForTimeout(1500);
   check(await page.getByTestId('resumo-estimativa').count() > 0, 'resumo marca as horas como estimativa em andamento');
@@ -31,7 +31,7 @@ try {
   await page.goto(BASE + '/'); await page.getByTestId('cartao-cronometro').waitFor({ timeout: 20000 }); check((await page.getByTestId('cronometro-flutuante').count()) === 0, 'tela principal mostra o cartão do cronômetro (sem duplicar o flutuante)');
   await page.getByTestId('card-pausar').click(); await page.getByTestId('card-retomar').waitFor({ timeout: 10000 }); await page.getByTestId('card-retomar').click(); await page.getByTestId('card-pausar').waitFor({ timeout: 10000 }); check(true, 'pausa e retoma pela tela principal');
   // Uma segunda O.S. não inicia com a primeira ativa
-  await criar(); await page.getByTestId('topico-horas').click(); await page.getByTestId('iniciar-atendimento').click(); await page.getByTestId('outro-ativo').waitFor({ timeout: 10000 }); check(true, 'bloqueia segundo cronômetro do mesmo técnico');
+  await criar(); await page.getByTestId('topico-horas').click(); await iniciarHoras(page); await page.getByTestId('outro-ativo').waitFor({ timeout: 10000 }); check(true, 'bloqueia segundo cronômetro do mesmo técnico');
   await page.getByTestId('outro-ativo-voltar').click(); await page.waitForURL(url1, { timeout: 10000 }); check(true, 'volta à O.S. anterior');
   await page.getByTestId('topico-horas').click(); await page.getByTestId('encerrar-atendimento').click(); await page.waitForTimeout(2500);
   await page.getByTestId('topico-financeiro').click(); await page.waitForTimeout(1500);

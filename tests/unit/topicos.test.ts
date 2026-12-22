@@ -40,11 +40,11 @@ import { resumoFinanceiro } from '../../src/lib/resumoFinanceiro';
 describe('equipe de técnicos e resumo de hora corrida', () => {
   const novo = (i: any) => i;
   it('cria uma linha de mão de obra por técnico e reconhece todas como automáticas', () => {
-    const r = aplicarCobrancaAuto([] as any[], { horasSeg: 3600, valorHora: 100, cobrarHora: true, km: 0, valorKm: null, cobrarKm: false, equipe: [{ nome: 'Ana', seg: 1800, valorHora: 80 }, { nome: 'Bia', seg: 7200, valorHora: null }] }, novo);
+    const r = aplicarCobrancaAuto([] as any[], { horas: [{ seg: 3600, valor: null }], valorHora: 100, cobrarHora: true, kms: [], valorKm: null, cobrarKm: false, equipe: [{ nome: 'Ana', seg: 1800, valorHora: 80 }, { nome: 'Bia', seg: 7200, valorHora: null }] }, novo);
     expect(r.map((i: any) => [i.descricao, i.qtd, i.valor_unit])).toEqual([['Mão de obra (horas trabalhadas)', 1, 100], [rotuloMaoObraTec('Ana'), 0.5, 80], [rotuloMaoObraTec('Bia'), 2, 100]]);
     expect(r.every((i: any) => ehMaoObra(i.descricao))).toBe(true);
     // reaplicar substitui, não duplica
-    expect(aplicarCobrancaAuto(r, { horasSeg: 3600, valorHora: 100, cobrarHora: true, km: 0, valorKm: null, cobrarKm: false, equipe: [] }, novo)).toHaveLength(1);
+    expect(aplicarCobrancaAuto(r, { horas: [{ seg: 3600, valor: null }], valorHora: 100, cobrarHora: true, kms: [], valorKm: null, cobrarKm: false, equipe: [] }, novo)).toHaveLength(1);
   });
   it('resumo soma as horas da equipe e mostra horas/KM com o valor unitário mesmo sem registros', () => {
     const itens: any[] = [{ tipo: 'servico', descricao: rotuloMaoObraTec('Ana'), qtd: 1, valor_unit: 80 }, { tipo: 'servico', descricao: 'Mão de obra (horas trabalhadas)', qtd: 2, valor_unit: 100 }];
@@ -57,5 +57,22 @@ describe('equipe de técnicos e resumo de hora corrida', () => {
     const t = { iniciado_em: '2026-01-01T10:00:00Z', pausado_em: null, pausa_total_seg: 600, encerrado_em: null };
     expect(segTempoTec(t, new Date('2026-01-01T11:00:00Z').getTime())).toBe(3000);
     expect(segTempoTec({ ...t, encerrado_em: '2026-01-01T11:00:00Z', trabalhado_seg: 3000 }, 0)).toBe(3000);
+  });
+});
+
+import { segDeHoraMinuto, numeroBR, valorMaoObra, valorKmRegistro, horasDecimais } from '../../src/lib/fluxo';
+describe('cálculos dos apontamentos', () => {
+  it('3 h 30 min são 3,5 h e custam R$ 630,00 a R$ 180/h (nunca 3,30)', () => {
+    const seg = segDeHoraMinuto('3', '30')!; expect(seg).toBe(12600); expect(horasDecimais(seg)).toBe(3.5); expect(valorMaoObra(seg, 180)).toBe(630);
+  });
+  it('rejeita minutos acima de 59, vazio e decimais', () => { expect(segDeHoraMinuto('1', '60')).toBeNull(); expect(segDeHoraMinuto('', '')).toBeNull(); expect(segDeHoraMinuto('1,5', '0')).toBeNull(); expect(segDeHoraMinuto('0', '1')).toBe(60); });
+  it('1 h 20 min × R$ 100 = R$ 133,33 (sem erro de arredondamento das horas)', () => { expect(valorMaoObra(4800, 100)).toBe(133.33); });
+  it('KM: valor = km × unitário em 2 casas', () => { expect(valorKmRegistro(40, 2.5)).toBe(100); expect(valorKmRegistro(33.3, 2.5)).toBe(83.25); });
+  it('aceita números brasileiros', () => { expect(numeroBR('2,5')).toBe(2.5); expect(numeroBR('1.234,56')).toBe(1234.56); expect(numeroBR('45.250')).toBe(45250); expect(numeroBR('abc')).toBeNull(); expect(numeroBR('')).toBeNull(); });
+  it('cobrança automática agrupa por valor: apontamento negociado a outro valor não altera os demais', () => {
+    const r = aplicarCobrancaAuto([] as any[], { horas: [{ seg: 7200, valor: 180 }, { seg: 3600, valor: 200 }, { seg: 1800, valor: null }], valorHora: 180, cobrarHora: true, kms: [{ km: 10, valor: 2.5 }, { km: 20, valor: 3 }], valorKm: 2.5, cobrarKm: true }, (i: any) => i);
+    const soma = r.reduce((a: number, i: any) => a + Math.round(i.qtd * i.valor_unit * 100), 0) / 100;
+    expect(soma).toBe(2.5 * 180 + 200 + 25 + 60); // 2,5 h a 180 + 1 h a 200 + 10 km a 2,5 + 20 km a 3
+    expect(r.filter((i: any) => i.tipo === 'servico')).toHaveLength(2);
   });
 });

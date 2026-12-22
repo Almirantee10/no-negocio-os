@@ -11,7 +11,7 @@ import type { useOs } from '../lib/queries/os';
 import { useOsMutations, useTemposEquipe } from '../lib/queries/os';
 import { useSessao } from '../lib/queries/sessao';
 import { ROTULO_STATUS, proximosStatus, type StatusOs } from '../lib/os';
-import { segTempoTec, type TempoEquipe } from '../lib/fluxo';
+import { segTempoTec, type TempoEquipe, type RegistroHora, type RegistroKm } from '../lib/fluxo';
 import { ETAPAS, aplicarCobrancaAuto, bloqueioAvanco, decorridoSeg, horasEfetivasSeg, valorMaoObra, kmTotal, formatDuracao, formatDuracaoCurta, situacaoEtapas, tempoTrabalhadoSeg, type EntradaFluxo } from '../lib/fluxo';
 import { ResumoFinanceiro } from './ResumoFinanceiro';
 import { resumoFinanceiro } from '../lib/resumoFinanceiro';
@@ -30,6 +30,7 @@ import { usaHorasKm } from '../lib/tiposNegocio';
 import { RecebimentoInterno } from './RecebimentoInterno';
 import { Diagnostico } from './Diagnostico';
 import { Qualidade } from './Qualidade';
+import { PainelKm, PainelHoras, PontoPendente } from './Apontar';
 import { CampoUnitario, DeslocamentoKm, EditorHoras, EditorPausa, OPCOES_HORAS, fmtHoras } from './HorasKm';
 import { topicosDisponiveis, usaHoras as ctxHoras, usaKm as ctxKm, pendenciasFinalizacao, kmPendente, type TopicoId } from '../lib/topicos';
 import { useLayout } from '../lib/useLayout';
@@ -133,20 +134,24 @@ export function FluxoAtendimento(p: Props) {
   const equipe: TempoEquipe[] = [...agrupado.entries()].map(([id, a]) => ({ nome: (nomeTec(id) ?? 'Técnico'), seg: a.seg, valorHora: a.vh != null ? Number(a.vh) : null }));
   const cobrarHora = os.cobrar_hora ?? (os.orcamento_id ? false : (emp?.cobranca_hora_auto ?? true)); const cobrarKm = os.cobrar_km ?? (os.orcamento_id ? false : (emp?.cobranca_km_auto ?? true));
   const vHora = os.valor_hora ?? emp?.valor_hora_padrao ?? null; const vKm = os.valor_km ?? emp?.valor_km_padrao ?? null;
+  // Cada apontamento carrega o seu valor unitário (null = padrão da O.S./empresa). O período atual da O.S. é o que sobra do total.
+  const somaApont = data.apontamentos.reduce((a, x) => a + x.trabalhado_seg, 0);
+  const regsHoras = (atualSeg: number | null): RegistroHora[] => [...data.apontamentos.map((x) => ({ seg: x.trabalhado_seg, valor: x.valor_hora != null ? Number(x.valor_hora) : null })), { seg: Math.max(0, (atualSeg ?? 0) - somaApont), valor: null }];
+  const regsKm: RegistroKm[] = data.deslocamentos.filter((d) => d.km_total > 0).map((d) => ({ km: d.km_total, valor: d.valor_km != null ? Number(d.valor_km) : null }));
   const podeEditarHoras = pode('config.editar') || (pode('os.editar') && (emp?.permite_editar_horas ?? true));
   useEffect(() => {
     if (os.status === 'concluida' || os.status === 'cancelada') return;
-    const novos = aplicarCobrancaAuto(itens, { horasSeg: horasFinais, valorHora: vHora != null ? Number(vHora) : null, cobrarHora, km: kmSoma, valorKm: vKm != null ? Number(vKm) : null, cobrarKm, equipe }, (i) => ({ ...i, custo_unit: 0 } as Item));
+    const novos = aplicarCobrancaAuto(itens, { horas: regsHoras(horasFinais), valorHora: vHora != null ? Number(vHora) : null, cobrarHora, kms: regsKm, valorKm: vKm != null ? Number(vKm) : null, cobrarKm, equipe }, (i) => ({ ...i, custo_unit: 0 } as Item));
     const sig = (l: Item[]) => JSON.stringify(l.map((i) => [i.descricao, i.qtd, i.valor_unit]));
     if (sig(novos) !== sig(itens)) setItens(novos);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [horasFinais, vHora, vKm, cobrarHora, cobrarKm, kmSoma, itens.length, JSON.stringify(equipe)]);
+  }, [horasFinais, vHora, vKm, cobrarHora, cobrarKm, kmSoma, itens.length, JSON.stringify(equipe), JSON.stringify(regsKm), somaApont, JSON.stringify(data.apontamentos.map((x) => x.valor_hora))]);
   const tema = useTheme();
   const t = totalItens(itens, parseBRL(desconto));
   // Enquanto o cronômetro corre, o resumo mostra o valor acumulado como ESTIMATIVA (só na tela); a linha gravada é consolidada ao encerrar.
   const rodando = !!os.iniciado_em && !os.encerrado_em && os.modo_horas === 'automatico'; const agoraEst = useAgora(rodando && !os.pausado_em);
   const estSeg = rodando ? horasEfetivasSeg(os, agoraEst) : null;
-  const itensResumo = rodando && cobrarHora && estSeg ? aplicarCobrancaAuto(itens, { horasSeg: estSeg, valorHora: vHora != null ? Number(vHora) : null, cobrarHora, km: kmSoma, valorKm: vKm != null ? Number(vKm) : null, cobrarKm, equipe }, (i) => ({ ...i, custo_unit: 0 } as Item)) : itens;
+  const itensResumo = rodando && cobrarHora && estSeg ? aplicarCobrancaAuto(itens, { horas: regsHoras(estSeg), valorHora: vHora != null ? Number(vHora) : null, cobrarHora, kms: regsKm, valorKm: vKm != null ? Number(vKm) : null, cobrarKm, equipe }, (i) => ({ ...i, custo_unit: 0 } as Item)) : itens;
   const resumoFin = resumoFinanceiro(itensResumo, parseBRL(desconto), { tipoNegocio: os.tipo_negocio, modalidade: os.modalidade, valorHora: vHora != null ? Number(vHora) : null, valorKm: vKm != null ? Number(vKm) : null }); const [previa, setPrevia] = useState(false); const [erroPrevia, setErroPrevia] = useState<string | null>(null);
   async function verPrevia() { setErroPrevia(null); setPrevia(true); try { const { url } = await gerarPdf('os', os.id); await Linking.openURL(url); } catch (e: any) { setErroPrevia(e.message ?? 'Não foi possível gerar a prévia.'); } finally { setPrevia(false); } }
   const tecnico = os.tecnico_id === session?.user.id ? 'Você' : (nomeTec(os.tecnico_id) ?? empresa?.responsavel ?? '—');
@@ -226,6 +231,29 @@ export function FluxoAtendimento(p: Props) {
       </View>
     </Cartao>);
 
+  const horasNovo = os.modalidade === 'hora_corrida' && !interna;
+  const novoHoras = (<>
+    {emAndamento ? <Botao titulo="Encerrar apontamento" onPress={encerrar} carregando={m.encerrar.isPending} style={{ minHeight: 56 }} testID="encerrar-atendimento" /> : null}
+    <PainelHoras os={os} apontamentos={apont} totalSeg={efSeg ?? 0} valorHora={vHora != null ? Number(vHora) : null} tecnico={tecnico} rodando={emAndamento} travado={!editavelOs} cobrar={cobrarHora}
+      onIniciarAuto={() => (os.iniciado_em && os.encerrado_em ? novoApont() : iniciar())} />
+    {outroAtivo ? <Cartao testID="outro-ativo"><Texto style={{ fontWeight: '800', color: tema.danger }}>Você já tem um apontamento em andamento na O.S. {outroAtivo.numero}.</Texto>
+      <Botao titulo={`Voltar à O.S. ${outroAtivo.numero}`} variante="secundario" onPress={() => router.push(`/os/${outroAtivo.id}` as any)} testID="outro-ativo-voltar" />
+      <Botao titulo="Pausar o outro apontamento" variante="secundario" onPress={async () => { await m.pausar.mutateAsync({ id: outroAtivo.id }); setOutroAtivo(null); }} testID="outro-ativo-pausar" />
+    </Cartao> : null}
+    <EquipeTempos os={os} tempos={tempos} nome={nomeTec} euId={session?.user.id} valorHora={vHora != null ? Number(vHora) : null} mut={m} />
+    <Cartao testID="cobranca-horas">
+      <Texto style={{ fontWeight: '800' }}>Cobrança automática</Texto>
+      {os.orcamento_id ? <Texto muted>Esta O.S. veio de um orçamento: os valores aprovados só mudam se você ligar a cobrança abaixo.</Texto> : null}
+      <CampoUnitario rotulo="Valor padrão da hora técnica desta O.S. (R$)" salvo={vHora != null ? Number(vHora) : null} testID="valor-hora-topico" onSalvar={(x) => m.configKm.mutate({ id: os.id, valor_hora: x })} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        <Chip rotulo={cobrarHora ? '✔ Cobrar por hora trabalhada' : 'Não cobrar por hora'} ativo={cobrarHora} onPress={editavelOs ? () => m.configKm.mutate({ id: os.id, cobrar_hora: !cobrarHora }) : undefined} />
+      </View>
+    </Cartao>
+    {(os.encerrado_em && os.modo_horas === 'automatico') ? <ResumoHoras /> : null}
+    {editandoHoras ? <EditorHoras os={os} pausas={pausas} modoInicial={os.modo_horas === 'sem' ? 'automatico' : os.modo_horas} onFeito={() => setEditandoHoras(false)} onCancelar={() => setEditandoHoras(false)} /> : null}
+    {ajusteForm}{historicoAjustes}{linhaDoTempo}
+  </>);
+
   const conteudo = (() => {
     switch (topico) {
       case 'geral': return <>
@@ -244,11 +272,18 @@ export function FluxoAtendimento(p: Props) {
         {!['aguardando_finalizacao'].includes(os.status) ? <Seletor rotulo="Outras situações" titulo="Alterar status" placeholder="Alterar status da O.S." valor={null} opcoes={proximosStatus(os.status).filter((s) => !['concluida', 'aguardando_finalizacao', 'em_atendimento', 'pausada'].includes(s)).map((s) => ({ id: s, rotulo: ROTULO_STATUS[s] }))} onChange={(s) => { if (s) p.run(() => m.status.mutateAsync({ id: os.id, para: s as StatusOs }), `Status: ${ROTULO_STATUS[s as StatusOs]}`); }} testID="sel-status" /> : null}
       </>;
       case 'km': return <>
-        <Texto muted>Informe só o KM inicial e volte depois para o KM final. Pode registrar vários deslocamentos.</Texto>
+        {interna ? null : <PainelKm os={os} deslocamentos={data.deslocamentos} empresaId={empresa!.id} valorPadrao={vKm != null ? Number(vKm) : null} travado={!editavelOs} />}
         <Campo rotulo="Deslocamento (min)" value={campos.deslocamento_min} onChangeText={(v) => editar({ deslocamento_min: v })} keyboardType="number-pad" />
-        <DeslocamentoKm os={os} deslocamentos={data.deslocamentos} empresaId={empresa!.id} />
+        <Cartao testID="cobranca-km">
+          <Texto style={{ fontWeight: '800' }}>Cobrança automática</Texto>
+          {os.orcamento_id ? <Texto muted>Esta O.S. veio de um orçamento: os valores aprovados só mudam se você ligar a cobrança abaixo.</Texto> : null}
+          <CampoUnitario rotulo="Valor padrão por km desta O.S. (R$)" salvo={vKm != null ? Number(vKm) : null} testID="valor-km" onSalvar={(x) => m.configKm.mutate({ id: os.id, valor_km: x })} />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            <Chip rotulo={cobrarKm ? '✔ Cobrar deslocamento por km' : 'Não cobrar deslocamento'} ativo={cobrarKm} onPress={editavelOs ? () => m.configKm.mutate({ id: os.id, cobrar_km: !cobrarKm }) : undefined} />
+          </View>
+        </Cartao>
       </>;
-      case 'horas': return <>
+      case 'horas': if (horasNovo) return novoHoras; return <>
         {os.modalidade === 'hora_corrida' && os.tipo_negocio !== 'interna' && os.status !== 'concluida' && os.status !== 'cancelada' ? <CampoUnitario rotulo="Valor da hora técnica (R$)" salvo={vHora != null ? Number(vHora) : null} testID="valor-hora-topico" onSalvar={(x) => m.configKm.mutate({ id: os.id, valor_hora: x })} /> : null}
         {os.modalidade === 'hora_corrida' && os.tipo_negocio !== 'interna' ? <EquipeTempos os={os} tempos={tempos} nome={nomeTec} euId={session?.user.id} valorHora={vHora != null ? Number(vHora) : null} mut={m} /> : null}
         {!os.usa_fluxo ? <>
@@ -341,12 +376,12 @@ export function FluxoAtendimento(p: Props) {
         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 12, borderRadius: 10, backgroundColor: ativo ? MENU.sel : 'transparent' }}>
         <Ionicons name={tp.icone as any} size={18} color={ativo ? MENU.verde : MENU.texto} />
         <Texto style={{ flex: 1, fontWeight: ativo ? '800' : '600', color: ativo ? MENU.verde : MENU.texto }}>{tp.rotulo}</Texto>
-        {alerta ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#f59e0b' }} /> : null}
+        {alerta ? <PontoPendente tamanho={9} testID={`pendente-${tp.id}`} /> : null}
       </Pressable>) : (
       <Pressable key={tp.id} onPress={() => ir(tp.id)} accessibilityRole="button" accessibilityLabel={`Tópico ${tp.rotulo}`} testID={`topico-${tp.id}`}
         style={{ alignItems: 'center', justifyContent: 'center', minWidth: 76, minHeight: 60, paddingHorizontal: 10, borderRadius: 14, gap: 3, backgroundColor: ativo ? tema.primary : tema.card, borderWidth: 1, borderColor: alerta ? '#f59e0b' : ativo ? tema.primary : tema.border }}>
         <Ionicons name={tp.icone as any} size={20} color={ativo ? fgPri : tema.fg} />
-        <Texto style={{ fontSize: 12, fontWeight: ativo ? '800' : '600', color: ativo ? fgPri : tema.fg }}>{tp.rotulo}{alerta ? ' •' : ''}</Texto>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Texto style={{ fontSize: 12, fontWeight: ativo ? '800' : '600', color: ativo ? fgPri : tema.fg }}>{tp.rotulo}</Texto>{alerta ? <PontoPendente tamanho={8} testID={`pendente-${tp.id}`} /> : null}</View>
       </Pressable>); });
   const barras = <>
     {emAndamento ? <>

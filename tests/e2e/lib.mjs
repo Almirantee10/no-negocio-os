@@ -31,7 +31,7 @@ export async function concluirNoFluxo(page, { item, valor, parcelas = '1', ate, 
   await page.getByTestId('topicos').waitFor({ timeout: 15000 });
   if (horas) {
     await page.getByTestId('topico-horas').click();
-    await page.getByTestId('iniciar-atendimento').click(); await page.getByText('Tempo trabalhado').waitFor({ timeout: 15000 });
+    await iniciarHoras(page); await page.getByTestId('cronometro').waitFor({ timeout: 15000 });
   }
   await page.getByTestId('topico-diagnostico').click();
   await page.getByTestId('f-diagnostico').fill('Diagnóstico E2E'); await page.getByTestId('f-servico').fill('Serviço E2E');
@@ -62,4 +62,9 @@ export async function definirDespesas(page, ligado) {
   const chip = page.getByText('Usar contas a pagar e despesas (opcional)').first(); await chip.waitFor({ timeout: 15000 });
   const atual = (await chip.innerText()).startsWith('✔');
   if (atual !== ligado) { await chip.click(); await page.getByTestId('cfg-salvar').click(); await page.getByText('Preferências salvas.').waitFor({ timeout: 15000 }); }
+}
+
+// Nova interface: + Apontar mão de obra > Apontamento automático > Iniciar apontamento
+export async function iniciarHoras(page) {
+  await page.getByTestId('apontar-horas').click(); await page.getByTestId('opt-horas-auto').click(); await page.getByTestId('iniciar-apontamento').click();
 }

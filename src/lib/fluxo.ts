@@ -78,9 +78,9 @@ export function horasEfetivasSeg(o: DadosHoras, agora: number): number | null {
 }
 export const decorridoSeg = (o: DadosHoras, agora: number): number | null => !o.iniciado_em ? null : Math.max(0, Math.floor(((o.encerrado_em ? new Date(o.encerrado_em).getTime() : agora) - new Date(o.iniciado_em).getTime()) / 1000));
 // 7h30min -> 7,5 h (duas casas)
-export const horasDecimais = (seg: number) => Math.round(seg / 36) / 100;
+export const horasDecimais = (seg: number) => Math.round((seg * 10000) / 3600) / 10000; // 1h20 = 1,3333 h (4 casas; o total em R$ é arredondado em 2 casas)
 export const arred2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
-export const valorMaoObra = (seg: number, valorHora: number) => arred2(horasDecimais(seg) * valorHora);
+export const valorMaoObra = (seg: number, valorHora: number) => arred2((seg / 3600) * valorHora);
 
 export type Desloc = { km_ini: number | null; km_fim: number | null; km_total: number };
 export function kmPercurso(ini: number, fim: number): number | null { return Number.isFinite(ini) && Number.isFinite(fim) && ini >= 0 && fim >= ini ? Math.round((fim - ini) * 10) / 10 : null; }
@@ -93,18 +93,43 @@ type ItemAuto = { tipo: string; descricao: string; qtd: number; valor_unit: numb
 // Cada técnico adicional da equipe tem a sua própria linha de mão de obra: "Mão de obra (horas trabalhadas) · Nome".
 export const rotuloMaoObraTec = (nome: string) => `${ROTULO_MAO_OBRA} · ${nome}`;
 export const ehMaoObra = (d: string) => d === ROTULO_MAO_OBRA || d.startsWith(ROTULO_MAO_OBRA + ' · ');
-export const ehLinhaAuto = (d: string) => ehMaoObra(d) || d === ROTULO_DESLOC;
+export const ehDesloc = (d: string) => d === ROTULO_DESLOC || d.startsWith(ROTULO_DESLOC + ' · ');
+export const ehLinhaAuto = (d: string) => ehMaoObra(d) || ehDesloc(d);
 export type TempoEquipe = { nome: string; seg: number; valorHora: number | null };
+export type RegistroHora = { seg: number; valor: number | null };
+export type RegistroKm = { km: number; valor: number | null };
+const brlTxt = (n: number) => n.toFixed(2).replace('.', ',');
+// Agrupa registros pelo valor unitário (um apontamento negociado a outro valor vira outra linha, sem alterar os demais).
+function porValor<R extends { valor: number | null }>(regs: R[], padrao: number | null, qtd: (r: R) => number): { valor: number; qtd: number }[] {
+  const g = new Map<number, number>();
+  for (const r of regs) { const v = r.valor ?? padrao; const q = qtd(r); if (v && q > 0) g.set(v, (g.get(v) ?? 0) + q); }
+  return [...g.entries()].map(([valor, q]) => ({ valor, qtd: q }));
+}
 // Substitui/remove as linhas automáticas de mão de obra e deslocamento mantendo as demais intactas.
-export function aplicarCobrancaAuto<T extends ItemAuto>(itens: T[], o: { horasSeg: number | null; valorHora: number | null; cobrarHora: boolean; km: number; valorKm: number | null; cobrarKm: boolean; equipe?: TempoEquipe[] }, novo: (i: ItemAuto) => T): T[] {
+export function aplicarCobrancaAuto<T extends ItemAuto>(itens: T[], o: { horas: RegistroHora[]; valorHora: number | null; cobrarHora: boolean; kms: RegistroKm[]; valorKm: number | null; cobrarKm: boolean; equipe?: TempoEquipe[] }, novo: (i: ItemAuto) => T): T[] {
   const base = itens.filter((i) => !ehLinhaAuto(i.descricao));
   const extra: T[] = [];
-  if (o.cobrarHora && o.horasSeg && o.valorHora) extra.push(novo({ tipo: 'servico', descricao: ROTULO_MAO_OBRA, qtd: horasDecimais(o.horasSeg), valor_unit: o.valorHora, custo_unit: 0 }));
+  if (o.cobrarHora) porValor(o.horas, o.valorHora, (r) => r.seg).forEach((g, i) => extra.push(novo({ tipo: 'servico', descricao: i === 0 ? ROTULO_MAO_OBRA : `${ROTULO_MAO_OBRA} · R$ ${brlTxt(g.valor)}/h`, qtd: horasDecimais(g.qtd), valor_unit: g.valor, custo_unit: 0 })));
   if (o.cobrarHora) for (const e of o.equipe ?? []) { const vh = e.valorHora ?? o.valorHora; if (e.seg > 0 && vh) extra.push(novo({ tipo: 'servico', descricao: rotuloMaoObraTec(e.nome), qtd: horasDecimais(e.seg), valor_unit: vh, custo_unit: 0 })); }
-  if (o.cobrarKm && o.km > 0 && o.valorKm) extra.push(novo({ tipo: 'deslocamento', descricao: ROTULO_DESLOC, qtd: o.km, valor_unit: o.valorKm, custo_unit: 0 }));
+  if (o.cobrarKm) porValor(o.kms, o.valorKm, (r) => r.km).forEach((g, i) => extra.push(novo({ tipo: 'deslocamento', descricao: i === 0 ? ROTULO_DESLOC : `${ROTULO_DESLOC} · R$ ${brlTxt(g.valor)}/km`, qtd: Math.round(g.qtd * 10) / 10, valor_unit: g.valor, custo_unit: 0 })));
   return [...base, ...extra];
 }
 
 // Tempo trabalhado de um técnico adicional (mesmo cálculo do cronômetro principal: horários gravados menos pausas).
 export const segTempoTec = (t: { iniciado_em: string; pausado_em: string | null; pausa_total_seg: number; encerrado_em: string | null; trabalhado_seg?: number | null }, agora: number): number =>
   t.encerrado_em && t.trabalhado_seg != null ? t.trabalhado_seg : tempoTrabalhadoSeg({ iniciado_em: t.iniciado_em, encerrado_em: t.encerrado_em, pausado_em: t.pausado_em, pausa_total_seg: t.pausa_total_seg }, agora);
+
+// ---- Apontamentos (KM e mão de obra): cálculos puros ----
+// 3 h 30 min = 3,5 h (nunca 3,30). Retorna null se a entrada for inválida.
+export function segDeHoraMinuto(h: string | number, m: string | number): number | null {
+  const hh = Number(String(h).trim() || 0), mm = Number(String(m).trim() || 0);
+  if (!Number.isInteger(hh) || !Number.isInteger(mm) || hh < 0 || mm < 0 || mm > 59 || hh * 60 + mm <= 0) return null;
+  return hh * 3600 + mm * 60;
+}
+export const valorKmRegistro = (km: number, valorKm: number) => arred2(km * valorKm);
+// Aceita "2,5", "2.5", "1.234,56".
+export function numeroBR(v: string): number | null {
+  const x = v.trim(); if (!x) return null;
+  const n = Number(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(x) ? x.replace(/\./g, '').replace(',', '.') : x.replace(',', '.'));
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}

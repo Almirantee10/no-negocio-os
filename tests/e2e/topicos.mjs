@@ -1,5 +1,5 @@
 // Central de atendimento da O.S.: navegação livre por tópicos, KM e horas independentes, pendências só na finalização.
-import { abrir, entrar, check, BASE, escolherCliente } from './lib.mjs';
+import { abrir, entrar, check, BASE, escolherCliente, iniciarHoras } from './lib.mjs';
 const { browser, page } = await abrir();
 const criar = async (modal, tipoTxt) => {
   await page.goto(BASE + '/os/nova'); await page.getByTestId('os-tipo-negocio').waitFor(); await escolherCliente(page);
@@ -23,10 +23,10 @@ try {
   // Hora corrida: KM e horas independentes
   await criar(true);
   check((await tem('horas')) && (await tem('km')), 'hora corrida: tópicos Horas e KM');
-  await page.getByTestId('topico-km').click(); await page.getByTestId('km-add').click();
-  await page.getByTestId('km-ini').fill('1000'); await page.getByTestId('km-salvar').click();
-  await page.getByText(/aguardando KM final/).waitFor({ timeout: 10000 }); check(true, 'KM inicial salvo sem KM final');
-  await page.getByTestId('topico-horas').click(); await page.getByTestId('iniciar-atendimento').click(); await page.getByTestId('cronometro').waitFor({ timeout: 15000 });
+  await page.getByTestId('topico-km').click(); await page.getByTestId('apontar-km').click(); await page.getByTestId('opt-km-auto').click();
+  await page.getByTestId('km-ini').fill('1000'); await page.getByTestId('iniciar-desl').click();
+  await page.getByText(/Aguardando KM final/).waitFor({ timeout: 10000 }); check(true, 'KM inicial salvo sem KM final');
+  await page.getByTestId('topico-horas').click(); await iniciarHoras(page); await page.getByTestId('cronometro').waitFor({ timeout: 15000 });
   check(true, 'cronômetro iniciado com KM pendente');
   await page.getByTestId('topico-pecas').click(); check(await page.getByTestId('cronometro').isVisible(), 'cronômetro visível em Peças');
   await page.getByRole('button', { name: '+ Adicionar peça' }).click(); await page.getByLabel('Descrição').last().fill('Capacitor E2E'); await page.getByLabel('Valor unitário (R$)').last().fill('30');
@@ -36,23 +36,24 @@ try {
   await page.reload(); await page.getByTestId('topicos').waitFor({ timeout: 20000 });
   check(await page.getByTestId('cronometro').isVisible(), 'após recarregar, cronômetro continua');
   check(await page.getByTestId('km-pendente').isVisible(), 'indicador de KM pendente');
+  check(await page.getByTestId('pendente-km').isVisible(), 'ponto pulsante na aba KM');
   await page.getByTestId('topico-diagnostico').click(); check((await page.getByTestId('f-diagnostico').inputValue()) === 'Diag E2E', 'diagnóstico preservado');
   await page.getByTestId('topico-financeiro').click(); await page.getByText(/Total/).first().waitFor(); check(true, 'resumo financeiro acessível sem finalizar');
   await page.getByTestId('finalizar-os').click(); await page.getByTestId('pendencias').waitFor();
   const txt = await page.getByTestId('pendencias').innerText();
   check(/Cronômetro ainda em andamento/.test(txt) && /Quilometragem inicial/.test(txt) && /Assinatura do cliente/.test(txt), 'pendências listadas na finalização');
-  await page.getByTestId('pend-km').click(); await page.getByTestId('km-add').waitFor({ timeout: 5000 }).catch(() => {}); check(true, 'pendência leva ao tópico');
+  await page.getByTestId('pend-km').click(); await page.getByTestId('apontar-km').waitFor({ timeout: 5000 }); check(true, 'pendência leva ao tópico'); check(await page.getByTestId('km-banner-pendente').isVisible(), 'banner de KM pendente');
   // completar o KM final (editar o deslocamento pendente)
-  await page.getByRole('button', { name: 'Editar', exact: true }).first().click(); await page.getByTestId('km-fim').fill('1040'); await page.getByTestId('km-salvar').click();
-  await page.getByTestId('km-soma').waitFor({ timeout: 10000 }); await page.getByText(/Total percorrido: 40/).waitFor({ timeout: 15000 }).catch(() => {}); const ks = await page.getByTestId('km-soma').innerText(); console.log('FORM', await page.getByTestId('km-fim').count(), await page.getByTestId('km-ini').count() ? await page.getByTestId('km-ini').inputValue() : '-', await page.getByTestId('km-calculado').count() ? await page.getByTestId('km-calculado').innerText() : '-', (await page.locator('body').innerText()).includes('aguardando KM final')); console.log('KMSOMA', ks, '|', (await page.locator('body').innerText()).match(/(Não foi possível[^\n]*|O KM[^\n]*|Informe[^\n]*)/)?.[0]); check(/40/.test(ks), 'KM final calcula 40 km');
+  await page.getByTestId('finalizar-desl').click(); await page.getByTestId('km-fim').fill('1040'); await page.getByTestId('concluir-desl').click();
+  await page.getByText(/40 km registrados/).waitFor({ timeout: 15000 }); check(await page.getByTestId('km-banner-pendente').count() === 0, 'banner de KM pendente some após o KM final');
 
   // Vários apontamentos: encerra o atual, inicia outro e mantém o histórico
   await page.getByTestId('topico-horas').click(); await page.getByTestId('encerrar-atendimento').click(); await page.getByTestId('resumo-horas').waitFor({ timeout: 15000 });
-  await page.getByTestId('novo-apontamento').click(); await page.getByTestId('cronometro').waitFor({ timeout: 15000 });
-  await page.getByTestId('apontamentos').waitFor({ timeout: 15000 }); check(/Apontamentos anteriores \(1\)/.test(await page.getByTestId('apontamentos').innerText()), 'novo apontamento guarda o anterior e reinicia o cronômetro');
+  await iniciarHoras(page); await page.getByTestId('cronometro').waitFor({ timeout: 15000 });
+  await page.getByTestId('apont-0').waitFor({ timeout: 15000 }); check(await page.getByTestId('apont-1').count() === 0, 'novo apontamento guarda o anterior e reinicia o cronômetro');
   await page.getByTestId('encerrar-atendimento').click(); await page.getByTestId('resumo-horas').waitFor({ timeout: 15000 });
-  await page.getByTestId('novo-apontamento').click(); await page.getByTestId('cronometro').waitFor({ timeout: 15000 });
-  await page.getByText(/Apontamentos anteriores \(2\)/).waitFor({ timeout: 15000 }); check(true, 'múltiplos apontamentos preservados');
+  await iniciarHoras(page); await page.getByTestId('cronometro').waitFor({ timeout: 15000 });
+  await page.getByTestId('apont-1').waitFor({ timeout: 15000 }); check(true, 'múltiplos apontamentos preservados');
 
   // Assistência interna: sem horas/km, com recebimento e testes
   await criar(false, 'Assistência técnica interna');

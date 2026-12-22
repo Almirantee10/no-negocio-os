@@ -14,8 +14,8 @@ export type Os = { tipo_negocio?: string; modalidade?: string; id: string; numer
   assinatura_cliente_em: string | null; assinatura_tecnico_em: string | null; versao: number };
 export type Pausa = { id: string; inicio: string; fim: string | null; motivo: string | null; user_id: string | null };
 export type Alteracao = { id: string; campo: string; antes: string | null; depois: string | null; justificativa: string | null; em: string; user_id: string | null };
-export type Apontamento = { id: string; inicio: string; fim: string; pausa_seg: number; trabalhado_seg: number };
-export type Deslocamento = { id: string; veiculo: string | null; km_ini: number | null; km_fim: number | null; km_total: number };
+export type Apontamento = { id: string; inicio: string; fim: string; pausa_seg: number; trabalhado_seg: number; tipo: 'automatico' | 'manual'; valor_hora: number | null; obs: string | null };
+export type Deslocamento = { id: string; veiculo: string | null; km_ini: number | null; km_fim: number | null; km_total: number; valor_km: number | null; obs: string | null; criado_em: string };
 export type Ajuste = { id: string; campo: string; antes: string | null; depois: string; justificativa: string; em: string };
 
 export function useListaOs(status: string | null, busca: string) {
@@ -49,8 +49,8 @@ export function useOs(id?: string) {
         supabase.from('os_ajustes_tempo').select('id,campo,antes,depois,justificativa,em').eq('os_id', id!).order('em', { ascending: false }),
         supabase.from('os_versoes').select('id,versao,motivo,em').eq('os_id', id!).order('versao', { ascending: false }),
         supabase.from('os_alteracoes').select('id,campo,antes,depois,justificativa,em,user_id').eq('os_id', id!).order('em', { ascending: false }),
-        supabase.from('os_deslocamentos').select('id,veiculo,km_ini,km_fim,km_total').eq('os_id', id!).order('criado_em'),
-        supabase.from('os_apontamentos').select('id,inicio,fim,pausa_seg,trabalhado_seg').eq('os_id', id!).order('inicio'),
+        supabase.from('os_deslocamentos').select('id,veiculo,km_ini,km_fim,km_total,valor_km,obs,criado_em').eq('os_id', id!).order('criado_em'),
+        supabase.from('os_apontamentos').select('id,inicio,fim,pausa_seg,trabalhado_seg,tipo,valor_hora,obs').eq('os_id', id!).order('inicio'),
       ]);
       if (o.error) throw o.error;
       const osd = o.data as any;
@@ -158,10 +158,20 @@ export function useOsMutations() {
       onMutate: (a) => { const { id, ...resto } = a; qc.setQueryData(['os', id], (d: any) => (d ? { ...d, os: { ...d.os, ...resto } } : d)); },
       onSuccess: inval }),
     salvarDesl: useMutation({
-      mutationFn: async (a: { id?: string; empresa_id: string; os_id: string; veiculo: string | null; km_ini: number | null; km_fim: number | null; km_total: number }) => {
+      mutationFn: async (a: { id?: string; empresa_id: string; os_id: string; veiculo: string | null; km_ini: number | null; km_fim: number | null; km_total: number; valor_km?: number | null; obs?: string | null }) => {
         const { id, ...row } = a; const r = id ? await supabase.from('os_deslocamentos').update(row).eq('id', id) : await supabase.from('os_deslocamentos').insert(row);
         if (r.error) throw new Error(/km_ordem/.test(r.error.message) ? 'O KM final não pode ser menor que o KM inicial.' : 'Não foi possível salvar o deslocamento.');
       }, onSuccess: inval }),
+    apontarHoras: useMutation({
+      mutationFn: async (a: { id: string; horas: number; minutos: number; valor: number | null; obs: string }) => {
+        const { error } = await supabase.rpc('os_apontar_horas', { p_os: a.id, p_horas: a.horas, p_minutos: a.minutos, p_valor: a.valor, p_obs: a.obs || null }); if (error) throw new Error(error.message.replace(/^.*?: /, '') || 'Não foi possível salvar o apontamento.');
+      }, onSuccess: inval }),
+    editarApont: useMutation({
+      mutationFn: async (a: { id: string; valor?: number | null; horas?: number; minutos?: number; obs?: string }) => {
+        const { error } = await supabase.rpc('os_apontamento_editar', { p_id: a.id, p_valor: a.valor ?? null, p_horas: a.horas ?? null, p_minutos: a.minutos ?? null, p_obs: a.obs ?? null }); if (error) throw new Error(error.message.replace(/^.*?: /, '') || 'Não foi possível salvar o apontamento.');
+      }, onSuccess: inval }),
+    excluirApont: useMutation({
+      mutationFn: async (id: string) => { const { error } = await supabase.rpc('os_apontamento_excluir', { p_id: id }); if (error) throw new Error('Não foi possível remover o apontamento.'); }, onSuccess: inval }),
     excluirDesl: useMutation({
       mutationFn: async (id: string) => { const { error } = await supabase.from('os_deslocamentos').delete().eq('id', id); if (error) throw new Error('Não foi possível remover o deslocamento.'); }, onSuccess: inval }),
     ajustarTempo: useMutation({
