@@ -34,6 +34,31 @@ export function useTimerAtivo() {
     } });
 }
 
+// Cartão fixo da tela Início: mesmo apontamento do flutuante, sempre visível e expandido.
+export function CartaoCronometro() {
+  const { empresa } = useSessao(); const q = useTimerAtivo(); const qc = useQueryClient(); const router = useRouter(); const m = useOsMutations();
+  const o = q.data; const pausado = !!o?.pausado_em; const [agora, setAgora] = useState(Date.now()); const [erro, setErro] = useState<string | null>(null);
+  useEffect(() => { if (!o || pausado) return; const h = setInterval(() => setAgora(Date.now()), 1000); return () => clearInterval(h); }, [o?.id, pausado]);
+  useEffect(() => { setAgora(Date.now()); }, [o?.pausado_em, o?.id]);
+  if (!o) return null;
+  const total = horasEfetivasSeg(o as any, agora) ?? tempoTrabalhadoSeg(o as any, agora); const vh = o.valor_hora ?? (empresa as any)?.valor_hora_padrao ?? null;
+  const agir = async (f: () => Promise<any>) => { setErro(null); try { await f(); await qc.invalidateQueries({ queryKey: CHAVE_TIMER }); await qc.invalidateQueries({ queryKey: ['os'] }); } catch (e: any) { setErro(e.message ?? 'Não foi possível concluir.'); } };
+  const Btn = ({ t, onPress, id, forte }: { t: string; onPress: () => void; id: string; forte?: boolean }) => <Pressable testID={id} accessibilityRole="button" onPress={onPress} style={{ flex: 1, minHeight: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: forte ? MENU.verde : MENU.sel }}><Texto style={{ color: forte ? MENU.sobreVerde : MENU.texto, fontWeight: '800' }}>{t}</Texto></Pressable>;
+  return (
+    <View testID="cartao-cronometro" style={{ backgroundColor: MENU.fundo, borderRadius: 16, padding: 16, gap: 12, alignItems: 'center' }}>
+      <View style={{ width: '100%' }}><Texto style={{ color: MENU.texto, fontWeight: '800' }}>Atendimento em andamento · O.S. {o.numero}</Texto><Texto style={{ color: MENU.suave, fontSize: 13 }}>{o.clientes?.nome ?? ''}</Texto></View>
+      <RelogioCircular seg={total} estado={pausado ? 'pausado' : 'andamento'} tamanho={170} escuro />
+      {vh ? <Texto style={{ color: MENU.texto, fontWeight: '700' }}>Acumulado (estimativa): {formatBRL(valorMaoObra(total, Number(vh)))}</Texto> : null}
+      <View style={{ flexDirection: 'row', gap: 8, width: '100%' }}>
+        {pausado ? <Btn id="card-retomar" t="Retomar" forte onPress={() => void agir(() => m.retomar.mutateAsync(o.id))} /> : <Btn id="card-pausar" t="Pausar" onPress={() => void agir(() => m.pausar.mutateAsync({ id: o.id }))} />}
+        <Btn id="card-encerrar" t="Encerrar" onPress={() => void agir(() => m.encerrar.mutateAsync(o.id))} />
+      </View>
+      <View style={{ flexDirection: 'row', width: '100%' }}><Btn id="card-abrir" t="Abrir O.S." forte onPress={() => router.push(`/os/${o.id}` as any)} /></View>
+      {erro ? <Texto style={{ color: '#F87171', fontSize: 12 }}>{erro}</Texto> : null}
+    </View>
+  );
+}
+
 export function CronometroFlutuante() {
   const { empresa, session } = useSessao(); const q = useTimerAtivo(); const qc = useQueryClient(); const router = useRouter(); const path = usePathname();
   const ins = useSafeAreaInsets(); const { width: W, height: H } = useWindowDimensions(); const m = useOsMutations();
@@ -54,7 +79,8 @@ export function CronometroFlutuante() {
   }), []);
   if (!session || !empresa || !o) return null;
   const naPropriaOs = path === `/os/${o.id}`; // na própria O.S. o cronômetro já aparece no atendimento
-  if (naPropriaOs || path.startsWith('/admin') || path.startsWith('/p/') || path.startsWith('/a/')) return null;
+  const noInicio = path === '/' || path === '/index';
+  if (naPropriaOs || noInicio || path.startsWith('/admin') || path.startsWith('/p/') || path.startsWith('/a/')) return null;
   const seg = tempoTrabalhadoSeg(o as any, agora); const total = horasEfetivasSeg(o as any, agora) ?? seg; const vh = o.valor_hora ?? (empresa as any).valor_hora_padrao ?? null;
   const acumulado = vh ? valorMaoObra(total, Number(vh)) : null;
   const alterna = (v: boolean) => { setMin(v); gravarLS(CHAVE_MIN, v ? '1' : '0'); };

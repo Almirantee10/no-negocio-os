@@ -12,6 +12,7 @@ import { Botao, Cartao, Carregando, Chip, Erro, Grade, Tela, Texto, Titulo } fro
 import { recursosDaEmpresa } from '../../src/lib/recursos';
 import { tiposDaEmpresa } from '../../src/lib/tiposNegocio';
 import { useLayout } from '../../src/lib/useLayout';
+import { CartaoCronometro } from '../../src/components/CronometroFlutuante';
 import { Recolhivel } from '../../src/components/Recolhivel';
 
 const PERIODOS = [['hoje', 'Hoje'], ['7d', '7 dias'], ['mes', 'Este mês'], ['ano', 'Este ano']] as const;
@@ -69,6 +70,7 @@ export default function Inicio() {
   return (
     <Tela>
       <Titulo>Olá, {empresa?.responsavel}</Titulo>
+      <CartaoCronometro />
       {podeAlternar ? <View style={{ flexDirection: 'row', gap: 8 }} testID="alternar-modo"><Chip rotulo="Meu trabalho" ativo={modo === 'meu'} onPress={() => setModo('meu')} /><Chip rotulo="Gestão do negócio" ativo={modo === 'gestao'} onPress={() => setModo('gestao')} /></View> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{PERIODOS.map(([id, n]) => <Chip key={id} rotulo={n} ativo={per === id} onPress={() => setPer(id)} />)}</View>
       {modo === 'meu' ? <MeuTrabalhoPainel ini={ini} fim={fim} /> : isLoading ? <Carregando /> : error || !d ? <Erro mensagem="Não foi possível carregar o painel." onTentar={() => refetch()} /> : <>
