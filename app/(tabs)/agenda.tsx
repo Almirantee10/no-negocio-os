@@ -1,3 +1,4 @@
+import { CampoData } from '../../src/components/CampoData';
 import { Seletor } from '../../src/components/Seletor';
 import { useEquipe } from '../../src/lib/queries/equipe';
 import React, { useState } from 'react';
@@ -53,7 +54,7 @@ export default function Agenda() {
           <Texto style={{ fontWeight: '700' }}>Novo agendamento</Texto>
           {!oss.data?.length ? <Texto muted>Nenhuma O.S. disponível para agendar. Abra uma O.S. primeiro.</Texto> :
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{oss.data.map((o) => <Chip key={o.id} rotulo={`#${o.numero} ${o.clientes?.nome ?? ''}`} ativo={osSel === o.id} onPress={() => setOsSel(o.id)} />)}</View>}
-          <Campo rotulo="Data (AAAA-MM-DD)" value={data} onChangeText={setData} />
+          <CampoData rotulo="Data (AAAA-MM-DD)" value={data} onChangeText={setData} />
           <Campo rotulo="Hora (HH:MM)" value={hora} onChangeText={setHora} />
           <Campo rotulo="Duração (minutos)" value={dur} onChangeText={setDur} keyboardType="number-pad" />
           <Botao titulo="Confirmar agendamento" onPress={salvar} carregando={agendar.isPending} />

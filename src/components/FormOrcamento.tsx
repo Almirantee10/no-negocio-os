@@ -1,3 +1,4 @@
+import { CampoData } from './CampoData';
 import { useSessao } from '../lib/queries/sessao';
 import React, { useState } from 'react';
 import { router } from 'expo-router';
@@ -36,7 +37,7 @@ export function FormOrcamento({ inicial, clienteInicial }: { inicial?: any; clie
       <SeletorItens itens={itens} onChange={setItens} />
       {pode('desconto.conceder') ? <Campo rotulo="Desconto (R$)" value={desconto} onChangeText={setDesconto} keyboardType="decimal-pad" /> : null}
       <Cartao><Texto muted>Subtotal: {formatBRL(t.subtotal)}</Texto><Texto style={{ fontWeight: '800', fontSize: 20 }}>Total: {formatBRL(t.total)}</Texto></Cartao>
-      <Campo rotulo="Validade (AAAA-MM-DD)" value={validade} onChangeText={setValidade} />
+      <CampoData rotulo="Validade (AAAA-MM-DD)" value={validade} onChangeText={setValidade} />
       <Campo rotulo="Prazo de execução" value={prazo} onChangeText={setPrazo} />
       <Campo rotulo="Condições de pagamento" value={cond} onChangeText={setCond} />
       <Campo rotulo="Garantia" value={garantia} onChangeText={setGarantia} />

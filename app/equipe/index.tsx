@@ -1,3 +1,4 @@
+import { CampoData } from '../../src/components/CampoData';
 import { useNegocioMut } from '../../src/lib/queries/negocio';
 import { supabase } from '../../src/lib/supabase';
 import React, { useEffect, useState } from 'react';
@@ -35,7 +36,7 @@ function Convite({ vagas, onFeito }: { vagas: number; onFeito: (m: string) => vo
       <Campo mascara="telefone" rotulo="Telefone" value={f.telefone} onChangeText={set('telefone')} keyboardType="phone-pad" />
       <Campo rotulo="Cargo" value={f.cargo} onChangeText={set('cargo')} />
       <Campo rotulo="Especialidade" value={f.especialidade} onChangeText={set('especialidade')} />
-      <Campo rotulo="Data de admissão (opcional, AAAA-MM-DD)" value={f.admissao} onChangeText={set('admissao')} />
+      <CampoData rotulo="Data de admissão (opcional, AAAA-MM-DD)" value={f.admissao} onChangeText={set('admissao')} />
       {erro ? <Erro mensagem={erro} /> : null}
       <Botao titulo="Enviar convite" onPress={enviar} carregando={convidar.isPending} testID="conv-enviar" />
     </Cartao>
@@ -63,7 +64,7 @@ function EditarMembro({ m, onFim }: { m: Membro; onFim: (msg?: string) => void }
       <Campo mascara="telefone" rotulo="Telefone" value={f.telefone} onChangeText={set('telefone')} keyboardType="phone-pad" />
       <Campo rotulo="Cargo" value={f.cargo} onChangeText={set('cargo')} />
       <Campo rotulo="Especialidade" value={f.especialidade} onChangeText={set('especialidade')} />
-      <Campo rotulo="Data de admissão (AAAA-MM-DD)" value={f.admissao} onChangeText={set('admissao')} />
+      <CampoData rotulo="Data de admissão (AAAA-MM-DD)" value={f.admissao} onChangeText={set('admissao')} />
       {custoCarregado ? <>
         <Campo rotulo="Custo interno por hora (R$) — usado na rentabilidade" value={custo} onChangeText={setCusto} keyboardType="decimal-pad" testID="edit-custo-hora" />
         <Campo rotulo="Comissão sobre o faturamento (%)" value={comis} onChangeText={setComis} keyboardType="decimal-pad" testID="edit-comissao" />

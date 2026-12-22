@@ -1,3 +1,4 @@
+import { CampoData } from '../../src/components/CampoData';
 import React, { useState } from 'react';
 import { Linking, View } from 'react-native';
 import { router } from 'expo-router';
@@ -35,7 +36,7 @@ export default function Manutencao() {
         {cli ? <Seletor rotulo="Equipamento (opcional)" opcoes={(eqs.data ?? []).map((e: any) => ({ id: e.id, rotulo: e.nome, sub: [e.marca, e.modelo].filter(Boolean).join(' ') }))} valor={eqp} onChange={setEqp} placeholder="Nenhum" testID="prev-equip" /> : null}
         <Campo rotulo="O que será feito *" value={desc} onChangeText={setDesc} testID="prev-desc" />
         <Campo rotulo="Repetir a cada (meses) *" value={int} onChangeText={(v) => setInt(v.replace(/\D/g, ''))} keyboardType="number-pad" testID="prev-int" />
-        <Campo rotulo="Próxima visita (AAAA-MM-DD) *" value={prox} onChangeText={setProx} testID="prev-prox" />
+        <CampoData rotulo="Próxima visita (AAAA-MM-DD) *" value={prox} onChangeText={setProx} testID="prev-prox" />
         <Botao titulo="Salvar plano" onPress={salvar} carregando={m.criar.isPending} testID="prev-salvar" />
         <Botao titulo="Cancelar" variante="secundario" onPress={() => setNovo(false)} />
       </Cartao> : <Botao titulo="+ Novo plano" onPress={() => { setNovo(true); setOk(null); }} testID="prev-novo" />) : null}

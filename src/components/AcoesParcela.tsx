@@ -1,3 +1,4 @@
+import { CampoData } from './CampoData';
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
@@ -68,7 +69,7 @@ export function AcoesParcela({ parcela, onFeito }: { parcela: ParcelaFin; onFeit
       </View>
       {aba === 'receber' ? <Cartao testID="form-recebimento">
         <Campo rotulo={`Valor recebido (saldo ${formatBRL(saldo)})`} value={valor} onChangeText={setValor} keyboardType="decimal-pad" testID="pag-valor" />
-        <Campo rotulo="Data do recebimento (AAAA-MM-DD)" value={data} onChangeText={setData} testID="pag-data" />
+        <CampoData rotulo="Data do recebimento (AAAA-MM-DD)" value={data} onChangeText={setData} testID="pag-data" />
         <Seletor rotulo="Forma de pagamento" opcoes={FORMAS_PAGAMENTO.map(([id, rotulo]) => ({ id, rotulo }))} valor={forma} onChange={(x) => setForma(x ?? 'pix')} testID="pag-forma" />
         <Seletor rotulo="Conta bancária de destino (opcional)" opcoes={(contas.data ?? []).filter((c) => c.ativa).map((c) => ({ id: c.id, rotulo: c.nome }))} valor={conta} onChange={(x) => setConta(x || null)} testID="pag-conta" />
         <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -82,7 +83,7 @@ export function AcoesParcela({ parcela, onFeito }: { parcela: ParcelaFin; onFeit
         <Botao titulo="Confirmar recebimento" onPress={receber} carregando={m.receber.isPending} testID="pag-confirmar" />
       </Cartao> : null}
       {aba === 'venc' ? <Cartao testID="form-vencimento">
-        <Campo rotulo="Novo vencimento (AAAA-MM-DD)" value={novoVenc} onChangeText={setNovoVenc} testID="venc-novo" />
+        <CampoData rotulo="Novo vencimento (AAAA-MM-DD)" value={novoVenc} onChangeText={setNovoVenc} testID="venc-novo" />
         <Campo rotulo="Motivo (obrigatório)" value={motivo} onChangeText={setMotivo} testID="venc-motivo" />
         {erro ? <Erro mensagem={erro} /> : null}
         <Botao titulo="Salvar vencimento" carregando={m.vencimento.isPending} testID="venc-salvar" onPress={async () => { setErro(null); if (!dataOk(novoVenc)) return setErro('Informe a data no formato AAAA-MM-DD.'); try { await m.vencimento.mutateAsync({ id: parcela.id, novo: novoVenc, motivo: motivo.trim() }); setAba(null); setMotivo(''); onFeito?.('Vencimento alterado.'); } catch (e: any) { setErro(e.message); } }} />

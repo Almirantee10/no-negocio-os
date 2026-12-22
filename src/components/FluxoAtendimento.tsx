@@ -1,3 +1,4 @@
+import { CampoData } from './CampoData';
 import { useNomesEquipe } from '../lib/queries/equipe';
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -288,7 +289,7 @@ export function FluxoAtendimento(p: Props) {
         <Titulo>9. Finalização</Titulo>
         {pendencias.length ? <Cartao testID="pendencias"><Texto style={{ fontWeight: '800', color: '#dc2626' }}>Pendências obrigatórias</Texto>{pendencias.map((x) => <Texto key={x} style={{ color: '#dc2626' }}>• {x}</Texto>)}</Cartao> : <Sucesso mensagem="Tudo certo para finalizar." />}
         <Texto muted>Ao finalizar, a O.S. é concluída e a conta a receber é gerada.</Texto>
-        <Campo rotulo="Primeiro vencimento (AAAA-MM-DD)" value={p.venc} onChangeText={p.setVenc} />
+        <CampoData rotulo="Primeiro vencimento (AAAA-MM-DD)" value={p.venc} onChangeText={p.setVenc} />
         <Campo rotulo="Número de parcelas" value={p.parcelas} onChangeText={p.setParcelas} keyboardType="number-pad" />
         <Texto style={{ fontWeight: '700' }}>Forma de pagamento prevista</Texto>
         <Seletor rotulo="Forma de pagamento" opcoes={FORMAS.map(([i, n]) => ({ id: i, rotulo: n }))} valor={p.forma} onChange={(v) => p.setForma(v ?? 'pix')} />

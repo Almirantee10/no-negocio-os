@@ -1,3 +1,4 @@
+import { CampoData } from '../../src/components/CampoData';
 import { gerarDespesas, type ModoRepeticao } from '../../src/lib/despesas';
 import { FinAnalise } from '../../src/components/FinAnalise';
 import React, { useState } from 'react';
@@ -60,7 +61,7 @@ export default function Financeiro() {
           <Titulo>Nova despesa</Titulo>
           <Campo rotulo="Descrição *" value={d.descricao} onChangeText={(v) => setD({ ...d, descricao: v })} />
           <Campo rotulo="Valor (R$) *" value={d.valor} onChangeText={(v) => setD({ ...d, valor: v })} keyboardType="decimal-pad" />
-          <Campo rotulo="Vencimento (AAAA-MM-DD)" value={d.vencimento} onChangeText={(v) => setD({ ...d, vencimento: v })} />
+          <CampoData rotulo="Vencimento (AAAA-MM-DD)" value={d.vencimento} onChangeText={(v) => setD({ ...d, vencimento: v })} />
           <Campo rotulo="Fornecedor" value={d.fornecedor} onChangeText={(v) => setD({ ...d, fornecedor: v })} />
           <Campo rotulo="Categoria (ex.: combustível, peças, aluguel)" value={d.categoria} onChangeText={(v) => setD({ ...d, categoria: v })} testID="desp-categoria" />
           <Texto style={{ fontWeight: '600' }}>Repetição</Texto>
