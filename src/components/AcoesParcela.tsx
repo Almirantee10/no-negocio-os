@@ -7,6 +7,8 @@ import { formatBRL, parseBRL } from '../lib/money';
 import { useTheme } from '../lib/useTheme';
 import { AcoesPdf } from './AcoesPdf';
 import { Seletor } from './Seletor';
+import { useSessao } from '../lib/queries/sessao';
+import { formasAtivas } from '../lib/formasPagamento';
 import { Botao, Campo, Cartao, Chip, Erro, Sucesso, Texto } from './ui';
 
 export type ParcelaFin = { id: string; numero: number; valor: number; pago: number; vencimento: string; status: string; pagamentos?: any[] };
@@ -43,6 +45,7 @@ export function HistoricoRecebimentos({ pagamentos, pode, onFeito }: { pagamento
 
 // Registrar recebimento (total ou parcial), alterar vencimento e parcelar.
 export function AcoesParcela({ parcela, onFeito }: { parcela: ParcelaFin; onFeito?: (msg: string) => void }) {
+  const formasEmp = (useSessao() as any).empresa?.formas_pagamento as string[] | null | undefined;
   const t = useTheme(); const m = useRecebimentoMut(); const contas = useContasBancarias(); const saldo = Math.round((parcela.valor - parcela.pago) * 100) / 100;
   const [aba, setAba] = useState<'receber' | 'venc' | 'parcelar' | null>(null); const [erro, setErro] = useState<string | null>(null);
   const [valor, setValor] = useState(''); const [data, setData] = useState(hojeISO()); const [forma, setForma] = useState('pix'); const [conta, setConta] = useState<string | null>(null);
@@ -70,7 +73,7 @@ export function AcoesParcela({ parcela, onFeito }: { parcela: ParcelaFin; onFeit
       {aba === 'receber' ? <Cartao testID="form-recebimento">
         <Campo rotulo={`Valor recebido (saldo ${formatBRL(saldo)})`} value={valor} onChangeText={setValor} keyboardType="decimal-pad" testID="pag-valor" />
         <CampoData rotulo="Data do recebimento (AAAA-MM-DD)" value={data} onChangeText={setData} testID="pag-data" />
-        <Seletor rotulo="Forma de pagamento" opcoes={FORMAS_PAGAMENTO.map(([id, rotulo]) => ({ id, rotulo }))} valor={forma} onChange={(x) => setForma(x ?? 'pix')} testID="pag-forma" />
+        <Seletor rotulo="Forma de pagamento" opcoes={formasAtivas(FORMAS_PAGAMENTO, formasEmp, forma).map(([id, rotulo]) => ({ id, rotulo }))} valor={forma} onChange={(x) => setForma(x ?? 'pix')} testID="pag-forma" />
         <Seletor rotulo="Conta bancária de destino (opcional)" opcoes={(contas.data ?? []).filter((c) => c.ativa).map((c) => ({ id: c.id, rotulo: c.nome }))} valor={conta} onChange={(x) => setConta(x || null)} testID="pag-conta" />
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <View style={{ flex: 1 }}><Campo rotulo="Desconto adicional (R$)" value={desc} onChangeText={setDesc} keyboardType="decimal-pad" testID="pag-desconto" /></View>

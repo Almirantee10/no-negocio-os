@@ -26,6 +26,7 @@ export const ITENS_NAV: ItemNav[] = [
   { id: 'tipos', nome: 'Tipos de atendimento', icone: 'pricetags-outline', rota: '/cadastros/tipos', categoria: 'Cadastros', perm: 'config.editar' },
   { id: 'categorias', nome: 'Categorias de serviço', icone: 'albums-outline', rota: '/cadastros/tipos?aba=categorias', categoria: 'Cadastros', perm: 'config.editar' },
   { id: 'servicos-cat', nome: 'Serviços específicos', icone: 'construct-outline', rota: '/cadastros/servicos', categoria: 'Cadastros', perm: 'catalogo.gerenciar' },
+  { id: 'fornecedores', nome: 'Fornecedores', icone: 'business-outline', rota: '/cadastros/fornecedores', categoria: 'Cadastros', perm: 'catalogo.gerenciar' },
   { id: 'checklists', nome: 'Modelos de checklist', icone: 'checkbox-outline', rota: '/cadastros/checklists', categoria: 'Cadastros', perm: 'config.editar', segmentos: ['interna'] },
 
   { id: 'negocio', nome: 'Meu negócio', icone: 'storefront-outline', rota: '/negocio', categoria: 'Configurações', perm: 'config.editar' },
@@ -34,6 +35,10 @@ export const ITENS_NAV: ItemNav[] = [
   { id: 'visual', nome: 'Personalização do aplicativo', icone: 'color-palette-outline', rota: '/negocio?aba=visual', categoria: 'Configurações', perm: 'config.editar' },
   { id: 'documentos', nome: 'Personalização dos documentos', icone: 'document-outline', rota: '/negocio?aba=documentos', categoria: 'Configurações', perm: 'config.editar' },
   { id: 'pagamento', nome: 'Dados bancários e Pix', icone: 'card-outline', rota: '/negocio?aba=pagamento', categoria: 'Configurações', perm: 'config.editar' },
+  { id: 'formas', nome: 'Formas de pagamento', icone: 'cash-outline', rota: '/cadastros/formas-pagamento', categoria: 'Configurações', perm: 'config.editar' },
+  { id: 'perfil', nome: 'Meu perfil', icone: 'person-circle-outline', rota: '/perfil', categoria: 'Configurações' },
+  { id: 'assinatura', nome: 'Minha assinatura', icone: 'ribbon-outline', rota: '/assinatura', categoria: 'Configurações', perm: 'config.editar' },
+  { id: 'suporte', nome: 'Suporte', icone: 'help-buoy-outline', rota: '/suporte', categoria: 'Configurações' },
   { id: 'notificacoes', nome: 'Notificações', icone: 'notifications-outline', rota: '/notificacoes', categoria: 'Configurações' },
   { id: 'seguranca', nome: 'Segurança', icone: 'lock-closed-outline', rota: '/seguranca', categoria: 'Configurações' },
   { id: 'sair', nome: 'Sair', icone: 'log-out-outline', categoria: 'Configurações', acao: 'sair' },

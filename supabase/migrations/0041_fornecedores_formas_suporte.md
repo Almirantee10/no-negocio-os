@@ -1,0 +1,1 @@
+Migração 0041 (aplicada via MCP): tabela `fornecedores` (RLS, nome único por empresa), coluna `empresas.formas_pagamento` (null = todas), tabela `suporte_chamados` (cada usuário vê só os seus) e RPC `meu_perfil_dados`.

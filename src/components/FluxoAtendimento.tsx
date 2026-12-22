@@ -15,6 +15,7 @@ import { Linking } from 'react-native';
 import { useTheme } from '../lib/useTheme';
 import { formatBRL, parseBRL, totalItens, type Item } from '../lib/money';
 import { FORMAS } from './Recebimento';
+import { formasAtivas } from '../lib/formasPagamento';
 import { SeletorItens } from './SeletorItens';
 import { AssinaturaCanvas } from './AssinaturaCanvas';
 import { AcoesPdf } from './AcoesPdf';
@@ -316,7 +317,7 @@ export function FluxoAtendimento(p: Props) {
         <CampoData rotulo="Primeiro vencimento (AAAA-MM-DD)" value={p.venc} onChangeText={p.setVenc} />
         <Campo rotulo="Número de parcelas" value={p.parcelas} onChangeText={p.setParcelas} keyboardType="number-pad" />
         <Texto style={{ fontWeight: '700' }}>Forma de pagamento prevista</Texto>
-        <Seletor rotulo="Forma de pagamento" opcoes={FORMAS.map(([i, n]) => ({ id: i, rotulo: n }))} valor={p.forma} onChange={(v) => p.setForma(v ?? 'pix')} />
+        <Seletor rotulo="Forma de pagamento" opcoes={formasAtivas(FORMAS, (emp as any)?.formas_pagamento, p.forma).map(([i, n]) => ({ id: i, rotulo: n }))} valor={p.forma} onChange={(v) => p.setForma(v ?? 'pix')} />
         <Botao titulo="Finalizar O.S." onPress={p.onFinalizar} carregando={p.finalizando} desabilitado={pendencias.length > 0} />
         {nav}
       </> : null}
