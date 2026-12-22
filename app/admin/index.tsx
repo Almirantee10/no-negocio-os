@@ -2,7 +2,7 @@ import React from 'react';
 import { Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useTheme } from '../../src/lib/useTheme';
-import { ALERTAS, alertasDe, contar, kpisComerciais } from '../../src/lib/admin';
+import { ALERTAS, alertasDe, contar, kpisComerciais, serieCadastros } from '../../src/lib/admin';
 import { pode, useAdminLinhas, useAdminPerm, useAdminRpc } from '../../src/lib/queries/admin';
 import { formatBRL } from '../../src/lib/money';
 import { BarrasMensais } from '../../src/components/Graficos';
@@ -14,7 +14,7 @@ const ir = (rota: string) => () => router.push(rota as any);
 export default function VisaoGeral() {
   const t = useTheme(); const q = useAdminLinhas(); const perm = useAdminPerm(); const fin = pode(perm.data, 'financeiro.ver');
   const f = useAdminRpc<any>('fin-visao', 'admin_financeiro', {}, fin); const rows = q.data ?? []; const k = kpisComerciais(rows); const alertas = alertasDe(rows).filter((a) => a.n > 0);
-  const serie = (f.data?.series ?? []) as any[]; const vazio = rows.length === 0;
+  const serie = (fin ? (f.data?.series ?? []) : serieCadastros(rows, new Date())) as any[]; const vazio = rows.length === 0;
   return (
     <Pagina titulo="Visão geral" sub="Gestão da plataforma">
       <Estado carregando={q.isLoading} erro={q.error} onTentar={() => q.refetch()}>
@@ -49,7 +49,7 @@ export default function VisaoGeral() {
           </Estado></> : null}
         {vazio ? null : (
           <GradeAuto min={360}>
-            <Painel titulo="Evolução de empresas cadastradas">{serie.length ? <Evolucao dados={serie.map((s) => ({ rotulo: MES[Number(String(s.mes).slice(5)) - 1], valor: s.acumulado }))} /> : <Text style={{ color: t.muted }}>{fin ? 'Carregando…' : 'Disponível para perfis com acesso financeiro.'}</Text>}</Painel>
+            <Painel titulo="Evolução de empresas cadastradas">{serie.length && (!fin || f.data) ? <Evolucao dados={serie.map((s) => ({ rotulo: MES[Number(String(s.mes).slice(5)) - 1], valor: s.acumulado }))} /> : <Text style={{ color: t.muted }}>{fin ? 'Carregando…' : 'Disponível para perfis com acesso financeiro.'}</Text>}</Painel>
             {fin && serie.length ? <Painel titulo="Cadastros × novas assinaturas"><BarrasMensais dados={serie.map((s) => ({ mes: s.mes, cadastros: s.cadastros, assinaturas: s.assinaturas }))} series={[{ chave: 'cadastros', rotulo: 'Cadastros', cor: t.muted }, { chave: 'assinaturas', rotulo: 'Assinaturas', cor: t.primary }]} /></Painel> : null}
             {fin && serie.length ? <Painel titulo="Receita mensal"><BarrasMensais dados={serie.map((s) => ({ mes: s.mes, recebido: s.recebido }))} series={[{ chave: 'recebido', rotulo: 'Recebido', cor: t.primary }]} /></Painel> : null}
             <Painel titulo="Clientes por segmento"><BarrasContagem itens={contar(rows, (l) => l.segmento)} /></Painel>

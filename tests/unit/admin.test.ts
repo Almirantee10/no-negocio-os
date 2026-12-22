@@ -51,3 +51,11 @@ describe('painel admin: filtros e indicadores', () => {
     expect(paraCsv([L({ nome: 'A;"B"' })], COLUNAS.filter((c) => c.id === 'nome'))).toContain('"A;""B"""'); expect(linkWhatsapp('(63) 99900-0001', 'Olá')).toBe('https://wa.me/5563999000001?text=Ol%C3%A1'); expect(linkWhatsapp('123')).toBeNull();
   });
 });
+
+import { serieCadastros } from '../../src/lib/admin';
+describe('serieCadastros', () => {
+  it('acumula por mês', () => {
+    const s = serieCadastros([{ criado_em: '2026-10-05T10:00:00Z' }, { criado_em: '2026-12-01T10:00:00Z' }, { criado_em: '2026-12-20T10:00:00Z' }], new Date('2026-12-22T00:00:00Z'), 3);
+    expect(s.map((x) => x.mes)).toEqual(['2026-10', '2026-11', '2026-12']); expect(s.map((x) => x.acumulado)).toEqual([1, 1, 3]);
+  });
+});

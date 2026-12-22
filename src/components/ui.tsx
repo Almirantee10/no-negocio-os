@@ -69,7 +69,7 @@ export function Campo({ rotulo, erro, secureTextEntry, mascara, onChangeText, ..
 
 export function Cartao({ children, onPress, style, testID }: { testID?: string; children: React.ReactNode; onPress?: () => void; style?: ViewStyle }) {
   const t = useTheme();
-  const base: ViewStyle = { backgroundColor: t.card, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: t.border, gap: 4 };
+  const base: ViewStyle = { backgroundColor: t.bg === '#FFFFFF' ? t.bg : t.card, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: t.border, gap: 4 };
   return onPress ? <Pressable testID={testID} onPress={onPress} style={({ pressed }: any) => [base, style, { opacity: pressed ? 0.9 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] }, Platform.OS === 'web' ? ({ transitionProperty: 'transform, opacity', transitionDuration: '120ms', transitionTimingFunction: 'ease-out' } as any) : null]}>{children}</Pressable> : <View testID={testID} style={[base, style]}>{children}</View>;
 }
 

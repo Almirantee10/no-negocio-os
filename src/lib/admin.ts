@@ -147,3 +147,14 @@ export function paraCsv(rows: Linha[], cols: ColunaDef[]): string {
   return '\uFEFF' + [cols.map((c) => esc(c.titulo)).join(';'), ...rows.map((l) => cols.map((c) => esc(textoCelula(c, l))).join(';'))].join('\r\n');
 }
 export const linkWhatsapp = (num?: string | null, texto?: string) => { const n = digitos(num).replace(/^55/, ''); return n.length >= 10 ? `https://wa.me/55${n}${texto ? `?text=${encodeURIComponent(texto)}` : ''}` : null; };
+
+// Evolução de empresas cadastradas calculada no cliente (para perfis sem acesso ao financeiro): acumulado mês a mês.
+export function serieCadastros(rows: { criado_em: string }[], agora: Date, meses = 6): { mes: string; acumulado: number }[] {
+  const out: { mes: string; acumulado: number }[] = [];
+  for (let i = meses - 1; i >= 0; i--) {
+    const d = new Date(Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth() - i + 1, 1)); // 1º dia do mês seguinte
+    const fim = d.getTime(); const ini = new Date(Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth() - i, 1));
+    out.push({ mes: `${ini.getUTCFullYear()}-${String(ini.getUTCMonth() + 1).padStart(2, '0')}`, acumulado: rows.filter((r) => new Date(r.criado_em).getTime() < fim).length });
+  }
+  return out;
+}
