@@ -11,6 +11,7 @@ import { whatsappLink } from '../../src/lib/schemas/cliente';
 import { SeletorItens } from '../../src/components/SeletorItens';
 import { AntesDepois } from '../../src/components/FotosFase';
 import { Qualidade } from '../../src/components/Qualidade';
+import { AcompanhamentoCliente } from '../../src/components/AcompanhamentoCliente';
 import { Retirada } from '../../src/components/Retirada';
 import { FluxoAtendimento, type Campos } from '../../src/components/FluxoAtendimento';
 import { ROTULO_STATUS_FIN, statusFinDaConta } from '../../src/lib/kanban';
@@ -99,6 +100,7 @@ export default function OsDetalhe() {
         <Texto muted>Início: {fmt(os.iniciado_em)} · Fim: {fmt(os.finalizado_em)}</Texto>
         {os.clientes.whatsapp ? <Botao titulo="WhatsApp do cliente" variante="secundario" onPress={() => Linking.openURL(whatsappLink(os.clientes.whatsapp!))} style={{ minHeight: 44, marginTop: 6 }} /> : null}
       </Cartao>
+      {(os as any).tipo_negocio === 'interna' && os.status !== 'cancelada' ? <AcompanhamentoCliente os={os as any} /> : null}
       <RegistroAutoria os={os} />
       {!final ? <>
         <ContaDoDocumento tabela="ordens_servico" id={os.id} atual={(os as any).dados_pagamento_id ?? null} />

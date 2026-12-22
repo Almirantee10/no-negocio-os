@@ -30,6 +30,7 @@ Deno.serve(async (req) => {
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
   let res;
   if (body.acao === 'ver') res = await db.rpc('portal_orcamento', { p_token: token });
+  else if (body.acao === 'acompanhar') res = await db.rpc('portal_acompanhar', { p_token: token });
   else if (body.acao === 'aprovar' || body.acao === 'recusar')
     res = await db.rpc('portal_decidir_orcamento', { p_token: token, p_aprovar: body.acao === 'aprovar', p_nome: (body.nome ?? '').slice(0, 120) || null });
   else return json({ erro: 'ação inválida' }, 400);
