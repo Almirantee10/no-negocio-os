@@ -18,14 +18,15 @@ try {
   await page.getByTestId(`cartao-${num}`).waitFor({ timeout: 15000 }); check(true, 'O.S. nova aparece em Abertas');
   const ab0 = await n('abertas');
   await mover(num, 'agendadas'); check((await esperar('agendadas', (v) => v >= 1)) && (await esperar('abertas', (v) => v === ab0 - 1)), 'mover para Agendadas atualiza colunas e contagens');
-  await mover(num, 'pausadas'); check(await page.getByText('Inicie o atendimento antes de pausar.').isVisible(), 'Hora corrida automática: não pausa sem iniciar');
-  await mover(num, 'finalizadas'); check(await page.getByText(/etapas obrigatórias/).first().isVisible(), 'não finaliza arrastando: orienta concluir as etapas');
+  await mover(num, 'pausadas'); check(await page.getByText('Inicie o atendimento antes de pausar.').first().waitFor({ timeout: 8000 }).then(() => true, () => false), 'Hora corrida automática: não pausa sem iniciar');
+  await page.getByTestId(`menu-${num}`).click(); await page.getByTestId('mover-finalizadas').click();
+  check(await page.getByText(/etapas obrigatórias/).first().waitFor({ timeout: 4000 }).then(() => true, () => false), 'não finaliza arrastando: orienta concluir as etapas');
   await page.waitForURL(/\/os\//, { timeout: 8000 }); check(true, 'abre a O.S. para concluir as pendências');
   await page.goto(BASE + '/os'); await page.getByTestId('quadro').waitFor({ timeout: 20000 });
   await mover(num, 'em_atendimento'); check(await esperar('em_atendimento', (v) => v >= 1), 'mover para Em atendimento inicia o atendimento (cronômetro)');
   await mover(num, 'pausadas'); check(await esperar('pausadas', (v) => v >= 1), 'mover para Pausadas pausa com a mesma regra');
   await mover(num, 'em_atendimento'); check(await esperar('pausadas', (v) => v === 0), 'voltar para Em atendimento retoma');
-  await mover(num, 'abertas'); check(await page.getByText(/cronômetro está rodando/).isVisible(), 'não sai da coluna com o cronômetro rodando');
+  await mover(num, 'abertas'); check(await page.getByText(/cronômetro está rodando/).first().waitFor({ timeout: 8000 }).then(() => true, () => false), 'não sai da coluna com o cronômetro rodando');
   // filtros e visões
   await page.getByTestId('os-busca').fill('zzzz-inexistente'); await page.waitForTimeout(500); check(await esperar('abertas', (v) => v === 0) && await esperar('em_atendimento', (v) => v === 0), 'busca filtra o quadro');
   await page.getByTestId('os-busca').fill(`#${num}`); await page.waitForTimeout(500); check(await esperar('em_atendimento', (v) => v === 1), 'busca por número');

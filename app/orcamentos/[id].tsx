@@ -44,7 +44,7 @@ export default function OrcamentoDetalhe() {
       {itens.map((i) => <Cartao key={i.id}><Texto>{i.descricao}</Texto><Texto muted>{Number(i.qtd)} × {formatBRL(Number(i.valor_unit))}</Texto></Cartao>)}
       {Number(orc.desconto) > 0 ? <Texto muted>Desconto: {formatBRL(Number(orc.desconto))}</Texto> : null}
       <Titulo>Total {formatBRL(total)}</Titulo>
-      <AcoesPdf tipo="orcamento" id={orc.id} rotulo={`Orçamento #${orc.numero} - ${empresa?.nome ?? ''}`} whatsapp={orc.clientes.whatsapp} />
+      <AcoesPdf tipo="orcamento" id={orc.id} rotulo={`Orçamento #${orc.numero} - ${empresa?.nome ?? ''}`} whatsapp={orc.clientes.whatsapp} cliente={orc.clientes.nome} numero={orc.numero} empresa={empresa?.nome} />
       {msg ? <Sucesso mensagem={msg} /> : null}{erro ? <Erro mensagem={erro} /> : null}
       {link ? <Cartao><Texto muted>Link do cliente</Texto><Texto>{link}</Texto></Cartao> : null}
       {editavel ? <>

@@ -99,7 +99,7 @@ export default function OsDetalhe() {
           salvando={salvando} salvoEm={salvoEm} venc={venc} setVenc={setVenc} parcelas={parcelas} setParcelas={setParcelas} forma={forma} setForma={setForma}
           onFinalizar={finalizar} finalizando={m.finalizar.isPending} run={run} />
       </> : <>
-        <AcoesPdf tipo="os" id={os.id} rotulo={`Ordem de serviço #${os.numero} - ${empresa?.nome ?? ''}`} whatsapp={os.clientes.whatsapp} />
+        <AcoesPdf tipo="os" id={os.id} rotulo={`Ordem de serviço #${os.numero} - ${empresa?.nome ?? ''}`} whatsapp={os.clientes.whatsapp} cliente={os.clientes.nome} numero={os.numero} empresa={empresa?.nome} />
         {msg ? <Sucesso mensagem={msg} /> : null}{erro ? <Erro mensagem={erro} /> : null}
         {os.usa_fluxo && os.modo_horas !== 'sem' ? <Cartao testID="resumo-horas-final"><Texto style={{ fontWeight: '700' }}>Atendimento</Texto>{os.modo_horas !== 'manual_total' ? <Texto muted>Início {fmt(os.iniciado_em)} · Término {fmt(os.encerrado_em)}</Texto> : null}{horasEfetivasSeg(os, Date.now()) != null ? <Texto>Tempo trabalhado: {formatDuracao(horasEfetivasSeg(os, Date.now())!)}{os.modo_horas !== 'manual_total' && os.pausa_total_seg ? ` · pausas ${formatDuracaoCurta(os.pausa_total_seg)}` : ''}</Texto> : null}{kmTotal(deslocamentos) > 0 && os.modo_km !== 'sem' ? <Texto muted>Quilometragem: {kmTotal(deslocamentos).toLocaleString('pt-BR')} km</Texto> : null}</Cartao> : null}
         <Titulo>Diagnóstico e execução</Titulo>
