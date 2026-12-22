@@ -1,3 +1,5 @@
+import { Tabela } from '../../src/components/Tabela';
+import { useLayout } from '../../src/lib/useLayout';
 import React, { useState } from 'react';
 import * as DocumentPicker from 'expo-document-picker';
 import { useCatalogo, useImportarProdutos, useSalvarProduto, type Produto } from '../../src/lib/queries/catalogo';
@@ -10,7 +12,7 @@ const vazio = { descricao: '', codigo: '', tipo: 'produto' as 'produto' | 'servi
 const num = (s: string) => Number(s.replace(',', '.')) || 0;
 
 export default function Produtos() {
-  const { pode } = useSessao(); const gerencia = pode('catalogo.gerenciar');
+  const L = useLayout(); const { pode } = useSessao(); const gerencia = pode('catalogo.gerenciar');
   const [busca, setBusca] = useState(''); const { data, isLoading, error, refetch } = useCatalogo(busca);
   const [f, setF] = useState<(typeof vazio & { id?: string }) | null>(null); const [erroF, setErroF] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null); const [erroImp, setErroImp] = useState<string[]>([]);
@@ -63,6 +65,14 @@ export default function Produtos() {
         </Cartao>) : null}
       {isLoading ? <Carregando /> : error ? <Erro mensagem="Não foi possível carregar o catálogo." onTentar={() => refetch()} /> :
         !data?.length ? <EstadoVazio titulo="Catálogo vazio" texto="Cadastre peças e serviços para usar em orçamentos e O.S." /> :
+        L.desktop ? <Tabela testID="tabela-produtos" linhas={data as any[]} onAbrir={(p: any) => { if (gerencia) edit(p); }} rotuloAbrir="Editar item" ordemInicial={{ coluna: 'descricao' }} colunas={[
+          { id: 'descricao', titulo: 'Descrição', flex: 3, render: (p: any) => p.descricao, valor: (p: any) => p.descricao },
+          { id: 'tipo', titulo: 'Tipo', flex: 1, render: (p: any) => (p.tipo === 'servico' ? 'Serviço' : 'Produto'), valor: (p: any) => p.tipo },
+          { id: 'codigo', titulo: 'Código', flex: 1, render: (p: any) => p.codigo ?? '—', valor: (p: any) => p.codigo },
+          { id: 'custo', titulo: 'Custo', flex: 1, alinhar: 'right', render: (p: any) => `R$ ${Number(p.custo).toFixed(2).replace('.', ',')}`, valor: (p: any) => Number(p.custo) },
+          { id: 'venda', titulo: 'Venda', flex: 1, alinhar: 'right', render: (p: any) => `R$ ${Number(p.venda).toFixed(2).replace('.', ',')}`, valor: (p: any) => Number(p.venda) },
+          { id: 'margem', titulo: 'Margem', flex: 1, alinhar: 'right', render: (p: any) => `${margem(p.custo, p.venda)}%`, valor: (p: any) => Number(margem(p.custo, p.venda)) },
+        ]} /> :
         data.map((p) => (
           <Cartao key={p.id} onPress={gerencia ? () => edit(p) : undefined}>
             <Texto style={{ fontWeight: '700' }}>{p.descricao}</Texto>

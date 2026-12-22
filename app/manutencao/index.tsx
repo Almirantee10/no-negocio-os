@@ -1,3 +1,5 @@
+import { Tabela } from '../../src/components/Tabela';
+import { useLayout } from '../../src/lib/useLayout';
 import { CampoData } from '../../src/components/CampoData';
 import React, { useState } from 'react';
 import { Linking, View } from 'react-native';
@@ -12,6 +14,7 @@ import { diasAte, hojeISO, situacaoPrev } from '../../src/lib/preventiva';
 const dBR = (iso: string) => iso.split('-').reverse().join('/');
 const ROT = { atrasada: 'ATRASADA', proxima: 'Próxima (até 30 dias)', em_dia: 'Em dia' } as const;
 export default function Manutencao() {
+  const L = useLayout();
   const { pode, empresa } = useSessao(); const editar = pode('cliente.gerenciar');
   const q = usePreventivas(); const m = usePreventivaMut(); const cls = useClientes('');
   const [f, setF] = useState<'todas' | 'atrasada' | 'proxima' | 'em_dia'>('todas'); const [novo, setNovo] = useState(false);
@@ -42,6 +45,21 @@ export default function Manutencao() {
       </Cartao> : <Botao titulo="+ Novo plano" onPress={() => { setNovo(true); setOk(null); }} testID="prev-novo" />) : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{([['todas', 'Todas'], ['atrasada', 'Atrasadas'], ['proxima', 'Próximas'], ['em_dia', 'Em dia']] as const).map(([id, n]) => <Chip key={id} rotulo={n} ativo={f === id} onPress={() => setF(id)} />)}</View>
       {q.isLoading ? <Carregando /> : q.error ? <Erro mensagem="Não foi possível carregar os planos." onTentar={() => q.refetch()} /> : !lista.length ? <EstadoVazio titulo="Nenhum plano" texto="Cadastre revisões periódicas para não perder clientes." /> :
+        L.desktop ? <Tabela testID="tabela-manutencao" linhas={lista.map((x) => ({ ...x, id: x.p.id }))} onAbrir={(x: any) => router.push(`/clientes/${x.p.cliente_id}`)} rotuloAbrir="Ver cliente" ordemInicial={{ coluna: 'proxima' }}
+          painel={(x: any) => (<>
+            <Texto style={{ fontWeight: '800', fontSize: 18 }}>{x.p.descricao}</Texto>
+            <Texto muted>{x.p.clientes?.nome ?? '—'}{x.p.equipamentos?.nome ? ` · ${x.p.equipamentos.nome}` : ''}</Texto>
+            <Texto style={{ fontWeight: '800', color: x.s === 'atrasada' ? '#d33' : undefined }}>{ROT[x.s as keyof typeof ROT]} · {dBR(x.p.proxima_em)}</Texto>
+            {x.p.ultima_em ? <Texto muted>Última visita: {dBR(x.p.ultima_em)}</Texto> : null}
+            {editar ? <><Botao titulo="Registrar visita realizada" onPress={() => m.realizar.mutate(x.p)} carregando={m.realizar.isPending} testID={`prev-realizar-${x.p.descricao}`} />
+              <Botao titulo="Encerrar plano" variante="perigo" onPress={() => m.encerrar.mutate(x.p.id)} /></> : null}
+          </>)} colunas={[
+          { id: 'plano', titulo: 'Plano', flex: 2, render: (x: any) => x.p.descricao, valor: (x: any) => x.p.descricao },
+          { id: 'cliente', titulo: 'Cliente', flex: 2, render: (x: any) => x.p.clientes?.nome ?? '—', valor: (x: any) => x.p.clientes?.nome },
+          { id: 'intervalo', titulo: 'Intervalo', flex: 1, render: (x: any) => `${x.p.intervalo_meses} mês(es)`, valor: (x: any) => x.p.intervalo_meses },
+          { id: 'proxima', titulo: 'Próxima', flex: 1, render: (x: any) => dBR(x.p.proxima_em), valor: (x: any) => x.p.proxima_em },
+          { id: 'situacao', titulo: 'Situação', flex: 1, render: (x: any) => ROT[x.s as keyof typeof ROT], valor: (x: any) => x.d },
+        ]} /> :
         lista.map(({ p, s, d }) => (
           <Cartao key={p.id}>
             <Texto style={{ fontWeight: '700' }} testID={`prev-${p.descricao}`}>{p.descricao}</Texto>

@@ -1,3 +1,5 @@
+import { Tabela } from '../../src/components/Tabela';
+import { useLayout } from '../../src/lib/useLayout';
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -10,6 +12,7 @@ const VAZIO = { nome: '', documento: '', whatsapp: '', email: '', obs: '' };
 
 // Fornecedores: cadastro simples (quem vende peças e materiais para a empresa).
 export default function Fornecedores() {
+  const L = useLayout();
   const { empresa, pode } = useSessao(); const qc = useQueryClient(); const podeEditar = pode('catalogo.gerenciar');
   const [f, setF] = useState(VAZIO); const [editId, setEditId] = useState<string | null>(null); const [aberto, setAberto] = useState(false); const [busca, setBusca] = useState('');
   const [erro, setErro] = useState<string | null>(null); const [ok, setOk] = useState<string | null>(null);
@@ -26,6 +29,7 @@ export default function Fornecedores() {
     onError: (e: any) => { setOk(null); setErro(e.message); },
   });
   async function alternar(x: Forn) { const { error } = await supabase.from('fornecedores').update({ ativo: !x.ativo }).eq('id', x.id); if (error) setErro('Não foi possível alterar.'); else void qc.invalidateQueries({ queryKey: ['fornecedores'] }); }
+  const abrirEdicao = (x: Forn) => { setF({ nome: x.nome, documento: x.documento ?? '', whatsapp: x.whatsapp ?? '', email: x.email ?? '', obs: x.obs ?? '' }); setEditId(x.id); setErro(null); setOk(null); setAberto(true); };
   const lista = (q.data ?? []).filter((x) => !busca.trim() || x.nome.toLowerCase().includes(busca.trim().toLowerCase()));
   return (
     <Tela>
@@ -48,6 +52,18 @@ export default function Fornecedores() {
       {(q.data ?? []).length > 5 ? <Campo rotulo="Buscar fornecedor" value={busca} onChangeText={setBusca} /> : null}
       {q.isLoading ? <Carregando /> : q.error ? <Erro mensagem="Não foi possível carregar os fornecedores." onTentar={() => q.refetch()} /> :
         !(q.data ?? []).length ? <EstadoVazio titulo="Nenhum fornecedor" texto="Cadastre quem vende peças e materiais para a sua empresa." /> :
+        L.desktop ? <Tabela testID="tabela-fornecedores" linhas={lista} onAbrir={(x: any) => { if (podeEditar) abrirEdicao(x); }} rotuloAbrir="Editar fornecedor" ordemInicial={{ coluna: 'nome' }}
+          painel={(x: any) => (<>
+            <Texto style={{ fontWeight: '800', fontSize: 18 }}>{x.nome}{x.ativo ? '' : ' (inativo)'}</Texto>
+            <Texto muted>{[x.whatsapp, x.email, x.documento].filter(Boolean).join(' · ') || 'Sem contato informado'}</Texto>
+            {x.obs ? <Texto muted>{x.obs}</Texto> : null}
+            {podeEditar ? <><Botao titulo="Editar" variante="secundario" onPress={() => abrirEdicao(x)} /><Botao titulo={x.ativo ? 'Desativar' : 'Reativar'} variante="secundario" onPress={() => alternar(x)} /></> : null}
+          </>)} colunas={[
+          { id: 'nome', titulo: 'Nome', flex: 2, render: (x: any) => `${x.nome}${x.ativo ? '' : ' (inativo)'}`, valor: (x: any) => x.nome },
+          { id: 'whatsapp', titulo: 'WhatsApp', flex: 1, render: (x: any) => x.whatsapp ?? '—', valor: (x: any) => x.whatsapp },
+          { id: 'email', titulo: 'E-mail', flex: 2, render: (x: any) => x.email ?? '—', valor: (x: any) => x.email },
+          { id: 'documento', titulo: 'CPF / CNPJ', flex: 1, render: (x: any) => x.documento ?? '—', valor: (x: any) => x.documento },
+        ]} /> :
         lista.map((x) => (
           <Cartao key={x.id} testID={`forn-${x.nome}`}>
             <Texto style={{ fontWeight: '700' }}>{x.nome}{x.ativo ? '' : ' (inativo)'}</Texto>
