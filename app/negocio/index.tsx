@@ -9,6 +9,8 @@ import { useDadosPagamento, useNegocioMut, useUrlArquivo, type DadosPagamento } 
 import { PALETA_MARCA, hexValido } from '../../src/lib/cores';
 import { cnpjValido, cpfValido, soDigitos } from '../../src/lib/schemas/empresa';
 import { useTheme } from '../../src/lib/useTheme';
+import { SeletorTipoNegocio } from '../../src/components/SeletorTipoNegocio';
+import { tiposDaEmpresa, validaTipos, type TipoNegocio } from '../../src/lib/tiposNegocio';
 import { Botao, Cabecalho, Campo, Cartao, Chip, Erro, Sucesso, Tela, Texto } from '../../src/components/ui';
 import { Seletor } from '../../src/components/Seletor';
 
@@ -63,6 +65,20 @@ function Dados() {
       <Seletor rotulo="Estado" opcoes={UFS.map((u) => ({ id: u, rotulo: u }))} valor={f.uf} onChange={(v) => setF((x) => ({ ...x, uf: v }))} />
       {erro ? <Erro mensagem={erro} /> : null}{ok ? <Sucesso mensagem={ok} /> : null}
       <Botao titulo="Salvar dados" onPress={salvar} carregando={m.salvarEmpresa.isPending} testID="neg-salvar" />
+    </View>
+  );
+}
+
+function Segmento() {
+  const { empresa } = useSessao(); const m = useNegocioMut(); const [sel, setSel] = useState<TipoNegocio[]>(tiposDaEmpresa(empresa));
+  const [erro, setErro] = useState<string | null>(null); const [ok, setOk] = useState<string | null>(null);
+  async function salvar() { setErro(null); setOk(null); const e = validaTipos(sel); if (e) return setErro(e); try { await m.salvarEmpresa.mutateAsync({ tipos_negocio: sel }); setOk('Segmento de atuação salvo. As O.S. já abertas mantêm o tipo em que foram criadas.'); } catch (x: any) { setErro(x.message); } }
+  return (
+    <View style={{ gap: 10 }}>
+      <Texto muted>Escolha os tipos de atendimento que a sua empresa faz. Cada tipo tem os seus próprios campos e etapas.</Texto>
+      <SeletorTipoNegocio valor={sel} onChange={setSel} />
+      {erro ? <Erro mensagem={erro} /> : null}{ok ? <Sucesso mensagem={ok} /> : null}
+      <Botao titulo="Salvar segmento" onPress={salvar} carregando={m.salvarEmpresa.isPending} testID="segmento-salvar" />
     </View>
   );
 }
@@ -196,15 +212,15 @@ function Documentos() {
 }
 
 export default function MeuNegocio() {
-  const { pode } = useSessao(); const [aba, setAba] = useState<'dados' | 'visual' | 'pagamento' | 'documentos'>('dados');
+  const { pode } = useSessao(); const [aba, setAba] = useState<'dados' | 'segmento' | 'visual' | 'pagamento' | 'documentos'>('dados');
   if (!pode('config.editar')) return <Tela><Cabecalho titulo="Meu negócio" /><Erro mensagem="Somente o proprietário pode alterar os dados do negócio." /></Tela>;
   return (
     <Tela>
       <Cabecalho titulo="Meu negócio" />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {([['dados', 'Dados cadastrais'], ['visual', 'Identidade visual'], ['pagamento', 'Dados para pagamento'], ['documentos', 'Documentos']] as const).map(([id, n]) => <Chip key={id} rotulo={n} ativo={aba === id} onPress={() => setAba(id)} />)}
+        {([['dados', 'Dados cadastrais'], ['segmento', 'Segmento de atuação'], ['visual', 'Identidade visual'], ['pagamento', 'Dados para pagamento'], ['documentos', 'Documentos']] as const).map(([id, n]) => <Chip key={id} rotulo={n} ativo={aba === id} onPress={() => setAba(id)} />)}
       </View>
-      {aba === 'dados' ? <Dados /> : aba === 'visual' ? <Visual /> : aba === 'pagamento' ? <Pagamento /> : <Documentos />}
+      {aba === 'dados' ? <Dados /> : aba === 'segmento' ? <Segmento /> : aba === 'visual' ? <Visual /> : aba === 'pagamento' ? <Pagamento /> : <Documentos />}
       <Cartao><Texto style={{ fontWeight: '700' }}>Mais configurações</Texto>
         <Botao titulo="Atendimento: horas, km e cobrança" variante="secundario" onPress={() => router.push('/negocio/atendimento')} style={{ minHeight: 44 }} />
         <Botao titulo="Minha equipe" variante="secundario" onPress={() => router.push('/equipe')} style={{ minHeight: 44 }} /></Cartao>

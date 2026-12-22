@@ -9,6 +9,9 @@ try {
   await page.getByText('Vamos configurar sua empresa').waitFor();
   check(true, 'usuario sem empresa cai no onboarding');
   await page.getByRole('button', { name: 'Concluir e começar' }).click();
+  check(await page.getByText('Escolha pelo menos um tipo de negócio.').isVisible(), 'onboarding exige tipo de negócio');
+  await page.getByTestId('tipo-urbano').click(); await page.getByTestId('tipo-interna').click();
+  await page.getByRole('button', { name: 'Concluir e começar' }).click();
   check(await page.getByText('Informe o nome da empresa').isVisible(), 'onboarding valida nome');
   await page.getByLabel('Nome da empresa ou do seu trabalho *').fill('E2E Frio Bom');
   await page.getByLabel('Nome do responsável *').fill('Carlos E2E');

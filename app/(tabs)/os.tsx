@@ -4,6 +4,7 @@ import { useModoApp } from '../../src/lib/queries/equipe';
 import { ScrollView, Text, View } from 'react-native';
 import { useKanban, usePreferencia, useTiposECategorias } from '../../src/lib/queries/os';
 import { useSessao } from '../../src/lib/queries/sessao';
+import { empresaUsaHoraCorrida, tiposDaEmpresa } from '../../src/lib/tiposNegocio';
 import { useTheme } from '../../src/lib/useTheme';
 import { ROTULO_STATUS, type StatusOs } from '../../src/lib/os';
 import { ROTULO_MODALIDADE, ROTULO_STATUS_FIN, atrasada, filtrar, type FiltrosKanban } from '../../src/lib/kanban';
@@ -16,7 +17,7 @@ const FILTROS0: FiltrosKanban = { busca: '', prioridade: null, modalidade: null,
 const PRIO = [{ id: 'baixa', rotulo: 'Baixa' }, { id: 'normal', rotulo: 'Normal' }, { id: 'alta', rotulo: 'Alta' }, { id: 'urgente', rotulo: 'Urgente' }];
 
 export default function PainelOs() {
-  const t = useTheme(); const { session } = useSessao() as any; const [modo, setModo] = usePreferencia<Modo>('os_visao', 'kanban'); const { modo: modoApp } = useModoApp(); const [f, setF] = useState<FiltrosKanban>(FILTROS0); const meu = modoApp === 'meu';
+  const t = useTheme(); const { session, empresa } = useSessao() as any; const mostraCobranca = empresaUsaHoraCorrida(tiposDaEmpresa(empresa)); const [modo, setModo] = usePreferencia<Modo>('os_visao', 'kanban'); const { modo: modoApp } = useModoApp(); const [f, setF] = useState<FiltrosKanban>(FILTROS0); const meu = modoApp === 'meu';
   const q = useKanban(); const tc = useTiposECategorias();
   const itens = useMemo(() => filtrar(q.data ?? [], { ...f, minhas: f.minhas || meu }, session?.user?.id), [q.data, f, meu, session?.user?.id]);
   const set = (p: Partial<FiltrosKanban>) => setF((x) => ({ ...x, ...p }));
@@ -39,8 +40,8 @@ export default function PainelOs() {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
         <Chip rotulo="Minhas O.S." ativo={f.minhas || meu} onPress={() => { if (!meu) set({ minhas: !f.minhas }); }} />
         <Chip rotulo="Atrasadas" ativo={f.atrasadas} onPress={() => set({ atrasadas: !f.atrasadas })} />
-        <Chip rotulo="Hora corrida" ativo={f.modalidade === 'hora_corrida'} onPress={() => set({ modalidade: f.modalidade === 'hora_corrida' ? null : 'hora_corrida' })} />
-        <Chip rotulo="Valor fechado" ativo={f.modalidade === 'valor_fechado'} onPress={() => set({ modalidade: f.modalidade === 'valor_fechado' ? null : 'valor_fechado' })} />
+        {mostraCobranca ? <Chip rotulo="Hora corrida" ativo={f.modalidade === 'hora_corrida'} onPress={() => set({ modalidade: f.modalidade === 'hora_corrida' ? null : 'hora_corrida' })} /> : null}
+        {mostraCobranca ? <Chip rotulo="Valor fechado" ativo={f.modalidade === 'valor_fechado'} onPress={() => set({ modalidade: f.modalidade === 'valor_fechado' ? null : 'valor_fechado' })} /> : null}
         {([['hoje', 'Hoje'], ['7d', '7 dias'], ['30d', '30 dias']] as const).map(([id, r]) => <Chip key={id} rotulo={r} ativo={f.periodo === id} onPress={() => set({ periodo: f.periodo === id ? 'tudo' : id })} />)}
       </ScrollView>
       <View style={{ flexDirection: 'row', gap: 8 }}>

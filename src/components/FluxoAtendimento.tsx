@@ -15,6 +15,7 @@ import { AssinaturaCanvas } from './AssinaturaCanvas';
 import { AcoesPdf } from './AcoesPdf';
 import { AntesDepois, FotosFase } from './FotosFase';
 import { Seletor } from './Seletor';
+import { usaHorasKm } from '../lib/tiposNegocio';
 import { DeslocamentoKm, EditorHoras, EditorPausa, OPCOES_HORAS, fmtHoras } from './HorasKm';
 import { Stepper } from './Stepper';
 import { Botao, Campo, Cartao, Chip, Erro, Sucesso, Texto, Titulo } from './ui';
@@ -168,7 +169,11 @@ export function FluxoAtendimento(p: Props) {
 
       {etapa === 2 ? <>
         <Titulo>2. Início do atendimento</Titulo>
-        {!os.usa_fluxo ? <>
+        {!os.usa_fluxo && !usaHorasKm(os.tipo_negocio) ? <>
+          <Texto muted>Assistência técnica interna: não há cronômetro, horas nem quilometragem. O reparo é cobrado por mão de obra e peças.</Texto>
+          <Botao titulo="Iniciar reparo" onPress={() => m.definirHoras.mutate({ id: os.id, modo: 'sem' })} carregando={m.definirHoras.isPending} style={{ minHeight: 64 }} testID="iniciar-reparo" />
+          {nav}
+        </> : !os.usa_fluxo ? <>
           <Seletor rotulo="Controle de horas" titulo="Controle de horas" opcoes={OPCOES_HORAS} valor={modoLocal} onChange={(v) => v && setModoLocal(v as typeof os.modo_horas)} testID="sel-modo-horas-inicial" />
           {modoLocal === 'automatico' ? <>
             <Texto muted>Ao iniciar, registramos a data e a hora, a O.S. passa para "Em atendimento" e o contador começa. Ele continua correndo mesmo com o app fechado ou o celular bloqueado.</Texto>
@@ -209,8 +214,10 @@ export function FluxoAtendimento(p: Props) {
         <Campo rotulo="Recomendações ao cliente" value={campos.recomendacoes} onChangeText={(v) => editar({ recomendacoes: v })} multiline />
         <Campo rotulo="Serviços adicionais identificados" value={campos.servicos_adicionais} onChangeText={(v) => editar({ servicos_adicionais: v })} multiline />
         <Campo rotulo="Relatório técnico" value={campos.relatorio} onChangeText={(v) => editar({ relatorio: v })} multiline testID="os-relatorio" />
+        {usaHorasKm(os.tipo_negocio) ? <>
         <Campo rotulo="Deslocamento (min)" value={campos.deslocamento_min} onChangeText={(v) => editar({ deslocamento_min: v })} keyboardType="number-pad" />
         <DeslocamentoKm os={os} deslocamentos={data.deslocamentos} empresaId={empresa!.id} />
+        </> : null}
         <Campo rotulo="Garantia (dias)" value={campos.garantia_dias} onChangeText={(v) => editar({ garantia_dias: v })} keyboardType="number-pad" />
         <Titulo>Valores</Titulo>
         <SeletorItens itens={itens} onChange={setItens} />
@@ -228,7 +235,7 @@ export function FluxoAtendimento(p: Props) {
           <Texto muted>Ao encerrar, registramos o horário de término, calculamos o tempo trabalhado (descontando as pausas) e a O.S. passa para "Aguardando finalização". Pode encerrar mesmo com o atendimento pausado.</Texto>
           <Botao titulo="Encerrar atendimento" onPress={encerrar} carregando={m.encerrar.isPending} style={{ minHeight: 64 }} testID="encerrar-atendimento" />
         </> : null}
-        {os.usa_fluxo && os.modo_horas === 'sem' ? <Cartao testID="resumo-horas"><Texto style={{ fontWeight: '800' }}>Sem controle de horas</Texto><Texto muted>Nenhuma hora será registrada nesta O.S. Você pode seguir para a revisão.</Texto>{podeEditarHoras ? <Botao titulo="Editar horas" variante="secundario" onPress={() => setEditandoHoras(true)} style={{ minHeight: 44 }} /> : null}</Cartao> : null}
+        {os.usa_fluxo && os.modo_horas === 'sem' ? <Cartao testID="resumo-horas"><Texto style={{ fontWeight: '800' }}>{usaHorasKm(os.tipo_negocio) ? 'Sem controle de horas' : 'Reparo em andamento'}</Texto><Texto muted>Nenhuma hora será registrada nesta O.S. Você pode seguir para a revisão.</Texto>{podeEditarHoras ? <Botao titulo="Editar horas" variante="secundario" onPress={() => setEditandoHoras(true)} style={{ minHeight: 44 }} /> : null}</Cartao> : null}
         {(os.encerrado_em || os.modo_horas === 'manual_total') && os.modo_horas !== 'sem' ? <Cartao testID="resumo-horas">
           <Texto style={{ fontWeight: '800' }}>Resumo das horas trabalhadas</Texto>
           {os.modo_horas !== 'manual_total' ? <>

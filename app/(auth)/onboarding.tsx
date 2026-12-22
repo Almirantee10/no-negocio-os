@@ -6,22 +6,27 @@ import { empresaSchema } from '../../src/lib/schemas/empresa';
 import { SEGMENTOS, categoriasPorSegmento } from '../../src/lib/segmentos';
 import { ContatosExtras } from '../../src/components/ContatosExtras';
 import type { ContatoExtra } from '../../src/lib/schemas/contatos';
+import { SeletorTipoNegocio } from '../../src/components/SeletorTipoNegocio';
+import { validaTipos, type TipoNegocio } from '../../src/lib/tiposNegocio';
 import { Botao, Campo, Chip, Erro, Texto, Tela, Titulo } from '../../src/components/ui';
 
 export default function Onboarding() {
   const { recarregar, sair } = useSessao();
   const [f, setF] = useState<Record<string, string>>({ nome: '', responsavel: '', doc: '', whatsapp: '', email: '', segmento: '', qtd_funcionarios: '', chave_pix: '', garantia_padrao: '90 dias de garantia sobre o serviço executado, conforme o Código de Defesa do Consumidor.' });
+  const [tipos, setTipos] = useState<TipoNegocio[]>([]);
   const [contatos, setContatos] = useState<ContatoExtra[]>([]);
   const [erros, setErros] = useState<Record<string, string>>({}); const [erro, setErro] = useState<string | null>(null); const [carregando, setCarregando] = useState(false);
   const set = (k: string) => (v: string) => setF((o) => ({ ...o, [k]: v }));
 
   async function salvar() {
     setErro(null);
+    const et = validaTipos(tipos); if (et) { setErro(et); return; }
     const r = empresaSchema.safeParse({ ...f, contatos });
     if (!r.success) { const e: Record<string, string> = {}; for (const i of r.error.issues) e[i.path.join('.')] = i.message; setErros(e); return; }
     setErros({}); setCarregando(true);
     const { data: id, error } = await supabase.rpc('criar_empresa', { p: r.data });
     if (error || !id) { setCarregando(false); setErro('Não foi possível criar a empresa. Tente novamente.'); return; }
+    await supabase.from('empresas').update({ tipos_negocio: tipos }).eq('id', id as string);
     if (r.data.contatos.length) await supabase.from('empresas').update({ contatos: r.data.contatos }).eq('id', id as string);
     const cats = categoriasPorSegmento(r.data.segmento).map((nome) => ({ empresa_id: id as string, nome }));
     await supabase.from('categorias_servico').upsert(cats, { onConflict: 'empresa_id,nome', ignoreDuplicates: true });
@@ -33,7 +38,10 @@ export default function Onboarding() {
       <Texto muted>Leva 1 minuto. CNPJ é opcional: autônomos podem usar o CPF ou deixar em branco.</Texto>
       <Campo rotulo="Nome da empresa ou do seu trabalho *" value={f.nome} onChangeText={set('nome')} erro={erros.nome} testID="nome" />
       <Campo rotulo="Nome do responsável *" value={f.responsavel} onChangeText={set('responsavel')} erro={erros.responsavel} testID="responsavel" />
-      <Texto>Segmento de atuação</Texto>
+      <Texto style={{ fontWeight: '800', fontSize: 18 }}>Qual é o seu tipo de negócio?</Texto>
+      <Texto muted>Escolha um ou mais. Você pode mudar depois em Meu negócio.</Texto>
+      <SeletorTipoNegocio valor={tipos} onChange={setTipos} />
+      <Texto>Ramo de atuação</Texto>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {SEGMENTOS.map((s) => <Chip key={s.id} rotulo={s.nome} ativo={f.segmento === s.id} onPress={() => set('segmento')(s.id)} />)}
       </View>
