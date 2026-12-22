@@ -4,7 +4,7 @@ import { ETAPAS, type SituacaoEtapa } from '../lib/fluxo';
 import { Texto } from './ui';
 
 import { corSobre } from '../lib/cores';
-export const COR_ETAPA: Record<SituacaoEtapa, string> = { pendente: '#9aa0a6', andamento: '#1a73e8', concluida: '#16a34a', erro: '#dc2626' };
+export const COR_ETAPA: Record<SituacaoEtapa, string> = { pendente: '#9aa0a6', andamento: '#1a73e8', concluida: '#166534', erro: '#dc2626' };
 const ROT: Record<SituacaoEtapa, string> = { pendente: 'pendente', andamento: 'em andamento', concluida: 'concluída', erro: 'obrigatória pendente' };
 
 export function Stepper({ etapa, situacoes, onIr }: { etapa: number; situacoes: SituacaoEtapa[]; onIr: (n: number) => void }) {

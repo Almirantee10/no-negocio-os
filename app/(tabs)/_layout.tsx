@@ -6,13 +6,21 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../src/lib/useTheme';
 import { MenuLateral } from '../../src/components/MenuLateral';
 import { CriacaoRapida, BASE_BOTAO } from '../../src/components/CriacaoRapida';
+import { MENU } from '../../src/lib/menuCores';
 import { useLayout } from '../../src/lib/useLayout';
 
 export default function TabsLayout() {
   const t = useTheme(); const { desktop } = useLayout(); const ins = useSafeAreaInsets(); const [menu, setMenu] = useState(false); const [lateral, setLateral] = useState(false);
   const icone = (nome: keyof typeof Ionicons.glyphMap, ativo: keyof typeof Ionicons.glyphMap) => ({ color, focused, size }: any) => <Ionicons name={focused ? ativo : nome} size={size} color={color} />;
   return (
-    <>
+    <View style={{ flex: 1 }}>
+      {desktop ? null : (
+        <View testID="barra-topo" style={{ paddingTop: ins.top, backgroundColor: MENU.fundo }}>
+          <View style={{ height: 54, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, gap: 6 }}>
+            <Pressable testID="abrir-menu-topo" accessibilityRole="button" accessibilityLabel="Abrir menu" onPress={() => setLateral(true)} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="menu" size={26} color={MENU.texto} /></Pressable>
+            <Text style={{ color: MENU.texto, fontWeight: '800', flex: 1 }}>NO NEGÓCIO O.S.</Text>
+          </View>
+        </View>)}
       <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: t.primary, tabBarInactiveTintColor: t.muted,
         tabBarStyle: desktop ? { display: 'none' } : { backgroundColor: t.bg, borderTopColor: t.border, height: 60 + ins.bottom, paddingBottom: ins.bottom + 4, paddingTop: 6 }, tabBarLabelStyle: { fontSize: 11, fontWeight: '600' } }}>
         <Tabs.Screen name="mais" options={{ title: 'Mais', tabBarIcon: icone('menu-outline', 'menu'),
@@ -33,6 +41,6 @@ export default function TabsLayout() {
       </Tabs>
       {desktop ? null : <MenuLateral aberto={lateral} onFechar={() => setLateral(false)} />}
       {desktop ? null : <CriacaoRapida aberto={menu} onFechar={() => setMenu(false)} />}
-    </>
+    </View>
   );
 }

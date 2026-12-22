@@ -5,7 +5,7 @@ export type Palette = {
 
 export const theme: { light: Palette; dark: Palette } = {
   light: {
-    bg: '#FFFFFF', fg: '#0A0A0A', muted: '#525252', primary: '#15803D', onPrimary: '#FFFFFF',
+    bg: '#FFFFFF', fg: '#0A0A0A', muted: '#525252', primary: '#166534', onPrimary: '#FFFFFF',
     card: '#F4F4F5', border: '#D4D4D8', danger: '#B91C1C',
   },
   dark: {

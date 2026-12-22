@@ -1,3 +1,4 @@
+import { useTheme } from '../../src/lib/useTheme';
 import React, { useState } from 'react';
 import { router } from 'expo-router';
 import { Entrada } from '../../src/components/Animacao';
@@ -20,13 +21,13 @@ function Kpi({ rotulo, valor, alerta, onPress, id, i = 0 }: { rotulo: string; va
   return <Entrada indice={i} style={{ flexBasis: '47%', flexGrow: 1, minWidth: 150 }}><Cartao onPress={onPress}><Texto muted>{rotulo}</Texto><View testID={id}><Texto style={{ fontSize: 22, fontWeight: '800', color: alerta ? '#d33' : undefined }}>{valor}</Texto></View></Cartao></Entrada>;
 }
 function Barras({ dados }: { dados: { rotulo: string; a: number; b: number }[] }) {
-  const max = Math.max(1, ...dados.flatMap((d) => [d.a, d.b]));
+  const t = useTheme(); const max = Math.max(1, ...dados.flatMap((d) => [d.a, d.b]));
   return (
     <View style={{ gap: 8 }}>
       {dados.map((d) => (
         <View key={d.rotulo} style={{ gap: 2 }}>
           <Texto muted>{d.rotulo}</Texto>
-          <View style={{ height: 10, borderRadius: 5, backgroundColor: '#22c55e', width: `${(d.a / max) * 100}%`, minWidth: d.a > 0 ? 4 : 0 }} />
+          <View style={{ height: 10, borderRadius: 5, backgroundColor: t.primary, width: `${(d.a / max) * 100}%`, minWidth: d.a > 0 ? 4 : 0 }} />
           <View style={{ height: 10, borderRadius: 5, backgroundColor: '#888', width: `${(d.b / max) * 100}%`, minWidth: d.b > 0 ? 4 : 0 }} />
         </View>))}
     </View>

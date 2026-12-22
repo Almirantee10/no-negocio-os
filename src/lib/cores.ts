@@ -13,5 +13,5 @@ export function corLegivel(cor: string, fundo: string, minimo = 4.5): string {
   for (let t = 0.05; t <= 1.0001; t += 0.05) { const c = mistura(cor, alvo, t); if (razaoContraste(c, fundo) >= minimo) return c; }
   return alvo === 0 ? '#000000' : '#FFFFFF';
 }
-export const PALETA_MARCA = ['#15803D', '#2563EB', '#DC2626', '#EA580C', '#7C3AED', '#0891B2', '#DB2777', '#111827'];
+export const PALETA_MARCA = ['#166534', '#2563EB', '#DC2626', '#EA580C', '#7C3AED', '#0891B2', '#DB2777', '#111827'];
 
