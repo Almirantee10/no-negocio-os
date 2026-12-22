@@ -1,3 +1,4 @@
+import { useSessao } from '../lib/queries/sessao';
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { useCatalogo, type Produto } from '../lib/queries/catalogo';
@@ -8,7 +9,7 @@ const TIPOS: { id: Item['tipo']; nome: string }[] = [{ id: 'servico', nome: 'Ser
 
 export function SeletorItens({ itens, onChange }: { itens: Item[]; onChange: (i: Item[]) => void }) {
   const [catalogo, setCatalogo] = useState(false); const [busca, setBusca] = useState('');
-  const { data } = useCatalogo(busca);
+  const { data } = useCatalogo(busca); const { pode } = useSessao(); const podePreco = pode('preco.alterar');
   const upd = (i: number, p: Partial<Item>) => onChange(itens.map((x, k) => (k === i ? { ...x, ...p } : x)));
   const add = (p: Produto) => { onChange([...itens, { tipo: p.tipo === 'servico' ? 'servico' : 'peca', descricao: p.descricao, qtd: 1, valor_unit: p.venda, custo_unit: p.custo, produto_id: p.id }]); setCatalogo(false); setBusca(''); };
   return (
@@ -20,7 +21,7 @@ export function SeletorItens({ itens, onChange }: { itens: Item[]; onChange: (i:
           <Campo rotulo="Descrição" value={it.descricao} onChangeText={(v) => upd(i, { descricao: v })} />
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <View style={{ flex: 1 }}><Campo rotulo="Qtd" value={String(it.qtd)} onChangeText={(v) => upd(i, { qtd: Math.max(parseBRL(v), 0) })} keyboardType="decimal-pad" /></View>
-            <View style={{ flex: 2 }}><Campo rotulo="Valor unitário (R$)" value={it.valor_unit ? String(it.valor_unit).replace('.', ',') : ''} onChangeText={(v) => upd(i, { valor_unit: Math.max(parseBRL(v), 0) })} keyboardType="decimal-pad" /></View>
+            <View style={{ flex: 2 }}><Campo rotulo={podePreco ? 'Valor unitário (R$)' : 'Valor unitário (R$) — preço do catálogo'} value={it.valor_unit ? String(it.valor_unit).replace('.', ',') : ''} onChangeText={(v) => podePreco && upd(i, { valor_unit: Math.max(parseBRL(v), 0) })} editable={podePreco} keyboardType="decimal-pad" /></View>
           </View>
           <Texto muted>Subtotal: {formatBRL(Math.round(it.qtd * it.valor_unit * 100) / 100)}</Texto>
           <Botao titulo="Remover item" variante="secundario" onPress={() => onChange(itens.filter((_, k) => k !== i))} style={{ minHeight: 40 }} />
@@ -32,7 +33,7 @@ export function SeletorItens({ itens, onChange }: { itens: Item[]; onChange: (i:
           {!data?.length ? <Texto muted>Nada encontrado. Use “Item avulso”.</Texto> : null}
           <Botao titulo="Fechar catálogo" variante="secundario" onPress={() => setCatalogo(false)} />
         </Cartao>) : <Botao titulo="+ Do catálogo" variante="secundario" onPress={() => setCatalogo(true)} />}
-      <Botao titulo="+ Item avulso" variante="secundario" onPress={() => onChange([...itens, { tipo: 'servico', descricao: '', qtd: 1, valor_unit: 0, custo_unit: 0 }])} />
+      {podePreco ? <Botao titulo="+ Item avulso" variante="secundario" onPress={() => onChange([...itens, { tipo: 'servico', descricao: '', qtd: 1, valor_unit: 0, custo_unit: 0 }])} /> : null}
     </View>
   );
 }

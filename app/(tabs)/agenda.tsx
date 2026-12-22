@@ -1,3 +1,5 @@
+import { Seletor } from '../../src/components/Seletor';
+import { useEquipe } from '../../src/lib/queries/equipe';
 import React, { useState } from 'react';
 import { router } from 'expo-router';
 import { View } from 'react-native';
@@ -15,7 +17,8 @@ export default function Agenda() {
   const [visao, setVisao] = useState<'dia' | 'semana' | 'mes'>('dia'); const [dia, setDia] = useState(ymd(new Date()));
   const { ini, fim } = intervaloVisao(visao, dia);
   const ag0 = useAgenda(ini, fim); const { modo: modoApp } = useModoApp(); const { session: sessaoAg } = useSessao();
-  const ag = { ...ag0, data: modoApp === 'meu' ? (ag0.data ?? []).filter((a) => a.tecnico_id === sessaoAg?.user.id) : ag0.data }; const agendar = useAgendar(); const cancelar = useCancelarAgendamento(); const oss = useOsAgendaveis();
+  const [fTecAg, setFTecAg] = useState<string | null>(null); const { pode: podeAg } = useSessao(); const eqAg = useEquipe(); const verEquipe = modoApp !== 'meu' && podeAg('equipe.gerenciar');
+  const ag = { ...ag0, data: modoApp === 'meu' ? (ag0.data ?? []).filter((a) => a.tecnico_id === sessaoAg?.user.id) : verEquipe && fTecAg ? (ag0.data ?? []).filter((a) => a.tecnico_id === fTecAg) : ag0.data }; const agendar = useAgendar(); const cancelar = useCancelarAgendamento(); const oss = useOsAgendaveis();
   const [novo, setNovo] = useState(false); const [osSel, setOsSel] = useState<string | null>(null);
   const [data, setData] = useState(dia); const [hora, setHora] = useState('09:00'); const [dur, setDur] = useState('60');
   const [erro, setErro] = useState<string | null>(null); const [ok, setOk] = useState<string | null>(null);
@@ -35,6 +38,7 @@ export default function Agenda() {
   return (
     <Tela>
       <Titulo>Agenda</Titulo>
+      {verEquipe && (eqAg.data ?? []).length > 1 ? <Seletor rotulo="Agenda individual por técnico" opcoes={(eqAg.data ?? []).map((m) => ({ id: m.user_id, rotulo: m.nome }))} valor={fTecAg} onChange={setFTecAg} placeholder="Toda a equipe" testID="agenda-tecnico" /> : null}
       <View style={{ flexDirection: 'row', gap: 8 }}>{VISOES.map(([v, n]) => <Chip key={v} rotulo={n} ativo={visao === v} onPress={() => setVisao(v)} />)}</View>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
         <Botao titulo="‹" variante="secundario" onPress={() => setDia(somaDias(dia, -passo))} style={{ minHeight: 44, minWidth: 56 }} />

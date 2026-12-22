@@ -1,3 +1,4 @@
+import { useSessao } from '../../src/lib/queries/sessao';
 import React, { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Linking, View } from 'react-native';
@@ -7,6 +8,7 @@ import { FormCliente } from '../../src/components/FormCliente';
 import { Botao, Cabecalho, Campo, Cartao, Carregando, Erro, Tela, Texto, Titulo } from '../../src/components/ui';
 
 export default function ClienteDetalhe() {
+  const { pode } = useSessao();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, isLoading, error, refetch } = useCliente(id);
   const [editando, setEditando] = useState(false); const [novoEq, setNovoEq] = useState(false); const [novoEnd, setNovoEnd] = useState(false);
@@ -41,7 +43,7 @@ export default function ClienteDetalhe() {
           <Botao titulo="Editar dados" variante="secundario" onPress={() => setEditando(true)} style={{ marginTop: 8 }} />
           {c.whatsapp ? <Botao titulo="Conversar no WhatsApp" onPress={() => Linking.openURL(whatsappLink(c.whatsapp!))} style={{ marginTop: 8 }} /> : null}
         </Cartao>)}
-      <Botao titulo="Novo orçamento" onPress={() => router.push(`/orcamentos/novo?cliente=${c.id}`)} />
+      {pode('orcamento.criar') ? <Botao titulo="Novo orçamento" onPress={() => router.push(`/orcamentos/novo?cliente=${c.id}`)} /> : null}
       <Botao titulo="Nova O.S." variante="secundario" onPress={() => router.push(`/os/nova?cliente=${c.id}`)} />
 
       <Titulo>Equipamentos</Titulo>

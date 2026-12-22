@@ -1,3 +1,4 @@
+import { useSessao } from '../../src/lib/queries/sessao';
 import React from 'react';
 import { router } from 'expo-router';
 import { diasDesde, statusEfetivo, useOrcamentos } from '../../src/lib/queries/orcamentos';
@@ -7,11 +8,11 @@ import { Botao, Cabecalho, Cartao, Carregando, EstadoVazio, Erro, Tela, Texto } 
 export const ROTULO: Record<string, string> = { rascunho: 'Rascunho', enviado: 'Enviado', visualizado: 'Visualizado', aprovado: 'Aprovado', recusado: 'Recusado', vencido: 'Vencido', convertido: 'Convertido em O.S.' };
 
 export default function Orcamentos() {
-  const { data, isLoading, error, refetch } = useOrcamentos();
+  const { data, isLoading, error, refetch } = useOrcamentos(); const { pode } = useSessao();
   return (
     <Tela>
       <Cabecalho titulo="Orçamentos" />
-      <Botao titulo="+ Novo orçamento" onPress={() => router.push('/orcamentos/novo')} />
+      {pode('orcamento.criar') ? <Botao titulo="+ Novo orçamento" onPress={() => router.push('/orcamentos/novo')} /> : null}
       {isLoading ? <Carregando /> : error ? <Erro mensagem="Não foi possível carregar os orçamentos." onTentar={() => refetch()} /> :
         !data?.length ? <EstadoVazio titulo="Nenhum orçamento" texto="Crie um orçamento e envie o link para o cliente aprovar." /> :
         data.map((o) => {

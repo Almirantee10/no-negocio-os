@@ -1,10 +1,15 @@
-import React, { useState } from 'react';
+import { useNegocioMut } from '../../src/lib/queries/negocio';
+import { supabase } from '../../src/lib/supabase';
+import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { PERIODOS, intervalo } from '../../src/lib/periodos';
-import { PERMISSOES_TECNICO, useEquipe, useEquipeMut, useProdutividade, useVagas, type Membro } from '../../src/lib/queries/equipe';
+import { PERMISSOES_TECNICO, useEquipe, useAtividades, useEquipeMut, useProdutividade, useVagas, type Membro } from '../../src/lib/queries/equipe';
 import { useSessao } from '../../src/lib/queries/sessao';
 import { useTheme } from '../../src/lib/useTheme';
 import { formatBRL } from '../../src/lib/money';
+import { Seletor } from '../../src/components/Seletor';
+import { useClientes } from '../../src/lib/queries/clientes';
+import { useTiposECategorias } from '../../src/lib/queries/os';
 import { Botao, Cabecalho, Campo, Cartao, Carregando, Chip, Erro, Sucesso, Tela, Texto } from '../../src/components/ui';
 
 const ROTULO_PAPEL: Record<string, string> = { proprietario: 'Administrador (também atende)', gestor: 'Gestor', tecnico: 'Técnico' };
@@ -37,14 +42,19 @@ function Convite({ vagas, onFeito }: { vagas: number; onFeito: (m: string) => vo
   );
 }
 
+const PADRAO_TEC: Record<string, boolean> = { 'horas.editar': true }; // já liberado por padrão para técnicos
 function EditarMembro({ m, onFim }: { m: Membro; onFim: (msg?: string) => void }) {
   const { salvar } = useEquipeMut(); const dono = m.papel === 'proprietario';
   const [f, setF] = useState({ nome: m.nome, telefone: m.telefone ?? '', whatsapp: m.whatsapp ?? '', cargo: m.cargo ?? '', especialidade: m.especialidade ?? '', admissao: m.admissao ?? '', cpf: m.cpf ?? '' });
   const [perm, setPerm] = useState<Record<string, boolean>>({ ...(m.permissoes_extra ?? {}) }); const [erro, setErro] = useState<string | null>(null);
   const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
+  const { empresa } = useSessao(); const [custo, setCusto] = useState(''); const [comis, setComis] = useState(''); const [custoCarregado, setCustoCarregado] = useState(false);
+  useEffect(() => { let vivo = true; supabase.from('membros').select('custo_hora,comissao_pct').eq('empresa_id', empresa!.id).eq('user_id', m.user_id).maybeSingle().then(({ data }) => { if (!vivo) return; setCusto(data?.custo_hora != null ? String(data.custo_hora).replace('.', ',') : ''); setComis(data?.comissao_pct != null ? String(data.comissao_pct).replace('.', ',') : ''); setCustoCarregado(true); }); return () => { vivo = false; }; }, [m.user_id]);
   async function gravar() {
     setErro(null); if (f.nome.trim().length < 2) return setErro('Informe o nome (mínimo 2 letras).');
-    try { await salvar.mutateAsync({ user: m.user_id, dados: { ...f, admissao: f.admissao || '', ...(dono ? {} : { permissoes: perm }) } }); onFim('Dados salvos.'); } catch (e: any) { setErro(e.message); }
+    const num = (v: string) => (v.trim() ? Number(v.replace(',', '.')) : null); const ch = num(custo), cp = num(comis);
+    if ((ch !== null && (!Number.isFinite(ch) || ch < 0)) || (cp !== null && (!Number.isFinite(cp) || cp < 0 || cp > 100))) return setErro('Custo por hora deve ser positivo e a comissão ficar entre 0 e 100%.');
+    try { if (custoCarregado) { const { error } = await supabase.rpc('equipe_custos', { p_empresa: empresa!.id, p_user: m.user_id, p_custo_hora: ch, p_comissao: cp }); if (error) throw new Error('Não foi possível salvar custo e comissão.'); } await salvar.mutateAsync({ user: m.user_id, dados: { ...f, admissao: f.admissao || '', ...(dono ? {} : { permissoes: perm }) } }); onFim('Dados salvos.'); } catch (e: any) { setErro(e.message); }
   }
   return (
     <View style={{ gap: 8 }}>
@@ -54,12 +64,16 @@ function EditarMembro({ m, onFim }: { m: Membro; onFim: (msg?: string) => void }
       <Campo rotulo="Cargo" value={f.cargo} onChangeText={set('cargo')} />
       <Campo rotulo="Especialidade" value={f.especialidade} onChangeText={set('especialidade')} />
       <Campo rotulo="Data de admissão (AAAA-MM-DD)" value={f.admissao} onChangeText={set('admissao')} />
+      {custoCarregado ? <>
+        <Campo rotulo="Custo interno por hora (R$) — usado na rentabilidade" value={custo} onChangeText={setCusto} keyboardType="decimal-pad" testID="edit-custo-hora" />
+        <Campo rotulo="Comissão sobre o faturamento (%)" value={comis} onChangeText={setComis} keyboardType="decimal-pad" testID="edit-comissao" />
+      </> : <Texto muted>Carregando custo e comissão…</Texto>}
       {!dono ? <Campo rotulo="CPF (opcional; não aparece nos documentos)" value={f.cpf} onChangeText={set('cpf')} keyboardType="number-pad" /> : null}
       {!dono ? <View style={{ gap: 6 }}>
         <Texto style={{ fontWeight: '700' }}>Permissões extras</Texto>
         <Texto muted>Por padrão o técnico vê só as próprias O.S. e agenda. Libere o que for necessário:</Texto>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {PERMISSOES_TECNICO.map(([k, n]) => <Chip key={k} rotulo={n} ativo={perm[k] === true} onPress={() => setPerm((p) => ({ ...p, [k]: !(p[k] === true) }))} />)}
+          {PERMISSOES_TECNICO.map(([k, n]) => <Chip key={k} rotulo={n} ativo={(perm[k] ?? PADRAO_TEC[k] ?? false) === true} onPress={() => setPerm((p) => ({ ...p, [k]: !((p[k] ?? PADRAO_TEC[k] ?? false) === true) }))} />)}
         </View>
       </View> : null}
       {erro ? <Erro mensagem={erro} /> : null}
@@ -68,9 +82,24 @@ function EditarMembro({ m, onFim }: { m: Membro; onFim: (msg?: string) => void }
   );
 }
 
+function LimiteDesconto() {
+  const { empresa } = useSessao(); const m = useNegocioMut(); const atual = (empresa as any)?.desconto_max_valor;
+  const [v, setV] = useState(atual != null ? String(atual).replace('.', ',') : ''); const [ok, setOk] = useState<string | null>(null); const [erro, setErro] = useState<string | null>(null);
+  async function salvar() {
+    setOk(null); setErro(null); const n = v.trim() ? Number(v.replace(',', '.')) : null;
+    if (n !== null && (!Number.isFinite(n) || n < 0)) return setErro('Informe um valor válido.');
+    try { await m.salvarEmpresa.mutateAsync({ desconto_max_valor: n }); setOk(n === null ? 'Sem limite de desconto.' : 'Limite salvo.'); } catch (e: any) { setErro(e.message); }
+  }
+  return <Cartao testID="limite-desconto"><Texto style={{ fontWeight: '700' }}>Limite de desconto da equipe</Texto>
+    <Texto muted>Quem não é proprietário não consegue conceder desconto acima deste valor (R$). Em branco = sem limite. Para descontos maiores, peça a aprovação do proprietário.</Texto>
+    <Campo rotulo="Limite por documento (R$)" value={v} onChangeText={setV} keyboardType="decimal-pad" testID="limite-valor" />
+    {erro ? <Erro mensagem={erro} /> : null}{ok ? <Sucesso mensagem={ok} /> : null}
+    <Botao titulo="Salvar limite" variante="secundario" onPress={salvar} carregando={m.salvarEmpresa.isPending} testID="limite-salvar" /></Cartao>;
+}
 export default function MinhaEquipe() {
   const t = useTheme(); const { pode } = useSessao(); const eq = useEquipe(); const vg = useVagas(); const { salvar } = useEquipeMut();
-  const [per, setPer] = useState('mes'); const { ini, fim } = intervalo(per); const prod = useProdutividade(ini, fim, true);
+  const [per, setPer] = useState('mes'); const { ini, fim } = intervalo(per); const [fCliente, setFCliente] = useState<string | null>(null); const [fTipo, setFTipo] = useState<string | null>(null); const [fTec, setFTec] = useState<string | null>(null);
+  const prod = useProdutividade(ini, fim, true, fCliente, fTipo); const cls = useClientes(''); const tc = useTiposECategorias(); const ativ = useAtividades(fTec, true);
   const [conv, setConv] = useState(false); const [edit, setEdit] = useState<string | null>(null); const [ok, setOk] = useState<string | null>(null); const [erro, setErro] = useState<string | null>(null);
   if (!pode('equipe.gerenciar')) return <Tela><Cabecalho titulo="Minha equipe" /><Erro mensagem="Você não tem permissão para gerenciar a equipe." /></Tela>;
   const v = vg.data; const restantes = v?.restantes ?? 0;
@@ -99,16 +128,23 @@ export default function MinhaEquipe() {
             {m.papel !== 'proprietario' ? <Botao titulo={m.ativo ? 'Desativar' : 'Reativar'} variante="secundario" onPress={() => alternar(m)} style={{ flex: 1, minHeight: 44 }} testID={`ativo-${m.nome}`} /> : null}
           </View>}
         </Cartao>))}
+      <LimiteDesconto />
       <Texto style={{ fontWeight: '800', fontSize: 18 }}>Produtividade</Texto>
       <Texto muted>O administrador entra na comparação com os mesmos critérios dos demais.</Texto>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{PERIODOS.slice(0, 6).map((p) => <Chip key={p.id} rotulo={p.rotulo} ativo={per === p.id} onPress={() => setPer(p.id)} />)}</View>
-      {prod.isLoading ? <Carregando /> : prod.error ? <Erro mensagem="Não foi possível carregar a produtividade." onTentar={() => prod.refetch()} /> : (prod.data ?? []).map((p) => (
+      <Seletor rotulo="Filtrar por técnico" opcoes={(eq.data ?? []).map((m) => ({ id: m.user_id, rotulo: m.nome }))} valor={fTec} onChange={setFTec} placeholder="Todos" testID="filtro-tecnico" />
+      <Seletor rotulo="Filtrar por cliente" opcoes={(cls.data ?? []).map((c: any) => ({ id: c.id, rotulo: c.nome }))} valor={fCliente} onChange={setFCliente} placeholder="Todos" testID="filtro-cliente" />
+      <Seletor rotulo="Filtrar por tipo de atendimento" opcoes={(tc.data?.tipos ?? []).map((x) => ({ id: x.id, rotulo: x.nome }))} valor={fTipo} onChange={setFTipo} placeholder="Todos" testID="filtro-tipo" />
+      {prod.isLoading ? <Carregando /> : prod.error ? <Erro mensagem="Não foi possível carregar a produtividade." onTentar={() => prod.refetch()} /> : (prod.data ?? []).filter((p) => !fTec || p.user_id === fTec).map((p) => (
         <Cartao key={p.user_id} testID={`prod-${p.nome}`}>
           <Text style={{ color: t.fg, fontWeight: '800' }}>{p.nome}{p.papel === 'proprietario' ? ' (administrador)' : ''}{p.ativo ? '' : ' · inativo'}</Text>
           <Texto>Atribuídas {p.atribuidas} · Finalizadas {p.finalizadas} · Pendentes {p.pendentes}</Texto>
           <Texto muted>Horas {hhmm(p.horas)} · Km {String(p.km).replace('.', ',')} · Tempo médio {p.tempo_medio_min == null ? '—' : `${String(p.tempo_medio_min).replace('.', ',')} min`}</Texto>
           {p.faturamento != null ? <Texto muted>Faturamento {formatBRL(p.faturamento)} · Descontos {formatBRL(p.descontos ?? 0)}</Texto> : null}
         </Cartao>))}
+      <Texto style={{ fontWeight: '800', fontSize: 18 }}>Histórico de atividades</Texto>
+      {ativ.isLoading ? <Carregando /> : (ativ.data ?? []).length === 0 ? <Texto muted>Nenhuma atividade registrada ainda.</Texto> : (ativ.data ?? []).map((a, i) => (
+        <Texto key={i} muted>{new Date(a.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })} · {a.nome}: {a.descricao}</Texto>))}
     </Tela>
   );
 }

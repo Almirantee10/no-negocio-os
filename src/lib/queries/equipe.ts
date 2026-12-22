@@ -13,7 +13,7 @@ export const PERMISSOES_TECNICO: [string, string][] = [
   ['os.criar', 'Criar O.S.'], ['os.ver_todas', 'Ver ordens de outros técnicos'], ['cliente.gerenciar', 'Cadastrar e editar clientes'],
   ['financeiro.ver', 'Ver valores e financeiro'], ['financeiro.editar', 'Registrar recebimentos'], ['orcamento.aprovar', 'Aprovar orçamentos'],
   ['catalogo.gerenciar', 'Gerenciar produtos e serviços'], ['relatorios.ver', 'Ver relatórios da equipe'],
-  ['desconto.conceder', 'Conceder descontos'], ['os.cancelar', 'Cancelar atendimentos'], ['horas.editar', 'Editar horas trabalhadas'],
+  ['orcamento.criar', 'Criar orçamentos'], ['cliente.ver_todos', 'Ver todos os clientes'], ['preco.alterar', 'Alterar preços'], ['desconto.conceder', 'Conceder descontos'], ['os.cancelar', 'Cancelar atendimentos'], ['horas.editar', 'Editar horas trabalhadas'],
 ];
 
 export function useEquipe() {
@@ -26,11 +26,17 @@ export function useVagas() {
   return useQuery({ queryKey: ['equipe-vagas', empresa?.id], enabled: !!empresa, queryFn: async () => {
     const { data, error } = await supabase.rpc('equipe_vagas', { p_empresa: empresa!.id }); if (error) throw error; return ((data ?? [])[0] ?? null) as Vagas | null; } });
 }
-export function useProdutividade(ini: string, fim: string, ligado: boolean) {
+export function useProdutividade(ini: string, fim: string, ligado: boolean, cliente: string | null = null, tipo: string | null = null) {
   const { empresa } = useSessao();
-  return useQuery({ queryKey: ['equipe-prod', empresa?.id, ini, fim], enabled: !!empresa && ligado, queryFn: async () => {
-    const { data, error } = await supabase.rpc('equipe_produtividade', { p_empresa: empresa!.id, p_ini: ini, p_fim: fim }); if (error) throw error;
+  return useQuery({ queryKey: ['equipe-prod', empresa?.id, ini, fim, cliente, tipo], enabled: !!empresa && ligado, queryFn: async () => {
+    const { data, error } = await supabase.rpc('equipe_produtividade', { p_empresa: empresa!.id, p_ini: ini, p_fim: fim, p_cliente: cliente, p_tipo: tipo }); if (error) throw error;
     return (data ?? []).map((r: any) => ({ ...r, horas: Number(r.horas), km: Number(r.km), tempo_medio_min: r.tempo_medio_min == null ? null : Number(r.tempo_medio_min), faturamento: r.faturamento == null ? null : Number(r.faturamento), descontos: r.descontos == null ? null : Number(r.descontos) })) as Produtividade[]; } });
+}
+export type Atividade = { em: string; user_id: string; nome: string; descricao: string };
+export function useAtividades(user: string | null, ligado: boolean) {
+  const { empresa } = useSessao();
+  return useQuery({ queryKey: ['equipe-ativ', empresa?.id, user], enabled: !!empresa && ligado, queryFn: async () => {
+    const { data, error } = await supabase.rpc('equipe_atividades', { p_empresa: empresa!.id, p_user: user, p_limite: 30 }); if (error) throw error; return (data ?? []) as Atividade[]; } });
 }
 export function useMeuTrabalho(ini: string, fim: string) {
   const { empresa } = useSessao();
