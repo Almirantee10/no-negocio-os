@@ -65,15 +65,16 @@ export function formatDuracaoCurta(seg: number): string {
 }
 
 // ===== Horas efetivas e cobrança (regras puras; o banco aplica as mesmas em core.horas_seg) =====
-export type DadosHoras = { modo_horas?: ModoHoras | null; horas_manual_seg?: number | null; iniciado_em: string | null; encerrado_em: string | null; pausado_em: string | null; pausa_total_seg: number };
+export type DadosHoras = { modo_horas?: ModoHoras | null; horas_manual_seg?: number | null; iniciado_em: string | null; encerrado_em: string | null; pausado_em: string | null; pausa_total_seg: number; horas_anteriores_seg?: number | null };
 
 // Horas efetivamente trabalhadas = decorrido - pausas. Retorna null quando não há controle/registro (nunca "zero" falso).
 export function horasEfetivasSeg(o: DadosHoras, agora: number): number | null {
   const modo = o.modo_horas ?? 'automatico';
   if (modo === 'sem') return null;
   if (modo === 'manual_total') return o.horas_manual_seg ?? null;
-  if (!o.iniciado_em) return null;
-  return tempoTrabalhadoSeg({ iniciado_em: o.iniciado_em, encerrado_em: o.encerrado_em, pausado_em: o.pausado_em, pausa_total_seg: o.pausa_total_seg }, agora);
+  const ant = o.horas_anteriores_seg ?? 0; // apontamentos anteriores já encerrados e guardados
+  if (!o.iniciado_em) return ant > 0 ? ant : null;
+  return ant + tempoTrabalhadoSeg({ iniciado_em: o.iniciado_em, encerrado_em: o.encerrado_em, pausado_em: o.pausado_em, pausa_total_seg: o.pausa_total_seg }, agora);
 }
 export const decorridoSeg = (o: DadosHoras, agora: number): number | null => !o.iniciado_em ? null : Math.max(0, Math.floor(((o.encerrado_em ? new Date(o.encerrado_em).getTime() : agora) - new Date(o.iniciado_em).getTime()) / 1000));
 // 7h30min -> 7,5 h (duas casas)

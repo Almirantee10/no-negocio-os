@@ -46,6 +46,14 @@ try {
   await page.getByRole('button', { name: 'Editar', exact: true }).first().click(); await page.getByTestId('km-fim').fill('1040'); await page.getByTestId('km-salvar').click();
   await page.getByTestId('km-soma').waitFor({ timeout: 10000 }); await page.getByText(/Total percorrido: 40/).waitFor({ timeout: 15000 }).catch(() => {}); const ks = await page.getByTestId('km-soma').innerText(); console.log('FORM', await page.getByTestId('km-fim').count(), await page.getByTestId('km-ini').count() ? await page.getByTestId('km-ini').inputValue() : '-', await page.getByTestId('km-calculado').count() ? await page.getByTestId('km-calculado').innerText() : '-', (await page.locator('body').innerText()).includes('aguardando KM final')); console.log('KMSOMA', ks, '|', (await page.locator('body').innerText()).match(/(Não foi possível[^\n]*|O KM[^\n]*|Informe[^\n]*)/)?.[0]); check(/40/.test(ks), 'KM final calcula 40 km');
 
+  // Vários apontamentos: encerra o atual, inicia outro e mantém o histórico
+  await page.getByTestId('topico-horas').click(); await page.getByTestId('encerrar-atendimento').click(); await page.getByTestId('resumo-horas').waitFor({ timeout: 15000 });
+  await page.getByTestId('novo-apontamento').click(); await page.getByTestId('cronometro').waitFor({ timeout: 15000 });
+  await page.getByTestId('apontamentos').waitFor({ timeout: 15000 }); check(/Apontamentos anteriores \(1\)/.test(await page.getByTestId('apontamentos').innerText()), 'novo apontamento guarda o anterior e reinicia o cronômetro');
+  await page.getByTestId('encerrar-atendimento').click(); await page.getByTestId('resumo-horas').waitFor({ timeout: 15000 });
+  await page.getByTestId('novo-apontamento').click(); await page.getByTestId('cronometro').waitFor({ timeout: 15000 });
+  await page.getByText(/Apontamentos anteriores \(2\)/).waitFor({ timeout: 15000 }); check(true, 'múltiplos apontamentos preservados');
+
   // Assistência interna: sem horas/km, com recebimento e testes
   await criar(false, 'Assistência técnica interna');
   check(!(await tem('horas')) && !(await tem('km')) && (await tem('qualidade')) && (await page.getByTestId('topico-geral').innerText()).includes('Recebimento'), 'interna: sem horas/km; Recebimento e Testes');

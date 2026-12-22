@@ -9,11 +9,12 @@ import type { StatusOs } from '../os';
 
 export type Os = { tipo_negocio?: string; modalidade?: string; id: string; numero: number; cliente_id: string; equipamento_id: string | null; endereco_id: string | null; tipo_id: string | null; categoria_id: string | null; tecnico_id: string | null; status: StatusOs; prioridade: string; descricao: string | null; defeito: string | null; diagnostico: string | null; servico: string | null; relatorio: string | null; recomendacoes: string | null; previsto_em: string | null; iniciado_em: string | null; finalizado_em: string | null; garantia_dias: number | null; desconto: number; forma_pagamento: string | null; condicoes_pagamento: string | null; km: number | null; deslocamento_min: number | null; assinatura_cliente_path: string | null; assinatura_tecnico_path: string | null; criado_em: string;
   modo_horas: 'automatico' | 'manual_horarios' | 'manual_total' | 'sem'; horas_manual_seg: number | null; modo_km: 'inicial_final' | 'total' | 'sem'; valor_hora: number | null; valor_km: number | null; cobrar_hora: boolean | null; cobrar_km: boolean | null; orcamento_id: string | null;
-  usa_fluxo: boolean; encerrado_em: string | null; pausado_em: string | null; pausa_total_seg: number; etapa_atual: number; loc_inicio: { lat: number; lng: number; em: string } | null;
+  horas_anteriores_seg?: number; usa_fluxo: boolean; encerrado_em: string | null; pausado_em: string | null; pausa_total_seg: number; etapa_atual: number; loc_inicio: { lat: number; lng: number; em: string } | null;
   obs_iniciais: string | null; pecas_trocadas: string | null; materiais_usados: string | null; obs_tecnicas: string | null; servicos_adicionais: string | null;
   assinatura_cliente_em: string | null; assinatura_tecnico_em: string | null; versao: number };
 export type Pausa = { id: string; inicio: string; fim: string | null; motivo: string | null; user_id: string | null };
 export type Alteracao = { id: string; campo: string; antes: string | null; depois: string | null; justificativa: string | null; em: string; user_id: string | null };
+export type Apontamento = { id: string; inicio: string; fim: string; pausa_seg: number; trabalhado_seg: number };
 export type Deslocamento = { id: string; veiculo: string | null; km_ini: number | null; km_fim: number | null; km_total: number };
 export type Ajuste = { id: string; campo: string; antes: string | null; depois: string; justificativa: string; em: string };
 
@@ -38,7 +39,7 @@ export function useOs(id?: string) {
   return useQuery({
     queryKey: ['os', id], enabled: !!id,
     queryFn: async () => {
-      const [o, it, tot, hist, mid, pa, aj, ver, alt, des] = await Promise.all([
+      const [o, it, tot, hist, mid, pa, aj, ver, alt, des, apo] = await Promise.all([
         supabase.from('ordens_servico').select('*, clientes(id,nome,whatsapp), equipamentos(nome,marca,modelo)').eq('id', id!).single(),
         supabase.from('os_itens').select('*').eq('os_id', id!).order('criado_em'),
         supabase.from('os_totais').select('*').eq('os_id', id!).single(),
@@ -49,6 +50,7 @@ export function useOs(id?: string) {
         supabase.from('os_versoes').select('id,versao,motivo,em').eq('os_id', id!).order('versao', { ascending: false }),
         supabase.from('os_alteracoes').select('id,campo,antes,depois,justificativa,em,user_id').eq('os_id', id!).order('em', { ascending: false }),
         supabase.from('os_deslocamentos').select('id,veiculo,km_ini,km_fim,km_total').eq('os_id', id!).order('criado_em'),
+        supabase.from('os_apontamentos').select('id,inicio,fim,pausa_seg,trabalhado_seg').eq('os_id', id!).order('inicio'),
       ]);
       if (o.error) throw o.error;
       const osd = o.data as any;
@@ -62,7 +64,7 @@ export function useOs(id?: string) {
         conta = c.data;
         if (conta) conta.parcelas = [...(conta.parcelas ?? [])].sort((a: any, b: any) => a.numero - b.numero);
       }
-      return { os: o.data as any as Os & { clientes: { id: string; nome: string; whatsapp: string | null }; equipamentos: { nome: string; marca: string | null; modelo: string | null } | null }, itens: (it.data ?? []) as any[], totais: tot.data as any, historico: (hist.data ?? []) as any[], midias: (mid.data ?? []) as any[], conta, pausas: (pa.data ?? []) as Pausa[], ajustes: (aj.data ?? []) as Ajuste[], alteracoes: (alt.data ?? []) as Alteracao[], deslocamentos: ((des.data ?? []) as any[]).map((d) => ({ ...d, km_ini: d.km_ini === null ? null : Number(d.km_ini), km_fim: d.km_fim === null ? null : Number(d.km_fim), km_total: Number(d.km_total) })) as Deslocamento[], versoes: (ver.data ?? []) as { id: string; versao: number; motivo: string; em: string }[], tipo: (tp.data as any)?.nome as string | undefined, endereco: en.data as { logradouro: string | null; numero: string | null; complemento: string | null; bairro: string | null; cidade: string | null; uf: string | null } | null };
+      return { os: o.data as any as Os & { clientes: { id: string; nome: string; whatsapp: string | null }; equipamentos: { nome: string; marca: string | null; modelo: string | null } | null }, itens: (it.data ?? []) as any[], totais: tot.data as any, historico: (hist.data ?? []) as any[], midias: (mid.data ?? []) as any[], conta, apontamentos: (apo.data ?? []) as Apontamento[], pausas: (pa.data ?? []) as Pausa[], ajustes: (aj.data ?? []) as Ajuste[], alteracoes: (alt.data ?? []) as Alteracao[], deslocamentos: ((des.data ?? []) as any[]).map((d) => ({ ...d, km_ini: d.km_ini === null ? null : Number(d.km_ini), km_fim: d.km_fim === null ? null : Number(d.km_fim), km_total: Number(d.km_total) })) as Deslocamento[], versoes: (ver.data ?? []) as { id: string; versao: number; motivo: string; em: string }[], tipo: (tp.data as any)?.nome as string | undefined, endereco: en.data as { logradouro: string | null; numero: string | null; complemento: string | null; bairro: string | null; cidade: string | null; uf: string | null } | null };
     },
   });
 }
@@ -124,6 +126,10 @@ export function useOsMutations() {
     iniciar: useMutation({
       mutationFn: async ({ id, lat, lng }: { id: string; lat?: number | null; lng?: number | null }) => {
         const { error } = await supabase.rpc('os_iniciar', { p_os: id, p_lat: lat ?? null, p_lng: lng ?? null }); if (error) throw new Error('Não foi possível iniciar o atendimento.');
+      }, onSuccess: inval }),
+    novoApontamento: useMutation({
+      mutationFn: async ({ id, lat, lng }: { id: string; lat?: number | null; lng?: number | null }) => {
+        const { error } = await supabase.rpc('os_novo_apontamento', { p_os: id, p_lat: lat ?? null, p_lng: lng ?? null }); if (error) throw new Error(error.message.replace(/^.*?: /, '') || 'Não foi possível iniciar um novo apontamento.');
       }, onSuccess: inval }),
     pausar: useMutation({ mutationFn: async (a: string | { id: string; motivo?: string }) => { const x = typeof a === 'string' ? { id: a } : a; const { error } = await supabase.rpc('os_pausar', { p_os: x.id, p_motivo: x.motivo ?? null }); if (error) throw new Error('Não foi possível pausar o atendimento.'); }, onSuccess: inval }),
     retomar: useMutation({ mutationFn: async (id: string) => { const { error } = await supabase.rpc('os_retomar', { p_os: id }); if (error) throw new Error('Não foi possível retomar o atendimento.'); }, onSuccess: inval }),

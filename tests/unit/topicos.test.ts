@@ -25,3 +25,12 @@ describe('tópicos da O.S.', () => {
   });
   it('kmPendente', () => { expect(kmPendente([{ km_ini: 1, km_fim: null }])).toBe(true); expect(kmPendente([{ km_ini: 1, km_fim: 2 }])).toBe(false); });
 });
+
+import { horasEfetivasSeg } from '../../src/lib/fluxo';
+describe('horas com vários apontamentos', () => {
+  const base = { modo_horas: 'automatico' as const, iniciado_em: '2026-01-01T10:00:00Z', encerrado_em: '2026-01-01T11:00:00Z', pausado_em: null, pausa_total_seg: 600 };
+  it('soma apontamentos anteriores', () => {
+    expect(horasEfetivasSeg({ ...base, horas_anteriores_seg: 7200 }, Date.parse('2026-01-02T00:00:00Z'))).toBe(7200 + 3000);
+    expect(horasEfetivasSeg({ ...base }, 0)).toBe(3000);
+  });
+});

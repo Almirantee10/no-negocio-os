@@ -86,7 +86,7 @@ export function FluxoAtendimento(p: Props) {
   const topicos = topicosDisponiveis(ctx); const usaH = ctxHoras(ctx); const usaK = ctxKm(ctx);
   const ir = (t: TopicoId) => { setAviso(null); setFinalizar(false); setTopico(t); };
   const tempoSeg = tempoTrabalhadoSeg(os, Date.now());
-  const efSeg = horasEfetivasSeg(os, Date.now()); const horasFinais = (os.encerrado_em || os.modo_horas === 'manual_total') ? efSeg : null;
+  const efSeg = horasEfetivasSeg(os, Date.now()); const horasFinais = (os.encerrado_em || os.modo_horas === 'manual_total') ? efSeg : ((os.horas_anteriores_seg ?? 0) > 0 ? os.horas_anteriores_seg! : null);
   const kmSoma = kmTotal(data.deslocamentos); const emp: any = empresa;
   const cobrarHora = os.cobrar_hora ?? (os.orcamento_id ? false : !!emp?.cobranca_hora_auto); const cobrarKm = os.cobrar_km ?? (os.orcamento_id ? false : !!emp?.cobranca_km_auto);
   const vHora = os.valor_hora ?? emp?.valor_hora_padrao ?? null; const vKm = os.valor_km ?? emp?.valor_km_padrao ?? null;
@@ -147,6 +147,14 @@ export function FluxoAtendimento(p: Props) {
   const sub = (tp: string[], semAuto = false) => itens.filter((i) => tp.includes(i.tipo) && !(semAuto && (i.descricao === ROTULO_MAO_OBRA || i.descricao === ROTULO_DESLOC))).reduce((a, i) => a + i.qtd * i.valor_unit, 0);
   const fgPri = corSobre(tema.primary);
   const interna = os.tipo_negocio === 'interna'; const editavelOs = os.status !== 'concluida' && os.status !== 'cancelada';
+  const apont = data.apontamentos ?? [];
+  async function novoApont() { await p.run(async () => { const loc = usarLoc ? await pegarLocal() : null; await m.novoApontamento.mutateAsync({ id: os.id, lat: loc?.lat, lng: loc?.lng }); setResumo(null); }, 'Novo apontamento iniciado. As horas anteriores foram mantidas.'); }
+  const Apontamentos = () => apont.length ? (
+    <Cartao testID="apontamentos">
+      <Texto style={{ fontWeight: '800' }}>Apontamentos anteriores ({apont.length})</Texto>
+      {apont.map((a, i) => <Texto key={a.id} muted>{i + 1}. {fmt(a.inicio)} → {fmt(a.fim)} · {formatDuracaoCurta(a.trabalhado_seg)}{a.pausa_seg ? ` (pausas ${formatDuracaoCurta(a.pausa_seg)})` : ''}</Texto>)}
+      <Texto style={{ fontWeight: '700' }}>Acumulado dos anteriores: {formatDuracaoCurta(os.horas_anteriores_seg ?? 0)}</Texto>
+    </Cartao>) : null;
   const ResumoHoras = () => (
     <Cartao testID="resumo-horas">
       <Texto style={{ fontWeight: '800' }}>Resumo das horas trabalhadas</Texto>
@@ -155,7 +163,7 @@ export function FluxoAtendimento(p: Props) {
         <Texto>Tempo total decorrido: {formatDuracao(decorridoSeg(os, Date.now()) ?? 0)}</Texto>
         <Texto>Pausas: {pausas.length} · {formatDuracaoCurta(resumo?.pausa_seg ?? os.pausa_total_seg)}</Texto>
       </> : <Texto muted>Horas informadas manualmente.</Texto>}
-      <Texto style={{ fontWeight: '800', fontSize: 20 }} testID="total-trabalhado">Total trabalhado: {formatDuracao(resumo?.trabalhado_seg ?? efSeg ?? 0)}{efSeg ? ` (${(Math.round(efSeg / 36) / 100).toLocaleString('pt-BR')} h)` : ''}</Texto>
+      <Texto style={{ fontWeight: '800', fontSize: 20 }} testID="total-trabalhado">Total trabalhado: {formatDuracao(efSeg ?? resumo?.trabalhado_seg ?? 0)}{efSeg ? ` (${(Math.round(efSeg / 36) / 100).toLocaleString('pt-BR')} h)` : ''}</Texto>
       {vHora && efSeg ? <Texto muted>Mão de obra: {formatBRL(valorMaoObra(efSeg, Number(vHora)))} (hora técnica {formatBRL(Number(vHora))})</Texto> : null}
       {pausas.map((x) => <View key={x.id} style={{ gap: 4 }}><Texto muted>Pausa {hora(x.inicio)} → {hora(x.fim)}{x.motivo ? ` · ${x.motivo}` : ''}</Texto>
         {podeEditarHoras && x.fim && editPausa !== x.id ? <Botao titulo="Editar pausa" variante="secundario" onPress={() => setEditPausa(x.id)} style={{ minHeight: 36 }} /> : null}
@@ -210,6 +218,8 @@ export function FluxoAtendimento(p: Props) {
           </Cartao>
           {os.modo_horas === 'automatico' && os.iniciado_em && !os.encerrado_em ? <Botao titulo="Encerrar apontamento" onPress={encerrar} carregando={m.encerrar.isPending} style={{ minHeight: 56 }} testID="encerrar-atendimento" /> : null}
           {(os.encerrado_em || os.modo_horas === 'manual_total') && os.modo_horas !== 'sem' ? <ResumoHoras /> : null}
+          {os.modo_horas === 'automatico' && os.encerrado_em && editavelOs ? <Botao titulo="+ Novo apontamento de horas" variante="secundario" onPress={novoApont} carregando={m.novoApontamento.isPending} testID="novo-apontamento" style={{ minHeight: 52 }} /> : null}
+          <Apontamentos />
           {editandoHoras ? <EditorHoras os={os} pausas={pausas} modoInicial={os.modo_horas} onFeito={() => setEditandoHoras(false)} onCancelar={() => setEditandoHoras(false)} /> : null}
           {ajusteForm}{historicoAjustes}{linhaDoTempo}
         </>}

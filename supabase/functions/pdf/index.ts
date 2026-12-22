@@ -158,18 +158,19 @@ Deno.serve(async (req) => {
     const mh = o.modo_horas ?? 'automatico'; const itensL = itens ?? [];
     const fim = o.encerrado_em ? new Date(o.encerrado_em).getTime() : null;
     const decorrido = o.iniciado_em && fim ? (fim - new Date(o.iniciado_em).getTime()) / 1000 : null;
-    const efetivas = mh === 'manual_total' ? o.horas_manual_seg : mh === 'sem' || decorrido === null ? null : Math.max(0, decorrido - (o.pausa_total_seg ?? 0));
+    const ant = o.horas_anteriores_seg ?? 0;
+    const efetivas = mh === 'manual_total' ? o.horas_manual_seg : mh === 'sem' ? null : decorrido === null ? (ant > 0 ? ant : null) : Math.max(0, decorrido - (o.pausa_total_seg ?? 0)) + ant;
     if (o.usa_fluxo && emp.pdf_mostrar_horas !== false && mh !== 'sem' && efetivas) {
       if (mh !== 'manual_total' && o.iniciado_em) {
         doc.linha(`Início: ${dh(o.iniciado_em)}  ·  Término: ${dh(o.encerrado_em)}`, { b: true });
-        doc.linha(`Tempo total decorrido: ${hm(decorrido!)}${o.pausa_total_seg ? `  ·  Pausas: ${hm(o.pausa_total_seg)}` : ''}`);
+        doc.linha(`Tempo total decorrido: ${hm(decorrido ?? 0)}${o.pausa_total_seg ? `  ·  Pausas: ${hm(o.pausa_total_seg)}` : ''}${ant ? `  ·  Apontamentos anteriores: ${hm(ant)}` : ''}`);
       }
       doc.linha(`Horas efetivamente trabalhadas: ${hm(efetivas)}${mh === 'manual_total' ? ' (informado manualmente)' : ''}`, { b: true });
       const mo = itensL.find((i: any) => i.descricao === 'Mão de obra (horas trabalhadas)');
       if (mo) doc.linha(`Valor da hora técnica: ${brl(mo.valor_unit)}  ·  Mão de obra: ${brl(Number(mo.qtd) * Number(mo.valor_unit))}`);
     } else if (o.iniciado_em || o.finalizado_em) doc.linha(`Início: ${dh(o.iniciado_em)} · Conclusão: ${dh(o.finalizado_em)}`);
     if (o.modo_km !== 'sem' && emp.pdf_mostrar_km !== false && (desl ?? []).length) {
-      for (const d of desl!) doc.linha(`${d.veiculo ? d.veiculo + ' · ' : ''}${d.km_ini != null ? `KM inicial: ${Number(d.km_ini).toLocaleString('pt-BR')}  ·  KM final: ${Number(d.km_fim).toLocaleString('pt-BR')}  ·  ` : ''}Percorrido: ${Number(d.km_total).toLocaleString('pt-BR')} km`);
+      for (const d of desl!.filter((x: any) => !(x.km_ini != null && x.km_fim == null))) doc.linha(`${d.veiculo ? d.veiculo + ' · ' : ''}${d.km_ini != null && d.km_fim != null ? `KM inicial: ${Number(d.km_ini).toLocaleString('pt-BR')}  ·  KM final: ${Number(d.km_fim).toLocaleString('pt-BR')}  ·  ` : ''}Percorrido: ${Number(d.km_total).toLocaleString('pt-BR')} km`);
       const tk = desl!.reduce((a: number, d: any) => a + Number(d.km_total), 0);
       const dl = itensL.find((i: any) => i.descricao === 'Deslocamento (km percorridos)');
       doc.linha(`Total de quilômetros percorridos: ${tk.toLocaleString('pt-BR')} km${dl ? `  ·  Valor por km: ${brl(dl.valor_unit)}  ·  Deslocamento: ${brl(Number(dl.qtd) * Number(dl.valor_unit))}` : ''}`, { b: true });
@@ -179,7 +180,7 @@ Deno.serve(async (req) => {
     doc.regua(); doc.tabela(itens ?? []);
     const t = totais(itens ?? [], o.desconto); if (Number(o.desconto) > 0) doc.linha(`Desconto: -${brl(o.desconto)}`); doc.linha(`TOTAL: ${brl(t.total)}`, { b: true, s: 13 });
     doc.esp(); if (o.garantia_dias) doc.linha(`Garantia: ${o.garantia_dias} dias. ${emp.garantia_padrao ?? ''}`);
-    for (const [fase, titulo] of [['antes', 'Fotos antes do serviço'], ['depois', 'Fotos depois do serviço']] as const) {
+    for (const [fase, titulo] of [['antes', 'Fotos antes do serviço'], ['outro', 'Fotos durante o serviço'], ['depois', 'Fotos depois do serviço']] as const) {
       const fs = (midias ?? []).filter((m: any) => m.fase === fase).slice(0, 12); if (!fs.length) continue;
       doc.esp(10); doc.garantir(230); doc.linha(titulo, { b: true, s: 12 }); doc.esp(4);
       for (let i = 0; i < fs.length; i += 2) {
@@ -188,7 +189,7 @@ Deno.serve(async (req) => {
           const m: any = fs[i + j]; const x = doc.M + j * 260; const bytes = await baixar(m.path); const img = bytes ? await doc.embutir(bytes, m.path).catch(() => null) : null;
           if (img) alt = Math.max(alt, doc.desenhar(img, x, topo, 250, 150));
           else doc.page.drawText('(imagem indisponível)', { x, y: topo - 20, size: 9, font: doc.font });
-          const leg = seguro(`${fase === 'antes' ? 'Antes' : 'Depois'} · ${dh(m.criado_em)}${m.legenda ? ' · ' + m.legenda : ''}`).slice(0, 60);
+          const leg = seguro(`${fase === 'antes' ? 'Antes' : fase === 'outro' ? 'Durante' : 'Depois'} · ${dh(m.criado_em)}${m.legenda ? ' · ' + m.legenda : ''}`).slice(0, 60);
           doc.page.drawText(leg, { x, y: topo - 160, size: 8, font: doc.font, color: rgb(0.3, 0.3, 0.3) });
         }
         doc.y = topo - 175;

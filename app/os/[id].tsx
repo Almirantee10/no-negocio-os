@@ -1,3 +1,4 @@
+import { apagarRascunho, lerRascunho, salvarRascunho } from '../../src/lib/rascunho';
 import { RegistroAutoria } from '../../src/components/RegistroAutoria';
 import { ContaDoDocumento } from '../../src/components/ContaDoDocumento';
 import React, { useEffect, useState } from 'react';
@@ -48,7 +49,7 @@ export default function OsDetalhe() {
     setCampos({ diagnostico: o.diagnostico ?? '', servico: o.servico ?? '', relatorio: o.relatorio ?? '', recomendacoes: o.recomendacoes ?? '', km: o.km != null ? String(o.km) : '', deslocamento_min: o.deslocamento_min != null ? String(o.deslocamento_min) : '', garantia_dias: o.garantia_dias != null ? String(o.garantia_dias) : '', condicoes_pagamento: o.condicoes_pagamento ?? '', defeito: o.defeito ?? '', pecas_trocadas: o.pecas_trocadas ?? '', materiais_usados: o.materiais_usados ?? '', obs_tecnicas: o.obs_tecnicas ?? '', servicos_adicionais: o.servicos_adicionais ?? '', obs_iniciais: o.obs_iniciais ?? '' });
     setDescontoS(Number(o.desconto) ? String(o.desconto).replace('.', ',') : ''); setForma(o.forma_pagamento ?? 'pix'); setSujo(false);
     // Recupera rascunho local (falha de rede, app fechado antes de sincronizar).
-    try { const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(`os-rascunho-${o.id}`) : null; if (raw && !['concluida', 'cancelada'].includes(o.status)) { const r = JSON.parse(raw); if (r.campos) { setCampos((c) => ({ ...c, ...r.campos })); if (r.itens) setItensS(r.itens); if (r.desconto != null) setDescontoS(r.desconto); setSujo(true); } } } catch {}
+    if (!['concluida', 'cancelada'].includes(o.status)) void lerRascunho(o.id).then((r) => { if (r?.campos) { setCampos((c) => ({ ...c, ...r.campos })); if (r.itens) setItensS(r.itens); if (r.desconto != null) setDescontoS(r.desconto); setSujo(true); } });
   }, [data?.os.id]);
   useEffect(() => {
     if (!data || sujo) return;
@@ -59,13 +60,13 @@ export default function OsDetalhe() {
   const concluido = data ? ['concluida', 'cancelada'].includes(data.os.status) : true;
   useEffect(() => {
     if (!sujo || !data || concluido) return;
-    try { if (typeof localStorage !== 'undefined') localStorage.setItem(`os-rascunho-${data.os.id}`, JSON.stringify({ campos, itens, desconto })); } catch {}
+    void salvarRascunho(data.os.id, { campos, itens, desconto });
     const h = setTimeout(async () => {
       setSalvando(true);
       try {
         await m.atualizar.mutateAsync({ id: data.os.id, campos: camposDb() });
         await m.itens.mutateAsync({ id: data.os.id, itens, desconto: parseBRL(desconto) });
-        setSujo(false); setSalvoEm(new Date()); setErro(null); try { if (typeof localStorage !== 'undefined') localStorage.removeItem(`os-rascunho-${data.os.id}`); } catch {}
+        setSujo(false); setSalvoEm(new Date()); setErro(null); void apagarRascunho(data.os.id);
       } catch (e: any) { setErro(e.message); } finally { setSalvando(false); }
     }, 1200);
     return () => clearTimeout(h);
