@@ -1,3 +1,4 @@
+import { MENU } from '../../lib/menuCores';
 import React, { useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -26,7 +27,7 @@ export const MENU_ADMIN: { id: string; rotulo: string; rota: string; icone: any;
   { id: 'historico', rotulo: 'Histórico de atividades', rota: '/admin/historico', icone: 'time-outline', chave: 'historico.ver' },
   { id: 'config', rotulo: 'Configurações', rota: '/admin/configuracoes', icone: 'settings-outline', chave: 'empresas.ver' },
 ];
-const FUNDO = '#0F1B14', FUNDO_SEL = '#1E3226', TEXTO = '#E7F0EA', SUAVE = '#8FA597', VERDE = '#22C55E';
+const FUNDO = MENU.fundo, FUNDO_SEL = MENU.sel, TEXTO = MENU.texto, SUAVE = MENU.suave, VERDE = MENU.verde;
 
 // Ambiente separado da plataforma: menu próprio, sem nenhum item operacional das empresas clientes.
 export function AdminShell({ children }: { children: React.ReactNode }) {

@@ -1,3 +1,4 @@
+import { MENU } from '../lib/menuCores';
 import { corSobre } from '../lib/cores';
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
@@ -58,33 +59,33 @@ export function ShellDesktop({ children }: { children: React.ReactNode }) {
   } });
   const item = (key: string, rotulo: string, icone: any, onPress: () => void, sel?: boolean, cor?: string) => (
     <Pressable key={key} accessibilityRole="button" accessibilityLabel={rotulo} testID={`menu-${key}`} onPress={onPress} {...({ title: rotulo } as any)}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: recolhido ? 0 : 12, justifyContent: recolhido ? 'center' : 'flex-start', minHeight: 42, borderRadius: 10, backgroundColor: sel ? t.primary : 'transparent' }}>
-      <Ionicons name={icone} size={20} color={sel ? t.onPrimary : cor ?? t.fg} />
-      {recolhido ? null : <Text numberOfLines={1} style={{ color: sel ? t.onPrimary : cor ?? t.fg, fontWeight: sel ? '800' : '600', fontSize: 15, flex: 1 }}>{rotulo}</Text>}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: recolhido ? 0 : 12, justifyContent: recolhido ? 'center' : 'flex-start', minHeight: 42, borderRadius: 10, backgroundColor: sel ? MENU.sel : 'transparent' }}>
+      <Ionicons name={icone} size={20} color={sel ? MENU.verde : cor ?? MENU.texto} />
+      {recolhido ? null : <Text numberOfLines={1} style={{ color: sel ? MENU.verde : cor ?? MENU.texto, fontWeight: sel ? '800' : '600', fontSize: 15, flex: 1 }}>{rotulo}</Text>}
     </Pressable>);
   const acoes = ACOES.filter((a) => !a.perm || pode(a.perm));
   return (
     <View style={{ flex: 1, flexDirection: 'row', backgroundColor: t.bg }} testID="shell-desktop">
-      <View style={{ width: larg, height: '100%', borderRightWidth: 1, borderRightColor: t.border, backgroundColor: t.card, paddingVertical: 14 }} testID="sidebar">
+      <View style={{ width: larg, height: '100%', borderRightWidth: 1, borderRightColor: MENU.linha, backgroundColor: MENU.fundo, paddingVertical: 14 }} testID="sidebar">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: recolhido ? 0 : 14, justifyContent: recolhido ? 'center' : 'flex-start', paddingBottom: 12 }}>
-          <View style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="construct" size={21} color={t.onPrimary} /></View>
-          {recolhido ? null : <View style={{ flex: 1 }}><Text style={{ color: t.fg, fontWeight: '800', fontSize: 15 }}>NO NEGÓCIO O.S.</Text><Text numberOfLines={1} style={{ color: t.muted, fontSize: 12 }}>{empresa?.nome}</Text></View>}
+          <View style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: MENU.verde, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="construct" size={21} color={MENU.sobreVerde} /></View>
+          {recolhido ? null : <View style={{ flex: 1 }}><Text style={{ color: MENU.texto, fontWeight: '800', fontSize: 15 }}>NO NEGÓCIO O.S.</Text><Text numberOfLines={1} style={{ color: MENU.suave, fontSize: 12 }}>{empresa?.nome}</Text></View>}
         </View>
         <ScrollView style={{ flex: 1, minHeight: 0 }} showsVerticalScrollIndicator contentContainerStyle={{ paddingHorizontal: 10, gap: 2, paddingBottom: 10 }}>
           {grupos.filter((g) => g.itens.some((i) => i.acao !== 'sair')).map((g) => { const itens = g.itens.filter((i) => i.acao !== 'sair'); const fechado = !recolhido && fechados.includes(g.categoria) && !itens.some((i) => itemAtivo(i, pathname, params)); return (
             <View key={g.categoria} style={{ marginTop: 8, gap: 2 }} testID={`grupo-${g.categoria}`}>
-              {recolhido ? <View style={{ height: 1, backgroundColor: t.border, marginVertical: 4 }} /> : (
+              {recolhido ? <View style={{ height: 1, backgroundColor: MENU.linha, marginVertical: 4 }} /> : (
                 <Pressable accessibilityRole="button" accessibilityLabel={`${fechado ? 'Expandir' : 'Recolher'} ${g.categoria}`} testID={`alternar-${g.categoria}`} onPress={() => alternaGrupo(g.categoria)} style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, minHeight: 30 }}>
-                  <Text style={{ flex: 1, color: t.muted, fontSize: 11, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase' }}>{g.categoria}</Text>
-                  <Ionicons name={fechado ? 'chevron-down' : 'chevron-up'} size={14} color={t.muted} />
+                  <Text style={{ flex: 1, color: MENU.suave, fontSize: 11, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase' }}>{g.categoria}</Text>
+                  <Ionicons name={fechado ? 'chevron-down' : 'chevron-up'} size={14} color={MENU.suave} />
                 </Pressable>)}
               {fechado ? null : itens.map((i) => item(i.id, i.nome, i.icone, () => i.rota && ir(i.rota), itemAtivo(i, pathname, params)))}
             </View>); })}
         </ScrollView>
         <View style={{ paddingHorizontal: 10, gap: 2 }}>
-          {item('sair', 'Sair', 'log-out-outline', () => void sair(), false, t.danger)}
+          {item('sair', 'Sair', 'log-out-outline', () => void sair(), false, MENU.perigo)}
           <Pressable accessibilityRole="button" accessibilityLabel={recolhido ? 'Expandir menu' : 'Recolher menu'} accessibilityState={{ expanded: !recolhido }} {...({ title: (recolhido ? 'Expandir menu' : 'Recolher menu') + ' (Ctrl+B)' } as any)} testID="recolher-menu" onPress={() => setRecolhido(!recolhido)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 40, paddingHorizontal: recolhido ? 0 : 12, justifyContent: recolhido ? 'center' : 'flex-start' }}>
-            <Ionicons name={recolhido ? 'chevron-forward' : 'chevron-back'} size={20} color={t.muted} />{recolhido ? null : <Text style={{ color: t.muted, fontWeight: '600' }}>Recolher menu  ·  Ctrl+B</Text>}
+            <Ionicons name={recolhido ? 'chevron-forward' : 'chevron-back'} size={20} color={MENU.suave} />{recolhido ? null : <Text style={{ color: MENU.suave, fontWeight: '600' }}>Recolher menu  ·  Ctrl+B</Text>}
           </Pressable>
         </View>
       </View>
