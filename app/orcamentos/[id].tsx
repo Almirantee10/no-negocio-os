@@ -31,7 +31,7 @@ export default function OrcamentoDetalhe() {
       if (orc.clientes.whatsapp) await Linking.openURL(whatsappLink(orc.clientes.whatsapp, texto));
     }, 'Link gerado. Compartilhe com o cliente.');
   }
-  if (editando) return <Tela><Cabecalho titulo={`Editar #${orc.numero}`} /><FormOrcamento inicial={data} /></Tela>;
+  if (editando) return <Tela colunas><Cabecalho titulo={`Editar #${orc.numero}`} /><FormOrcamento inicial={data} /></Tela>;
   return (
     <Tela>
       <Cabecalho titulo={`Orçamento #${orc.numero}`} />

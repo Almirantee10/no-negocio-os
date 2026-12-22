@@ -6,14 +6,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../src/lib/useTheme';
 import { MenuLateral } from '../../src/components/MenuLateral';
 import { CriacaoRapida, BASE_BOTAO } from '../../src/components/CriacaoRapida';
+import { useLayout } from '../../src/lib/useLayout';
 
 export default function TabsLayout() {
-  const t = useTheme(); const ins = useSafeAreaInsets(); const [menu, setMenu] = useState(false); const [lateral, setLateral] = useState(false);
+  const t = useTheme(); const { desktop } = useLayout(); const ins = useSafeAreaInsets(); const [menu, setMenu] = useState(false); const [lateral, setLateral] = useState(false);
   const icone = (nome: keyof typeof Ionicons.glyphMap, ativo: keyof typeof Ionicons.glyphMap) => ({ color, focused, size }: any) => <Ionicons name={focused ? ativo : nome} size={size} color={color} />;
   return (
     <>
       <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: t.primary, tabBarInactiveTintColor: t.muted,
-        tabBarStyle: { backgroundColor: t.bg, borderTopColor: t.border, height: 60 + ins.bottom, paddingBottom: ins.bottom + 4, paddingTop: 6 }, tabBarLabelStyle: { fontSize: 11, fontWeight: '600' } }}>
+        tabBarStyle: desktop ? { display: 'none' } : { backgroundColor: t.bg, borderTopColor: t.border, height: 60 + ins.bottom, paddingBottom: ins.bottom + 4, paddingTop: 6 }, tabBarLabelStyle: { fontSize: 11, fontWeight: '600' } }}>
         <Tabs.Screen name="mais" options={{ title: 'Mais', tabBarIcon: icone('menu-outline', 'menu'),
           tabBarButton: (props: any) => (
             <Pressable testID="tab-mais" accessibilityRole="button" accessibilityLabel="Mais" onPress={() => setLateral(true)} style={props.style}>
@@ -30,8 +31,8 @@ export default function TabsLayout() {
         <Tabs.Screen name="os" options={{ title: 'O.S.', tabBarIcon: icone('construct-outline', 'construct') }} />
         <Tabs.Screen name="agenda" options={{ title: 'Agenda', tabBarIcon: icone('calendar-outline', 'calendar') }} />
       </Tabs>
-      <MenuLateral aberto={lateral} onFechar={() => setLateral(false)} />
-      <CriacaoRapida aberto={menu} onFechar={() => setMenu(false)} />
+      {desktop ? null : <MenuLateral aberto={lateral} onFechar={() => setLateral(false)} />}
+      {desktop ? null : <CriacaoRapida aberto={menu} onFechar={() => setMenu(false)} />}
     </>
   );
 }

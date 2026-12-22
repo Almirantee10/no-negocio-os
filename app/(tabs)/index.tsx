@@ -6,13 +6,14 @@ import { useDashboard } from '../../src/lib/queries/dashboard';
 import { formatBRL } from '../../src/lib/money';
 import { somaDias, ymd } from '../../src/lib/agenda';
 import { useMeuTrabalho, useModoApp, useNotificacoes } from '../../src/lib/queries/equipe';
-import { Botao, Cartao, Carregando, Chip, Erro, Tela, Texto, Titulo } from '../../src/components/ui';
+import { Botao, Cartao, Carregando, Chip, Erro, Grade, Tela, Texto, Titulo } from '../../src/components/ui';
+import { useLayout } from '../../src/lib/useLayout';
 
 const PERIODOS = [['hoje', 'Hoje'], ['7d', '7 dias'], ['mes', 'Este mês'], ['ano', 'Este ano']] as const;
 function intervalo(p: string) { const h = ymd(new Date()); if (p === 'hoje') return [h, h]; if (p === '7d') return [somaDias(h, -6), h]; if (p === 'ano') return [`${h.slice(0, 4)}-01-01`, h]; return [`${h.slice(0, 7)}-01`, h]; }
 
 function Kpi({ rotulo, valor, alerta, onPress, id }: { rotulo: string; valor: string; alerta?: boolean; onPress?: () => void; id?: string }) {
-  return <Cartao onPress={onPress} style={{ flexBasis: '47%', flexGrow: 1 }}><Texto muted>{rotulo}</Texto><View testID={id}><Texto style={{ fontSize: 22, fontWeight: '800', color: alerta ? '#d33' : undefined }}>{valor}</Texto></View></Cartao>;
+  return <Cartao onPress={onPress} style={{ flexBasis: '47%', flexGrow: 1, minWidth: 150 }}><Texto muted>{rotulo}</Texto><View testID={id}><Texto style={{ fontSize: 22, fontWeight: '800', color: alerta ? '#d33' : undefined }}>{valor}</Texto></View></Cartao>;
 }
 function Barras({ dados }: { dados: { rotulo: string; a: number; b: number }[] }) {
   const max = Math.max(1, ...dados.flatMap((d) => [d.a, d.b]));
@@ -29,11 +30,11 @@ function Barras({ dados }: { dados: { rotulo: string; a: number; b: number }[] }
 }
 
 function MeuTrabalhoPainel({ ini, fim }: { ini: string; fim: string }) {
-  const m = useMeuTrabalho(ini, fim); const n = useNotificacoes();
+  const L = useLayout(); const minKpi = L.desktop ? 210 : 150; const m = useMeuTrabalho(ini, fim); const n = useNotificacoes();
   const novas = (n.data ?? []).filter((x) => !x.lida);
   return (
     <View style={{ gap: 10 }} testID="painel-meu-trabalho">
-      {m.isLoading ? <Carregando /> : m.error || !m.data ? <Erro mensagem="Não foi possível carregar o seu painel." onTentar={() => m.refetch()} /> : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+      {m.isLoading ? <Carregando /> : m.error || !m.data ? <Erro mensagem="Não foi possível carregar o seu painel." onTentar={() => m.refetch()} /> : <Grade min={minKpi} gap={10}>
         <Kpi rotulo="Atendimentos de hoje" valor={String(m.data.hoje)} onPress={() => router.push('/agenda')} id="mt-hoje" />
         <Kpi rotulo="Próximos atendimentos" valor={String(m.data.proximos)} onPress={() => router.push('/agenda')} />
         <Kpi rotulo="Minhas O.S. abertas" valor={String(m.data.abertas)} onPress={() => router.push('/os')} id="mt-abertas" />
@@ -44,7 +45,7 @@ function MeuTrabalhoPainel({ ini, fim }: { ini: string; fim: string }) {
         <Kpi rotulo="Horas trabalhadas" valor={`${String(m.data.horas).replace('.', ',')} h`} />
         <Kpi rotulo="Km registrados" valor={`${String(m.data.km).replace('.', ',')} km`} />
         <Kpi rotulo="Meus orçamentos em aberto" valor={String(m.data.orcamentos_meus)} onPress={() => router.push('/orcamentos')} />
-      </View>}
+      </Grade>}
       <Cartao testID="notificacoes">
         <Texto style={{ fontWeight: '800' }}>Notificações{novas.length ? ` (${novas.length} nova${novas.length > 1 ? 's' : ''})` : ''}</Texto>
         {!(n.data ?? []).length ? <Texto muted>Nenhuma notificação por enquanto.</Texto> : (n.data ?? []).slice(0, 5).map((x) => (
@@ -58,19 +59,19 @@ function MeuTrabalhoPainel({ ini, fim }: { ini: string; fim: string }) {
 export default function Inicio() {
   const { empresa, pode, sair } = useSessao(); const [per, setPer] = useState<string>('mes'); const [ini, fim] = intervalo(per);
   const { data: d, isLoading, error, refetch } = useDashboard(ini, fim);
-  const fin = d?.faturado !== undefined; const { modo, setModo, podeAlternar } = useModoApp();
+  const L = useLayout(); const minKpi = L.desktop ? 210 : 150; const fin = d?.faturado !== undefined; const { modo, setModo, podeAlternar } = useModoApp();
   return (
     <Tela>
       <Titulo>Olá, {empresa?.responsavel}</Titulo>
       <Texto muted>{empresa?.nome}</Texto>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      {L.desktop ? null : <View style={{ flexDirection: 'row', gap: 8 }}>
         <Botao titulo="+ Nova O.S." onPress={() => router.push('/os/nova')} style={{ flex: 1 }} />
         {pode('cliente.gerenciar') ? <Botao titulo="Novo cliente" variante="secundario" onPress={() => router.push('/clientes/novo')} style={{ flex: 1 }} /> : null}
-      </View>
+      </View>}
       {podeAlternar ? <View style={{ flexDirection: 'row', gap: 8 }} testID="alternar-modo"><Chip rotulo="Meu trabalho" ativo={modo === 'meu'} onPress={() => setModo('meu')} /><Chip rotulo="Gestão do negócio" ativo={modo === 'gestao'} onPress={() => setModo('gestao')} /></View> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{PERIODOS.map(([id, n]) => <Chip key={id} rotulo={n} ativo={per === id} onPress={() => setPer(id)} />)}</View>
       {modo === 'meu' ? <MeuTrabalhoPainel ini={ini} fim={fim} /> : isLoading ? <Carregando /> : error || !d ? <Erro mensagem="Não foi possível carregar o painel." onTentar={() => refetch()} /> : <>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+        <Grade min={minKpi} gap={10}>
           <Kpi rotulo="O.S. abertas" valor={String(d.os_abertas)} onPress={() => router.push('/os')} id="kpi-abertas" />
           <Kpi rotulo="O.S. atrasadas" valor={String(d.os_atrasadas)} alerta={d.os_atrasadas > 0} />
           <Kpi rotulo="Concluídas no período" valor={String(d.os_concluidas)} />
@@ -84,7 +85,8 @@ export default function Inicio() {
             <Kpi rotulo="Ticket médio" valor={formatBRL(d.ticket_medio!)} />
             <Kpi rotulo="Lucro estimado (caixa)" valor={formatBRL(d.lucro_estimado!)} />
           </> : null}
-        </View>
+        </Grade>
+        <Grade min={L.desktop ? 440 : 300} gap={12}>
         {fin && d.por_mes ? <Cartao>
           <Texto style={{ fontWeight: '800' }}>Receitas × despesas (6 meses)</Texto>
           <Texto muted>Verde: recebido · Cinza: despesas pagas</Texto>
@@ -96,8 +98,9 @@ export default function Inicio() {
         </Cartao> : null}
         {fin && d.por_categoria?.length ? <Cartao><Texto style={{ fontWeight: '800' }}>Faturamento por categoria</Texto>
           {d.por_categoria.map((c) => <Texto key={c.categoria}>{c.categoria}: {formatBRL(c.total)}</Texto>)}</Cartao> : null}
+        </Grade>
       </>}
-      <Botao titulo="Sair" variante="secundario" onPress={sair} />
+      {L.desktop ? null : <Botao titulo="Sair" variante="secundario" onPress={sair} />}
     </Tela>
   );
 }

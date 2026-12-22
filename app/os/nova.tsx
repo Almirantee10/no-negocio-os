@@ -35,7 +35,7 @@ export default function NovaOs() {
     } catch (e: any) { setErro(e.message); }
   }
   return (
-    <Tela>
+    <Tela colunas>
       <Cabecalho titulo="Nova O.S." />
       <CampoCliente valor={clienteAtual} onChange={(c) => { setCliente(c); setEquip(null); setEnd(null); }} />
       {cd.data?.equipamentos.length ? <Seletor rotulo="Equipamento" opcoes={cd.data.equipamentos.map((e: any) => ({ id: e.id, rotulo: e.nome, sub: [e.marca, e.modelo].filter(Boolean).join(' ') }))} valor={equip} onChange={setEquip} placeholder="Selecionar equipamento" testID="sel-equip" /> : null}

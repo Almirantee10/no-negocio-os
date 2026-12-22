@@ -12,7 +12,7 @@ type Props = Base & ({ multiplo?: false; valor: string | null; onChange: (id: st
 
 // Campo compacto que abre um painel deslizante (bottom sheet) com busca, itens, marca de selecionado e "novo".
 export function Seletor(p: Props) {
-  const t = useTheme(); const ins = useSafeAreaInsets(); const { height } = useWindowDimensions();
+  const t = useTheme(); const ins = useSafeAreaInsets(); const { height, width } = useWindowDimensions(); const desk = width >= 1024;
   const [aberto, setAberto] = useState(false); const [busca, setBusca] = useState('');
   const [rasc, setRasc] = useState<string[]>([]);
   const sel = p.multiplo ? p.valor : p.valor ? [p.valor] : [];
@@ -34,10 +34,10 @@ export function Seletor(p: Props) {
         <Ionicons name="chevron-down" size={20} color={t.muted} />
       </Pressable>
       {p.erro ? <Text style={{ color: t.danger, fontSize: 13 }}>{p.erro}</Text> : null}
-      <Modal visible={aberto} transparent animationType="slide" onRequestClose={fechar} supportedOrientations={['portrait', 'landscape']}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' }}>
-          <Pressable style={{ flex: 1 }} onPress={fechar} accessibilityLabel="Fechar" />
-          <View testID="seletor-painel" style={{ backgroundColor: t.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: height * 0.8, paddingBottom: ins.bottom + 12, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
+      <Modal visible={aberto} transparent animationType={desk ? 'fade' : 'slide'} onRequestClose={fechar} supportedOrientations={['portrait', 'landscape']}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: desk ? 'center' : 'flex-end', alignItems: desk ? 'center' : undefined }}>
+          {desk ? <Pressable style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as any} onPress={fechar} accessibilityLabel="Fechar" /> : <Pressable style={{ flex: 1 }} onPress={fechar} accessibilityLabel="Fechar" />}
+          <View testID="seletor-painel" style={{ backgroundColor: t.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, ...(desk ? { borderBottomLeftRadius: 20, borderBottomRightRadius: 20, borderWidth: 1, borderColor: t.border } : {}), maxHeight: height * 0.8, paddingBottom: ins.bottom + 12, width: '100%', maxWidth: desk ? 520 : 720, alignSelf: 'center' }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', padding: 16, paddingBottom: 8 }}>
               <Text style={{ flex: 1, color: t.fg, fontSize: 18, fontWeight: '800' }}>{p.titulo ?? p.rotulo}</Text>
               <Pressable onPress={fechar} accessibilityRole="button" accessibilityLabel="Fechar painel" hitSlop={10}><Ionicons name="close" size={26} color={t.fg} /></Pressable>

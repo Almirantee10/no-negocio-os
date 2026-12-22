@@ -53,7 +53,7 @@ export function QuadroOs({ itens }: { itens: OsKanban[] }) {
       <ScrollView horizontal testID="quadro" showsHorizontalScrollIndicator contentContainerStyle={{ gap: 10, paddingBottom: 12 }} snapToInterval={Platform.OS === 'web' ? undefined : LARG + 10} decelerationRate="fast">
         {COLUNAS.map((c) => { const l = porColuna[c.id]; const soma = l.some((o) => o.total !== null) ? l.reduce((a, o) => a + (o.total ?? 0), 0) : null;
           const coluna = (
-            <View key={c.id} testID={`coluna-${c.id}`} style={{ width: LARG, borderRadius: 14, borderWidth: 1.5, borderColor: sobre === c.id ? t.primary : t.border, padding: 8, gap: 8, alignSelf: 'flex-start', minHeight: 140 }}>
+            <View key={c.id} testID={`coluna-${c.id}`} style={{ width: LARG, borderRadius: 14, borderWidth: 1.5, borderColor: sobre === c.id ? t.primary : t.border, padding: 8, gap: 8, alignSelf: 'stretch', minHeight: 140 }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Text style={{ color: t.fg, fontWeight: '800' }}>{c.rotulo}</Text>
                 <Text testID={`contagem-${c.id}`} style={{ color: t.muted, fontWeight: '700' }}>{l.length}{soma !== null ? ` · ${formatBRL(soma)}` : ''}</Text>

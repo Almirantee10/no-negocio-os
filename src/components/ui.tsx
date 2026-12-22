@@ -1,15 +1,18 @@
 import { aplicarMascara, type Mascara } from '../lib/mascaras';
 import React from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
 import { useTheme } from '../lib/useTheme';
+import { useLayout } from '../lib/useLayout';
 import { Ionicons } from '@expo/vector-icons';
 
-export function Tela({ children, scroll = true, padding = 16 }: { children: React.ReactNode; scroll?: boolean; padding?: number }) {
-  const t = useTheme();
-  const Wrap: any = scroll ? ScrollView : View;
+export function Tela({ children, scroll = true, padding = 16, colunas = false }: { children: React.ReactNode; scroll?: boolean; padding?: number; colunas?: boolean }) {
+  const t = useTheme(); const L = useLayout();
+  const Wrap: any = scroll ? ScrollView : View; const pad = L.desktop ? Math.max(padding, 24) : padding;
+  // No computador o conteúdo usa a largura da janela (até um limite legível); com `colunas`, os blocos fluem em grade.
+  const grade: any = colunas && L.faixa !== 'mobile' && Platform.OS === 'web' ? { display: 'grid', gridTemplateColumns: `repeat(${L.colunas > 2 ? L.colunas - 1 : L.colunas}, minmax(0, 1fr))`, alignItems: 'start' } : null;
   return (
-    <Wrap style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={scroll ? { padding, gap: 12, maxWidth: 720, width: '100%', alignSelf: 'center' } : undefined}>
-      {scroll ? children : <View style={{ flex: 1, padding, gap: 12 }}>{children}</View>}
+    <Wrap style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={scroll ? { padding: pad, gap: 12, maxWidth: L.larguraMax, width: '100%', alignSelf: 'center', ...(grade ?? {}) } : undefined}>
+      {scroll ? children : <View style={{ flex: 1, padding: pad, gap: 12 }}>{children}</View>}
     </Wrap>
   );
 }
@@ -102,10 +105,16 @@ import { router } from 'expo-router';
 export function Cabecalho({ titulo, voltar = true, direita }: { titulo: string; voltar?: boolean; direita?: React.ReactNode }) {
   const t = useTheme();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 4 }}>
+    <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 4 }, Platform.OS === 'web' ? ({ gridColumn: '1 / -1' } as any) : null]}>
       {voltar ? <Pressable accessibilityLabel="Voltar" onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))} style={{ minWidth: 44, minHeight: 44, justifyContent: 'center' }}><Text style={{ color: t.primary, fontSize: 28, fontWeight: '700' }}>‹</Text></Pressable> : null}
       <Text style={{ color: t.fg, fontSize: 22, fontWeight: '800', flex: 1 }}>{titulo}</Text>
       {direita}
     </View>
   );
+}
+
+// Grade responsiva: no web usa CSS Grid com colunas automáticas (mín. `min` px); no celular nativo, empilha.
+export function Grade({ children, min = 260, gap = 12, style }: { children: React.ReactNode; min?: number; gap?: number; style?: ViewStyle }) {
+  if (Platform.OS === 'web') return <View style={[{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(min(${min}px, 100%), 1fr))`, gap, alignItems: 'stretch' } as any, style]}>{children}</View>;
+  return <View style={[{ gap }, style]}>{children}</View>;
 }

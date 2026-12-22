@@ -1,0 +1,108 @@
+import React, { useState } from 'react';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { router, usePathname } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { useQuery } from '@tanstack/react-query';
+import { supabase } from '../lib/supabase';
+import { useSessao } from '../lib/queries/sessao';
+import { useNotificacoes, useModoApp } from '../lib/queries/equipe';
+import { useTheme } from '../lib/useTheme';
+import { useLayout } from '../lib/useLayout';
+import { definirTemaLocal, useTemaLocal, useMarca } from '../lib/marca';
+import { GRUPOS } from './menuItens';
+import { ACOES } from './CriacaoRapida';
+
+// Estrutura do computador (>= 1024 px): menu lateral fixo e recolhível, cabeçalho com busca, ações rápidas, notificações e tema.
+export function ShellDesktop({ children }: { children: React.ReactNode }) {
+  const t = useTheme(); const L = useLayout(); const { empresa, pode, sair, session } = useSessao(); const { modo } = useModoApp(); const pathname = usePathname();
+  const [recolhido, setRecolhido] = useState(false); const [aberto, setAberto] = useState<null | 'criar' | 'notif' | 'busca'>(null); const [busca, setBusca] = useState('');
+  const n = useNotificacoes(); const novas = (n.data ?? []).filter((x) => !x.lida);
+  const tl = useTemaLocal(); const m = useMarca(); const escuro = tl ? tl === 'escuro' : m.tema === 'escuro' || (!m.tema && t.bg === '#000000');
+  const larg = recolhido ? 72 : 272; const ir = (r: string) => { setAberto(null); router.push(r as any); };
+  const res = useQuery({ queryKey: ['busca-global', empresa?.id, busca], enabled: busca.trim().length >= 2, queryFn: async () => {
+    const q = busca.trim(); const termo = q.replace(/[%_]/g, '');
+    const [c, o] = await Promise.all([
+      supabase.from('clientes').select('id,nome').ilike('nome', `%${termo}%`).limit(5),
+      /^\d+$/.test(q) ? supabase.from('ordens_servico').select('id,numero,clientes(nome)').eq('numero', Number(q)).limit(3) : Promise.resolve({ data: [] as any[] }),
+    ]);
+    return { clientes: (c.data ?? []) as { id: string; nome: string }[], os: (o.data ?? []) as any[] };
+  } });
+  const ativo = (r?: string) => !!r && (r === '/' ? pathname === '/' : pathname.startsWith(r.split('?')[0]));
+  const item = (key: string, rotulo: string, icone: any, onPress: () => void, sel?: boolean, cor?: string) => (
+    <Pressable key={key} accessibilityRole="button" accessibilityLabel={rotulo} onPress={onPress} {...({ title: rotulo } as any)}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: recolhido ? 0 : 12, justifyContent: recolhido ? 'center' : 'flex-start', minHeight: 42, borderRadius: 10, backgroundColor: sel ? t.primary : 'transparent' }}>
+      <Ionicons name={icone} size={20} color={sel ? t.onPrimary : cor ?? t.fg} />
+      {recolhido ? null : <Text numberOfLines={1} style={{ color: sel ? t.onPrimary : cor ?? t.fg, fontWeight: sel ? '800' : '600', fontSize: 15, flex: 1 }}>{rotulo}</Text>}
+    </Pressable>);
+  const acoes = ACOES.filter((a) => !a.perm || pode(a.perm));
+  return (
+    <View style={{ flex: 1, flexDirection: 'row', backgroundColor: t.bg }} testID="shell-desktop">
+      <View style={{ width: larg, borderRightWidth: 1, borderRightColor: t.border, backgroundColor: t.card, paddingVertical: 14 }} testID="sidebar">
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: recolhido ? 0 : 14, justifyContent: recolhido ? 'center' : 'flex-start', paddingBottom: 12 }}>
+          <View style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="construct" size={21} color={t.onPrimary} /></View>
+          {recolhido ? null : <View style={{ flex: 1 }}><Text style={{ color: t.fg, fontWeight: '800', fontSize: 15 }}>NO NEGÓCIO O.S.</Text><Text numberOfLines={1} style={{ color: t.muted, fontSize: 12 }}>{empresa?.nome}</Text></View>}
+        </View>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 10, gap: 2, paddingBottom: 10 }}>
+          {item('inicio', 'Início', 'speedometer-outline', () => ir('/'), ativo('/'))}
+          {GRUPOS.filter((g) => !(modo === 'meu' && g.g === 'Gestão')).map((g) => { const itens = g.itens.filter((i) => (!i.perm || pode(i.perm)) && !(modo === 'meu' && i.gestao) && i.acao !== 'sair'); if (!itens.length) return null; return (
+            <View key={g.g} style={{ marginTop: 10, gap: 2 }}>
+              {recolhido ? <View style={{ height: 1, backgroundColor: t.border, marginVertical: 4 }} /> : <Text style={{ color: t.muted, fontSize: 11, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', paddingHorizontal: 12, marginBottom: 2 }}>{g.g}</Text>}
+              {itens.map((i) => item(i.t, i.t, i.i, () => i.r && ir(i.r), ativo(i.r)))}
+            </View>); })}
+        </ScrollView>
+        <View style={{ paddingHorizontal: 10, gap: 2 }}>
+          {item('sair', 'Sair', 'log-out-outline', () => void sair(), false, t.danger)}
+          <Pressable accessibilityRole="button" accessibilityLabel={recolhido ? 'Expandir menu' : 'Recolher menu'} testID="recolher-menu" onPress={() => setRecolhido(!recolhido)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 40, paddingHorizontal: recolhido ? 0 : 12, justifyContent: recolhido ? 'center' : 'flex-start' }}>
+            <Ionicons name={recolhido ? 'chevron-forward' : 'chevron-back'} size={20} color={t.muted} />{recolhido ? null : <Text style={{ color: t.muted, fontWeight: '600' }}>Recolher menu</Text>}
+          </Pressable>
+        </View>
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <View style={{ height: 60, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, borderBottomWidth: 1, borderBottomColor: t.border, backgroundColor: t.bg, zIndex: 20 }} testID="cabecalho-desktop">
+          <View style={{ flex: 1, maxWidth: 460, zIndex: 30 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: t.border, backgroundColor: t.card }}>
+              <Ionicons name="search" size={18} color={t.muted} />
+              <TextInput testID="busca-global" accessibilityLabel="Pesquisa global" placeholder="Pesquisar cliente ou nº da O.S." placeholderTextColor={t.muted} value={busca} onChangeText={(v) => { setBusca(v); setAberto('busca'); }} onFocus={() => setAberto('busca')}
+                style={{ flex: 1, color: t.fg, fontSize: 14, outlineStyle: 'none' } as any} />
+            </View>
+            {aberto === 'busca' && busca.trim().length >= 2 ? <View style={{ position: 'absolute', top: 46, left: 0, right: 0, backgroundColor: t.card, borderWidth: 1, borderColor: t.border, borderRadius: 12, padding: 6, gap: 2 }} testID="resultados-busca">
+              {(res.data?.os ?? []).map((o: any) => <Pressable key={o.id} accessibilityRole="button" onPress={() => { setBusca(''); ir(`/os/${o.id}`); }} style={{ padding: 10 }}><Text style={{ color: t.fg }}>O.S. #{o.numero} · {o.clientes?.nome ?? '—'}</Text></Pressable>)}
+              {(res.data?.clientes ?? []).map((c) => <Pressable key={c.id} accessibilityRole="button" onPress={() => { setBusca(''); ir(`/clientes/${c.id}`); }} style={{ padding: 10 }}><Text style={{ color: t.fg }}>Cliente · {c.nome}</Text></Pressable>)}
+              {res.data && !res.data.os.length && !res.data.clientes.length ? <Text style={{ color: t.muted, padding: 10 }}>Nada encontrado.</Text> : null}
+            </View> : null}
+          </View>
+          <View style={{ flex: 1 }} />
+          <View style={{ zIndex: 30 }}>
+            <Pressable accessibilityRole="button" testID="criar-rapido" onPress={() => setAberto(aberto === 'criar' ? null : 'criar')} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 14, borderRadius: 10, backgroundColor: t.primary }}>
+              <Ionicons name="add" size={20} color={t.onPrimary} /><Text style={{ color: t.onPrimary, fontWeight: '800' }}>Nova</Text>
+            </Pressable>
+            {aberto === 'criar' ? <View style={{ position: 'absolute', top: 46, right: 0, width: 260, backgroundColor: t.card, borderWidth: 1, borderColor: t.border, borderRadius: 12, padding: 6 }}>
+              {acoes.map((a) => <Pressable key={a.id} accessibilityRole="button" accessibilityLabel={a.rotulo} onPress={() => ir(a.rota)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10 }}><Ionicons name={a.icone} size={20} color={t.primary} /><Text style={{ color: t.fg, fontWeight: '600' }}>{a.rotulo}</Text></Pressable>)}
+            </View> : null}
+          </View>
+          <View style={{ zIndex: 30 }}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Notificações" testID="notificacoes-desktop" onPress={() => setAberto(aberto === 'notif' ? null : 'notif')} style={{ width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: t.border }}>
+              <Ionicons name="notifications-outline" size={20} color={t.fg} />
+              {novas.length ? <View style={{ position: 'absolute', top: 4, right: 4, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: t.danger, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{novas.length}</Text></View> : null}
+            </Pressable>
+            {aberto === 'notif' ? <View style={{ position: 'absolute', top: 46, right: 0, width: 320, backgroundColor: t.card, borderWidth: 1, borderColor: t.border, borderRadius: 12, padding: 10, gap: 6 }}>
+              <Text style={{ color: t.fg, fontWeight: '800' }}>Notificações{novas.length ? ` (${novas.length} nova${novas.length > 1 ? 's' : ''})` : ''}</Text>
+              {!(n.data ?? []).length ? <Text style={{ color: t.muted }}>Nenhuma notificação por enquanto.</Text> : (n.data ?? []).slice(0, 6).map((x) => (
+                <Pressable key={x.id} accessibilityRole="button" onPress={() => x.os_id && ir(`/os/${x.os_id}`)}><Text style={{ color: t.fg, fontWeight: x.lida ? '400' : '700' }}>{x.titulo}{x.corpo ? ` — ${x.corpo}` : ''}</Text></Pressable>))}
+              {novas.length ? <Pressable accessibilityRole="button" onPress={() => n.lerTodas.mutate()}><Text style={{ color: t.primary, fontWeight: '700' }}>Marcar como lidas</Text></Pressable> : null}
+            </View> : null}
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel={escuro ? 'Usar tema claro' : 'Usar tema escuro'} testID="alternar-tema" onPress={() => definirTemaLocal(escuro ? 'claro' : 'escuro')} style={{ width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: t.border }}>
+            <Ionicons name={escuro ? 'sunny-outline' : 'moon-outline'} size={20} color={t.fg} />
+          </Pressable>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: t.onPrimary, fontWeight: '800' }}>{(empresa?.responsavel ?? session?.user.email ?? '?').slice(0, 1).toUpperCase()}</Text></View>
+            {L.width >= 1200 ? <View><Text numberOfLines={1} style={{ color: t.fg, fontWeight: '700', fontSize: 13 }}>{empresa?.responsavel}</Text><Text numberOfLines={1} style={{ color: t.muted, fontSize: 12 }}>{empresa?.nome}</Text></View> : null}
+          </View>
+        </View>
+        <View style={{ flex: 1 }}>{children}</View>
+        {aberto ? <Pressable accessibilityLabel="Fechar menu suspenso" onPress={() => setAberto(null)} style={{ position: 'absolute', top: 60, left: 0, right: 0, bottom: 0, zIndex: 10 } as any} /> : null}
+      </View>
+    </View>
+  );
+}
