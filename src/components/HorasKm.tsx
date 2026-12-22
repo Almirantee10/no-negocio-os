@@ -117,8 +117,13 @@ export function DeslocamentoKm({ os, deslocamentos, empresaId, travado }: { os: 
   async function salvar() {
     setErro(null);
     if (modo === 'inicial_final') {
-      if (!ki.trim() || !kf.trim()) return setErro('Informe o KM inicial e o KM final.');
-      if (num(kf) < num(ki)) return setErro('O KM final não pode ser menor que o KM inicial.');
+      if (!ki.trim()) return setErro('Informe o KM inicial.');
+      if (!Number.isFinite(num(ki)) || num(ki) < 0) return setErro('KM inicial inválido.');
+      if (kf.trim() && num(kf) < num(ki)) return setErro('O KM final não pode ser menor que o KM inicial.');
+      if (!kf.trim()) {
+        try { await m.salvarDesl.mutateAsync({ id: edit && edit !== 'novo' ? edit : undefined, empresa_id: empresaId, os_id: os.id, veiculo: veic.trim() || null, km_ini: num(ki), km_fim: null, km_total: 0 }); setEdit(null); } catch (e: any) { setErro(e.message); }
+        return;
+      }
     }
     if (percorrido === null) return setErro(modo === 'total' ? 'Informe os quilômetros percorridos.' : 'Confira os valores de KM.');
     try {
@@ -136,7 +141,7 @@ export function DeslocamentoKm({ os, deslocamentos, empresaId, travado }: { os: 
       {modo !== 'sem' ? <>
         {deslocamentos.map((d) => (
           <View key={d.id} style={{ borderTopWidth: 1, borderTopColor: t.border, paddingTop: 8, gap: 2 }}>
-            <Texto style={{ fontWeight: '700' }}>{d.veiculo ? `${d.veiculo} · ` : ''}{d.km_total.toLocaleString('pt-BR')} km{d.km_ini != null ? ` (de ${d.km_ini.toLocaleString('pt-BR')} a ${d.km_fim!.toLocaleString('pt-BR')})` : ''}</Texto>
+            <Texto style={{ fontWeight: '700' }}>{d.veiculo ? `${d.veiculo} · ` : ''}{d.km_ini != null && d.km_fim == null ? `KM inicial ${d.km_ini.toLocaleString('pt-BR')} · aguardando KM final` : `${d.km_total.toLocaleString('pt-BR')} km`}{d.km_ini != null && d.km_fim != null ? ` (de ${d.km_ini.toLocaleString('pt-BR')} a ${d.km_fim!.toLocaleString('pt-BR')})` : ''}</Texto>
             {vkm ? <Texto muted>{formatBRL(d.km_total * Number(vkm))}</Texto> : null}
             {!travado ? <View style={{ flexDirection: 'row', gap: 8 }}><Botao titulo="Editar" variante="secundario" onPress={() => abrir(d)} style={{ minHeight: 40, flex: 1 }} /><Botao titulo="Remover" variante="secundario" onPress={() => m.excluirDesl.mutate(d.id)} style={{ minHeight: 40, flex: 1 }} /></View> : null}
           </View>))}

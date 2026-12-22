@@ -1,0 +1,55 @@
+// Tópicos da O.S. aberta (central de atendimento com navegação livre). Funções puras, testadas em tests/unit/topicos.test.ts.
+export type TopicoId = 'geral' | 'km' | 'horas' | 'servicos' | 'pecas' | 'diagnostico' | 'fotos' | 'despesas' | 'financeiro' | 'qualidade' | 'assinaturas';
+export type Topico = { id: TopicoId; rotulo: string; icone: string };
+export type CtxTopicos = { tipoNegocio?: string | null; modalidade?: string | null; temHoras?: boolean; temKm?: boolean };
+
+const T: Record<TopicoId, Topico> = {
+  geral: { id: 'geral', rotulo: 'Geral', icone: 'clipboard-outline' },
+  km: { id: 'km', rotulo: 'KM', icone: 'navigate-outline' },
+  horas: { id: 'horas', rotulo: 'Horas', icone: 'time-outline' },
+  servicos: { id: 'servicos', rotulo: 'Serviços', icone: 'construct-outline' },
+  pecas: { id: 'pecas', rotulo: 'Peças', icone: 'cube-outline' },
+  diagnostico: { id: 'diagnostico', rotulo: 'Diagnóstico', icone: 'document-text-outline' },
+  fotos: { id: 'fotos', rotulo: 'Fotos', icone: 'camera-outline' },
+  despesas: { id: 'despesas', rotulo: 'Despesas', icone: 'receipt-outline' },
+  financeiro: { id: 'financeiro', rotulo: 'Resumo', icone: 'cash-outline' },
+  qualidade: { id: 'qualidade', rotulo: 'Testes', icone: 'shield-checkmark-outline' },
+  assinaturas: { id: 'assinaturas', rotulo: 'Assinaturas', icone: 'create-outline' },
+};
+
+// Horas e KM: só em hora corrida (agro e urbano). Assistência interna nunca. Se já houver registro, o tópico continua visível (nada se perde).
+export function usaHoras(c: CtxTopicos) { return c.tipoNegocio !== 'interna' && (c.modalidade === 'hora_corrida' || !!c.temHoras); }
+export function usaKm(c: CtxTopicos) { return c.tipoNegocio !== 'interna' && (c.modalidade === 'hora_corrida' || !!c.temKm); }
+
+export function topicosDisponiveis(c: CtxTopicos): Topico[] {
+  const interna = c.tipoNegocio === 'interna';
+  const l: Topico[] = [interna ? { ...T.geral, rotulo: 'Recebimento' } : T.geral];
+  if (usaKm(c)) l.push(T.km);
+  if (usaHoras(c)) l.push(T.horas);
+  l.push(interna ? { ...T.servicos, rotulo: 'Mão de obra' } : T.servicos, T.pecas, T.diagnostico, T.fotos);
+  if (!interna) l.push(T.despesas);
+  if (interna) l.push(T.qualidade);
+  l.push(T.financeiro, T.assinaturas);
+  return l;
+}
+
+export type Pendencia = { texto: string; topico: TopicoId };
+export type EntradaPend = {
+  tipoNegocio?: string | null; usaHoras: boolean; usaKm: boolean; modoHoras?: string; iniciado: boolean; encerrado: boolean; pausado?: boolean;
+  deslocamentos: { km_ini: number | null; km_fim: number | null }[]; diagnostico: string; servico: string;
+  fotosObrigatorias: boolean; fotosAntes: number; fotosDepois: number; assinCliente: boolean; assinTecnico: boolean;
+};
+// Só na finalização: lista objetiva do que falta, cada item leva ao tópico correspondente.
+export function pendenciasFinalizacao(e: EntradaPend): Pendencia[] {
+  const p: Pendencia[] = [];
+  if (e.usaHoras && e.modoHoras === 'automatico' && e.iniciado && !e.encerrado) p.push({ texto: 'Cronômetro ainda em andamento: encerre o apontamento', topico: 'horas' });
+  if (e.usaKm && e.deslocamentos.some((d) => d.km_ini != null && d.km_fim == null)) p.push({ texto: 'Quilometragem inicial registrada sem conclusão', topico: 'km' });
+  if (!e.diagnostico.trim()) p.push({ texto: 'Diagnóstico técnico não informado', topico: 'diagnostico' });
+  if (!e.servico.trim()) p.push({ texto: 'Serviço realizado não informado', topico: 'diagnostico' });
+  if (e.fotosObrigatorias && !e.fotosAntes) p.push({ texto: 'Fotos antes do atendimento', topico: 'fotos' });
+  if (e.fotosObrigatorias && !e.fotosDepois) p.push({ texto: 'Fotos depois do atendimento', topico: 'fotos' });
+  if (!e.assinCliente) p.push({ texto: 'Assinatura do cliente pendente', topico: 'assinaturas' });
+  if (!e.assinTecnico) p.push({ texto: 'Assinatura do técnico pendente', topico: 'assinaturas' });
+  return p;
+}
+export const kmPendente = (d: { km_ini: number | null; km_fim: number | null }[]) => d.some((x) => x.km_ini != null && x.km_fim == null);

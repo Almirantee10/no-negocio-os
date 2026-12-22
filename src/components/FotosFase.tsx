@@ -38,10 +38,10 @@ function Salva({ m, editavel, onAmpliar }: { m: Midia; editavel: boolean; onAmpl
 
 // Área de fotos de uma fase (antes/depois): captura câmera/galeria, várias fotos, descrição individual,
 // pré-visualização/ampliação/exclusão ANTES de confirmar, e identificação automática da fase.
-export function FotosFase({ osId, fase, midias, editavel }: { osId: string; fase: 'antes' | 'depois'; midias: Midia[]; editavel: boolean }) {
+export function FotosFase({ osId, fase, midias, editavel }: { osId: string; fase: 'antes' | 'depois' | 'outro'; midias: Midia[]; editavel: boolean }) {
   const { midia } = useOsMutations(); const [pend, setPend] = useState<Pendente[]>([]); const [erro, setErro] = useState<string | null>(null);
   const [zoom, setZoom] = useState<string | null>(null); const [enviando, setEnviando] = useState(false);
-  const rotulo = fase === 'antes' ? 'Antes do serviço' : 'Depois do serviço';
+  const rotulo = fase === 'antes' ? 'Antes do serviço' : fase === 'outro' ? 'Durante o serviço' : 'Depois do serviço';
   const salvas = midias.filter((m) => m.fase === fase && m.tipo === 'foto');
 
   async function adicionar(camera: boolean) {
@@ -81,7 +81,7 @@ export function FotosFase({ osId, fase, midias, editavel }: { osId: string; fase
         <Botao titulo={`Confirmar ${pend.length} foto(s)`} onPress={confirmar} carregando={enviando} />
       </View> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{salvas.map((m) => <Salva key={m.id} m={m} editavel={editavel} onAmpliar={setZoom} />)}</View>
-      {!salvas.length && !pend.length ? <Texto muted>Nenhuma foto {fase === 'antes' ? 'antes do serviço' : 'depois do serviço'} ainda.</Texto> : null}
+      {!salvas.length && !pend.length ? <Texto muted>Nenhuma foto {fase === 'antes' ? 'antes do serviço' : fase === 'outro' ? 'durante o serviço' : 'depois do serviço'} ainda.</Texto> : null}
       {erro ? <Erro mensagem={erro} /> : null}
       <Ampliar uri={zoom} onFechar={() => setZoom(null)} />
     </View>

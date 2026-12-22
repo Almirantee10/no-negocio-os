@@ -7,7 +7,7 @@ async function novaOs(desc) {
   await page.waitForURL(/\/os\/[0-9a-f-]{20,}/, { timeout: 15000 }); await page.getByTestId('recebimento-interno').waitFor({ timeout: 10000 });
   return page.url().match(/os\/([0-9a-f-]+)/)[1];
 }
-async function irEtapa4() { for (let i = 0; i < 6 && !(await page.getByTestId('diagnostico').count()); i++) { if (await page.getByTestId('iniciar-reparo').count()) { await page.getByTestId('iniciar-reparo').click(); await page.waitForTimeout(1500); } const c = page.getByTestId('continuar'); if (!(await c.count())) break; await c.click().catch(() => {}); await page.waitForTimeout(700); } await page.getByTestId('diagnostico').waitFor({ timeout: 10000 }); }
+async function irEtapa4() { await page.getByTestId('topico-diagnostico').click(); await page.getByTestId('diagnostico').waitFor({ timeout: 10000 }); }
 try {
   await entrar(page); await page.getByText('Olá,').waitFor({ timeout: 20000 });
   await page.goto(BASE + '/negocio'); await page.getByRole('button', { name: 'Segmento de atuação' }).click();

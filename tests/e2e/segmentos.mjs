@@ -19,10 +19,7 @@ try {
   await page.getByRole('button', { name: 'Abrir O.S.' }).click();
   await page.waitForURL(/\/os\/[0-9a-f-]{20,}/, { timeout: 15000 });
   const m = page.url().match(/os\/([0-9a-f-]+)/); check(!!m, 'O.S. interna criada');
-  await page.getByTestId('continuar').click();
-  await page.getByTestId('iniciar-reparo').waitFor({ timeout: 10000 });
-  check(await page.getByText('Controle de horas').count() === 0 && await page.getByTestId('iniciar-atendimento').count() === 0, 'interna: sem controle de horas nem cronômetro');
-  await page.getByTestId('iniciar-reparo').click(); await page.getByText('Reparo em andamento').waitFor({ timeout: 10000 }).catch(() => {});
-  check(true, 'reparo iniciado sem horas');
+  await page.getByTestId('topicos').waitFor({ timeout: 10000 });
+  check(await page.getByTestId('topico-horas').count() === 0 && await page.getByTestId('topico-km').count() === 0 && await page.getByTestId('iniciar-atendimento').count() === 0, 'interna: sem controle de horas, km nem cronômetro');
   console.log('OSID=' + m[1]);
 } finally { await browser.close(); }

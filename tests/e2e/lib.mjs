@@ -27,25 +27,26 @@ export async function assinarEm(pg, titulo) {
   for (let i = 1; i <= 8; i++) await pg.mouse.move(b.x + 20 + i * 15, b.y + 20 + (i % 3) * 15);
   await pg.mouse.up(); await pg.getByRole('button', { name: 'Confirmar assinatura' }).click();
 }
-export async function concluirNoFluxo(page, { item, valor, parcelas = '1', ate }) {
-  const cont = () => page.getByTestId('continuar').click();
-  await page.getByTestId('stepper').waitFor({ timeout: 15000 });
-  await cont(); await page.getByText('Etapa 2 de 9').waitFor();
-  await page.getByTestId('iniciar-atendimento').click(); await page.getByText('Etapa 3 de 9').waitFor({ timeout: 15000 }); await page.getByText('Tempo trabalhado').waitFor({ timeout: 15000 });
-  await cont(); await page.getByText('Etapa 4 de 9').waitFor();
+export async function concluirNoFluxo(page, { item, valor, parcelas = '1', ate, horas = false }) {
+  await page.getByTestId('topicos').waitFor({ timeout: 15000 });
+  if (horas) {
+    await page.getByTestId('topico-horas').click();
+    await page.getByTestId('iniciar-atendimento').click(); await page.getByText('Tempo trabalhado').waitFor({ timeout: 15000 });
+  }
+  await page.getByTestId('topico-diagnostico').click();
   await page.getByTestId('f-diagnostico').fill('Diagnóstico E2E'); await page.getByTestId('f-servico').fill('Serviço E2E');
-  await page.getByRole('button', { name: '+ Item avulso' }).click();
+  await page.getByTestId('topico-servicos').click();
+  await page.getByRole('button', { name: '+ Adicionar serviço' }).click();
   await page.getByLabel('Descrição').last().fill(item); await page.getByLabel('Valor unitário (R$)').last().fill(valor);
-  await page.getByText(/Salvo automaticamente/).waitFor({ timeout: 15000 });
-  await cont(); await page.getByText('Etapa 5 de 9').waitFor(); await cont(); await page.getByText('Etapa 6 de 9').waitFor();
-  await page.getByTestId('encerrar-atendimento').click(); await page.getByTestId('resumo-horas').waitFor({ timeout: 15000 });
-  await cont(); await page.getByText('Etapa 7 de 9').waitFor(); await cont(); await page.getByText('Etapa 8 de 9').waitFor();
+  await page.getByText(/Salvo às/).waitFor({ timeout: 15000 });
+  if (horas) { await page.getByTestId('topico-horas').click(); await page.getByTestId('encerrar-atendimento').click(); await page.getByTestId('resumo-horas').waitFor({ timeout: 15000 }); }
+  await page.getByTestId('topico-assinaturas').click();
   if (ate === 8) return;
   await assinarEm(page, 'Assinatura do cliente'); await page.getByText(/Cliente assinou em/).waitFor({ timeout: 15000 });
   await assinarEm(page, 'Assinatura do técnico'); await page.getByText(/Técnico assinou em/).waitFor({ timeout: 15000 });
-  await cont(); await page.getByText('Etapa 9 de 9').waitFor();
+  await page.getByTestId('finalizar-os').click();
   await page.getByLabel('Número de parcelas').fill(parcelas);
-  await page.getByRole('button', { name: 'Finalizar O.S.' }).click();
+  await page.getByTestId('confirmar-finalizar').click();
   await page.getByText('O.S. finalizada').waitFor({ timeout: 20000 });
 }
 
