@@ -1,6 +1,5 @@
-import { useColorScheme } from 'react-native';
-import { theme, type Palette } from './theme';
+import { type Palette } from './theme';
+import { usePaleta } from './marca';
 
-export function useTheme(): Palette {
-  return useColorScheme() === 'dark' ? theme.dark : theme.light;
-}
+// Paleta do app: padrão preto/branco/verde, com a identidade visual da empresa aplicada quando configurada.
+export function useTheme(): Palette { return usePaleta(); }

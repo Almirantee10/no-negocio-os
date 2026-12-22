@@ -1,5 +1,6 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { PDFDocument, StandardFonts, rgb } from 'npm:pdf-lib@1.17.1';
+import QRCode from 'npm:qrcode@1.5.4';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'content-type, authorization, apikey, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -10,6 +11,21 @@ const data = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('p
 const TIPOS: Record<string, string> = { servico: 'Serviço', peca: 'Peça', material: 'Material', deslocamento: 'Deslocamento', despesa: 'Despesa' };
 // Helvetica padrao so cobre Latin-1: troca o que ficar fora
 const seguro = (s: string) => s.replace(/[^\x09\x0A\x20-\x7E\u00A0-\u00FF]/g, '?');
+
+// Pix estático (BR Code) — mesmo algoritmo do app (src/lib/pix.ts).
+function crc16(s: string): string { let c = 0xffff; for (let i = 0; i < s.length; i++) { c ^= s.charCodeAt(i) << 8; for (let k = 0; k < 8; k++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xffff : (c << 1) & 0xffff; } return c.toString(16).toUpperCase().padStart(4, '0'); }
+const tlv = (id: string, v: string) => id + String(v.length).padStart(2, '0') + v;
+const limpa = (s: string, n: number) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 ]/g, '').toUpperCase().trim().slice(0, n);
+function pixPayload(o: { chave: string; valor?: number; nome: string; cidade: string; txid?: string }): string {
+  const conta = tlv('00', 'br.gov.bcb.pix') + tlv('01', o.chave.trim());
+  const corpo = tlv('00', '01') + tlv('26', conta) + tlv('52', '0000') + tlv('53', '986') + (o.valor && o.valor > 0 ? tlv('54', o.valor.toFixed(2)) : '') + tlv('58', 'BR')
+    + tlv('59', limpa(o.nome, 25) || 'RECEBEDOR') + tlv('60', limpa(o.cidade, 15) || 'BRASIL') + tlv('62', tlv('05', (o.txid ?? '***').replace(/[^A-Za-z0-9]/g, '').slice(0, 25) || '***'));
+  const sem = corpo + '6304'; return sem + crc16(sem);
+}
+// O proprietário escolhe o que aparece nos documentos (padrão: tudo visível).
+const mostra = (emp: any, k: string) => (emp?.doc_mostrar ?? {})[k] !== false;
+const endereco = (e: any) => { const a = e ?? {}; const l1 = [a.logradouro ?? a.rua, a.numero, a.complemento].filter(Boolean).join(', '); const l2 = [a.bairro, [a.cidade, a.uf ?? a.estado].filter(Boolean).join('/')].filter(Boolean).join(' - '); return [l1, l2, a.cep && `CEP ${a.cep}`].filter(Boolean).join(' · '); };
+const rotuloDoc = (emp: any) => (emp.tipo_cadastro === 'pf' ? 'CPF' : emp.tipo_cadastro ? 'CNPJ' : 'CPF/CNPJ');
 
 class Doc {
   pdf!: PDFDocument; page: any; font: any; bold: any; y = 800; W = 595; M = 40;
@@ -32,11 +48,40 @@ class Doc {
     this.regua();
   }
   cabecalho(emp: any, titulo: string, numero: string, logo?: any) {
-    if (logo) { const h = this.desenhar(logo, this.W - this.M - 70, this.y + 8, 70, 50); void h; }
-    this.linha(emp.nome, { b: true, s: 16 });
-    const l = [emp.doc && `Doc: ${emp.doc}`, emp.telefone || emp.whatsapp, emp.email].filter(Boolean).join('  ·  '); if (l) this.linha(l, { cor: 0.35 });
+    if (logo && mostra(emp, 'logo')) { this.desenhar(logo, this.W - this.M - 70, this.y + 8, 70, 50); }
+    this.linha(emp.nome_comercial || emp.nome_fantasia || emp.nome, { b: true, s: 16 });
+    if (mostra(emp, 'razao_social') && emp.razao_social && emp.razao_social !== (emp.nome_comercial || emp.nome)) this.linha(`Razão social: ${emp.razao_social}`, { cor: 0.35 });
+    const docL = [mostra(emp, 'cpf_cnpj') && emp.doc && `${rotuloDoc(emp)}: ${emp.doc}`, mostra(emp, 'cpf_cnpj') && emp.inscricao_estadual && `IE: ${emp.inscricao_estadual}`].filter(Boolean).join('  ·  '); if (docL) this.linha(docL, { cor: 0.35 });
+    const end = mostra(emp, 'endereco') ? endereco(emp.endereco) : ''; if (end) this.linha(end, { cor: 0.35 });
+    const l = [mostra(emp, 'telefone') && (emp.telefone || emp.whatsapp) && `Tel/WhatsApp: ${emp.whatsapp || emp.telefone}`, mostra(emp, 'email') && emp.email, mostra(emp, 'redes') && emp.site, mostra(emp, 'redes') && emp.instagram].filter(Boolean).join('  ·  '); if (l) this.linha(l, { cor: 0.35 });
     this.regua(); this.linha(`${titulo} ${numero}`, { b: true, s: 14 }); this.linha(`Emitido em ${data(new Date().toISOString())}`, { cor: 0.35 }); this.esp();
   }
+  // Rodapé padrão: dados para pagamento, Pix + QR Code, condições, informações adicionais, agradecimento e numeração de páginas.
+  rodape(c: { emp: any; pag?: any; total?: number; cond?: string | null; txid?: string }) {
+    const { emp, pag } = c; const pix = pag?.pix_chave || emp.chave_pix; const benef = pag?.beneficiario || emp.nome;
+    const temBanco = pag && (pag.banco || pag.agencia || pag.conta);
+    if (mostra(emp, 'pagamento') && (pix || temBanco)) {
+      this.garantir(pix && mostra(emp, 'qrcode') && pag?.pix_qr !== false ? 150 : 90); this.esp(8); this.regua(); this.linha('Dados para pagamento', { b: true, s: 12 });
+      const topo = this.y;
+      if (benef) this.linha(`Beneficiário: ${benef}${pag?.doc ? `  ·  ${pag.doc}` : ''}`);
+      if (temBanco) this.linha(`Banco: ${[pag.banco, pag.codigo_banco && `(${pag.codigo_banco})`].filter(Boolean).join(' ')}  ·  Agência: ${pag.agencia ?? '—'}  ·  Conta: ${pag.conta ?? '—'}${pag.tipo_conta ? ` (${({ corrente: 'corrente', poupanca: 'poupança', pagamento: 'pagamento' } as any)[pag.tipo_conta]})` : ''}`);
+      if (pix) this.linha(`Chave Pix${pag?.pix_tipo ? ` (${pag.pix_tipo})` : ''}: ${pix}`, { b: true });
+      if (pix && mostra(emp, 'qrcode') && pag?.pix_qr !== false) {
+        try {
+          const payload = pixPayload({ chave: pix, valor: c.total, nome: benef || emp.nome, cidade: emp.endereco?.cidade ?? 'BRASIL', txid: c.txid });
+          const q: any = QRCode.create(payload, { errorCorrectionLevel: 'M' }); const n = q.modules.size; const k = 96 / (n + 8); const x0 = this.W - this.M - 100; const y0 = Math.min(this.y, topo) - 2;
+          this.page.drawRectangle({ x: x0 - 2, y: y0 - 100, width: 100, height: 100, color: rgb(1, 1, 1), borderColor: rgb(0.8, 0.8, 0.8), borderWidth: 0.5 });
+          for (let r = 0; r < n; r++) for (let col = 0; col < n; col++) if (q.modules.get(r, col)) this.page.drawRectangle({ x: x0 + (col + 4) * k - 2, y: y0 - (r + 5) * k, width: k + 0.2, height: k + 0.2, color: rgb(0, 0, 0) });
+          this.page.drawText(seguro('Pix' + (c.total ? ` · ${brl(c.total)}` : '')), { x: x0 + 2, y: y0 - 110, size: 8, font: this.font });
+          this.y = Math.min(this.y, y0 - 118);
+        } catch { /* QR opcional: falha não derruba o documento */ }
+      }
+    }
+    const cond = c.cond || emp.condicoes_pagamento_padrao; if (cond) { this.esp(4); this.linha(`Condições de pagamento: ${cond}`); }
+    if (mostra(emp, 'info_adicional') && emp.info_adicional) this.linha(String(emp.info_adicional), { cor: 0.35 });
+    if (mostra(emp, 'mensagem')) { this.esp(6); this.linha(emp.mensagem_agradecimento || 'Agradecemos pela confiança!', { b: true }); }
+  }
+  numerarPaginas() { const ps = this.pdf.getPages(); ps.forEach((pg: any, i: number) => pg.drawText(`Página ${i + 1} de ${ps.length}`, { x: this.W / 2 - 30, y: 24, size: 8, font: this.font, color: rgb(0.45, 0.45, 0.45) })); }
   garantir(h: number) { if (this.y - h < 50) this.nova(); }
   async embutir(bytes: Uint8Array, caminho: string) {
     const e = caminho.toLowerCase();
@@ -58,7 +103,7 @@ class Doc {
     else this.page.drawText('(sem assinatura)', { x: this.M + 70, y: this.y - 44, size: 9, font: this.font, color: rgb(0.5, 0.5, 0.5) });
     this.y -= 92; this.linha(titulo, { b: true }); if (quando) this.linha(`Assinado em ${quando}`, { cor: 0.35 }); this.esp(6);
   }
-  async bytes() { return await this.pdf.save(); }
+  async bytes() { this.numerarPaginas(); return await this.pdf.save(); }
 }
 
 function totais(itens: any[], desc: number) { const sub = itens.reduce((a, i) => a + Number(i.qtd) * Number(i.valor_unit), 0); return { sub, total: Math.max(sub - Number(desc || 0), 0) }; }
@@ -78,10 +123,23 @@ Deno.serve(async (req) => {
   let empresaId = '', bytes: Uint8Array, nome = '';
   const doc = await Doc.novo();
   const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+  const logoPara = async (emp: any) => {
+    if (!emp?.logo_path || !String(emp.logo_path).startsWith(`${emp.id}/`)) return null;
+    const { data: f } = await admin.storage.from('midias').download(emp.logo_path); if (!f) return null;
+    return await doc.embutir(new Uint8Array(await f.arrayBuffer()), emp.logo_path).catch(() => null);
+  };
+  // Conta exibida: a escolhida no documento, senão a padrão (lida com service role: o documento já passou pela RLS do usuário).
+  const contaPara = async (empId: string, escolhida?: string | null) => {
+    const q = admin.from('dados_pagamento').select('*').eq('empresa_id', empId).eq('ativa', true);
+    const { data } = escolhida ? await q.eq('id', escolhida).maybeSingle() : await q.eq('padrao', true).maybeSingle(); return data;
+  };
+  let rod: any = null;
   if (b.tipo === 'os') {
     const { data: o } = await user.from('ordens_servico').select('*, clientes(nome,whatsapp,telefone,doc), equipamentos(nome,marca,modelo)').eq('id', b.id).maybeSingle();
     if (!o) return json({ erro: 'sem acesso' }, 403);
-    const { data: emp } = await user.from('empresas').select('*').eq('id', o.empresa_id).single();
+    const { data: emp0 } = await user.from('empresas').select('*').eq('id', o.empresa_id).single();
+    const snap = o.documento_empresa; const emp = snap?.empresa ?? emp0; const pag = snap ? snap.pagamento : await contaPara(o.empresa_id, o.dados_pagamento_id);
+    const { data: tm } = await admin.from('membros').select('nome').eq('empresa_id', o.empresa_id).eq('user_id', o.tecnico_id ?? '00000000-0000-0000-0000-000000000000').maybeSingle(); const tecnicoNome = tm?.nome ?? emp.responsavel ?? '—';
     const { data: itens } = await user.from('os_itens').select('tipo,descricao,qtd,valor_unit').eq('os_id', o.id).order('criado_em');
     const { data: desl } = await user.from('os_deslocamentos').select('veiculo,km_ini,km_fim,km_total').eq('os_id', o.id).order('criado_em');
     const { data: midias } = await user.from('os_midias').select('path,fase,tipo,legenda,criado_em').eq('os_id', o.id).eq('tipo', 'foto').order('criado_em');
@@ -91,12 +149,11 @@ Deno.serve(async (req) => {
       if (!path || !path.startsWith(`${empresaId}/`)) return null;
       const { data: f } = await admin.storage.from('midias').download(path); return f ? new Uint8Array(await f.arrayBuffer()) : null;
     };
-    let logo: any = null;
-    if (emp.logo_path) { const lb = await baixar(emp.logo_path); if (lb) logo = await doc.embutir(lb, emp.logo_path).catch(() => null); }
+    const logo = await logoPara(emp);
     doc.cabecalho(emp, 'Ordem de Serviço', `#${o.numero}${o.versao > 1 ? ` (versão ${o.versao})` : ''}`, logo);
     doc.linha(`Cliente: ${o.clientes?.nome ?? ''}`, { b: true }); if (o.clientes?.doc) doc.linha(`Documento: ${o.clientes.doc}`);
     if (o.equipamentos) doc.linha(`Equipamento: ${o.equipamentos.nome} ${o.equipamentos.marca ?? ''} ${o.equipamentos.modelo ?? ''}`);
-    doc.linha(`Técnico responsável: ${emp.responsavel ?? '—'}`);
+    doc.linha(`Técnico responsável: ${tecnicoNome}`);
     doc.linha(`Data do atendimento: ${data(o.iniciado_em ?? o.criado_em)}`);
     const mh = o.modo_horas ?? 'automatico'; const itensL = itens ?? [];
     const fim = o.encerrado_em ? new Date(o.encerrado_em).getTime() : null;
@@ -140,31 +197,35 @@ Deno.serve(async (req) => {
     doc.esp(10); doc.garantir(120); doc.linha('Assinaturas', { b: true, s: 12 }); doc.esp(4);
     const svgC = o.assinatura_cliente_path ? await baixar(o.assinatura_cliente_path) : null; const svgT = o.assinatura_tecnico_path ? await baixar(o.assinatura_tecnico_path) : null;
     doc.assinatura(svgC ? new TextDecoder().decode(svgC) : null, `Cliente: ${o.clientes?.nome ?? ''}`, dh(o.assinatura_cliente_em));
-    doc.assinatura(svgT ? new TextDecoder().decode(svgT) : null, `Técnico: ${emp.responsavel ?? ''}`, dh(o.assinatura_tecnico_em));
+    rod = { emp, pag, total: t.total, cond: o.condicoes_pagamento, txid: `OS${o.numero}` };
+    doc.assinatura(svgT ? new TextDecoder().decode(svgT) : null, `Técnico: ${tecnicoNome}`, dh(o.assinatura_tecnico_em));
   } else if (b.tipo === 'orcamento') {
     const { data: o } = await user.from('orcamentos').select('*, clientes(nome,doc)').eq('id', b.id).maybeSingle();
     if (!o) return json({ erro: 'sem acesso' }, 403);
-    const { data: emp } = await user.from('empresas').select('*').eq('id', o.empresa_id).single();
+    const { data: emp0 } = await user.from('empresas').select('*').eq('id', o.empresa_id).single();
+    const snap = o.documento_empresa; const emp = snap?.empresa ?? emp0; const pag = snap ? snap.pagamento : await contaPara(o.empresa_id, o.dados_pagamento_id);
     const { data: itens } = await user.from('orcamento_itens').select('tipo,descricao,qtd,valor_unit').eq('orcamento_id', o.id).order('id');
     empresaId = o.empresa_id; nome = `orcamento-${o.numero}`;
-    doc.cabecalho(emp, 'Orçamento', `#${o.numero} (versão ${o.versao})`);
+    doc.cabecalho(emp, 'Orçamento', `#${o.numero} (versão ${o.versao})`, await logoPara(emp));
     doc.linha(`Cliente: ${o.clientes?.nome ?? ''}`, { b: true }); doc.linha(`Válido até: ${o.validade ? data(o.validade + 'T12:00:00Z') : 'sem validade definida'}`); doc.esp();
     if (o.descricao) { doc.linha(String(o.descricao)); doc.esp(4); }
     doc.regua(); doc.tabela(itens ?? []);
     const t = totais(itens ?? [], o.desconto); if (Number(o.desconto) > 0) doc.linha(`Desconto: -${brl(o.desconto)}`); doc.linha(`TOTAL: ${brl(t.total)}`, { b: true, s: 13 });
     doc.esp(); for (const [r, v] of [['Prazo de execução', o.prazo_execucao], ['Condições de pagamento', o.condicoes_pagamento], ['Garantia', o.garantia], ['Observações', o.obs]] as const) if (v) doc.linha(`${r}: ${v}`);
-    if (emp.chave_pix) { doc.esp(); doc.linha(`Pagamento por Pix — chave: ${emp.chave_pix}`, { b: true }); }
+    rod = { emp, pag, total: t.total, cond: o.condicoes_pagamento, txid: `ORC${o.numero}` };
   } else {
     const { data: pg } = await user.from('pagamentos').select('id,valor,forma,pago_em,empresa_id,parcelas(numero,valor,contas_receber(descricao,clientes(nome,doc),ordens_servico(numero)))').eq('id', b.id).maybeSingle();
     if (!pg) return json({ erro: 'sem acesso' }, 403);
     const { data: emp } = await user.from('empresas').select('*').eq('id', pg.empresa_id).single();
     empresaId = pg.empresa_id; const par: any = (pg as any).parcelas; const cr = par?.contas_receber; nome = `recibo-${pg.id.slice(0, 8)}`;
-    doc.cabecalho(emp, 'Recibo de pagamento', `nº ${pg.id.slice(0, 8).toUpperCase()}`);
+    doc.cabecalho(emp, 'Recibo de pagamento', `nº ${pg.id.slice(0, 8).toUpperCase()}`, await logoPara(emp));
     doc.linha(`Recebemos de ${cr?.clientes?.nome ?? ''} a quantia de ${brl(pg.valor)}, em ${data(pg.pago_em)}, via ${pg.forma}.`, { s: 11 }); doc.esp();
     doc.linha(`Referente a: ${cr?.descricao ?? 'serviço prestado'}${cr?.ordens_servico ? ` (O.S. #${cr.ordens_servico.numero})` : ''} — parcela ${par?.numero}.`);
     doc.esp(20); doc.linha('Assinatura: ____________________________'); doc.esp(10);
     doc.linha('Este documento é um recibo de pagamento e NÃO é nota fiscal.', { b: true });
+    rod = { emp: { ...emp, doc_mostrar: { ...(emp.doc_mostrar ?? {}), pagamento: false } }, pag: null, total: undefined, cond: null };
   }
+  if (rod) doc.rodape(rod);
   bytes = await doc.bytes();
 
   const path = `${empresaId}/pdf/${nome}-${Date.now()}.pdf`;

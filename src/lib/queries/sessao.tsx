@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../supabase';
+import { definirMarca } from '../marca';
 
 export type Papel = 'proprietario' | 'gestor' | 'tecnico';
 export type Empresa = { id: string; nome: string; responsavel: string; segmento: string | null; chave_pix: string | null; endereco?: Record<string, any>; logo_path: string | null; whatsapp: string | null; telefone: string | null; email: string | null; doc: string | null; garantia_padrao: string | null; campos_obrigatorios_conclusao: string[]; fotos_obrigatorias?: boolean; usar_despesas?: boolean };
@@ -18,13 +19,14 @@ export function SessaoProvider({ children }: { children: React.ReactNode }) {
   const [permissoes, setPermissoes] = useState<Set<string>>(new Set());
 
   const carregarEmpresa = useCallback(async (s: Session | null) => {
-    if (!s) { setEmpresa(null); setPapel(null); setPermissoes(new Set()); return; }
+    if (!s) { setEmpresa(null); setPapel(null); setPermissoes(new Set()); definirMarca({}); return; }
     const { data: m } = await supabase.from('membros').select('papel, permissoes_extra, empresas(*)').eq('user_id', s.user.id).eq('ativo', true).limit(1).maybeSingle();
     if (!m) { setEmpresa(null); setPapel(null); setPermissoes(new Set()); return; }
     const { data: base } = await supabase.from('permissoes_papel').select('chave').eq('papel', m.papel);
     const set = new Set((base ?? []).map((r) => r.chave as string));
     for (const [k, v] of Object.entries((m.permissoes_extra ?? {}) as Record<string, boolean>)) { if (v) set.add(k); else set.delete(k); }
-    setEmpresa(m.empresas as unknown as Empresa); setPapel(m.papel as Papel); setPermissoes(set);
+    const emp = m.empresas as unknown as Empresa & { cor_primaria?: string | null; cor_secundaria?: string | null; tema_preferido?: 'claro' | 'escuro' | null }; definirMarca({ primaria: emp.cor_primaria, secundaria: emp.cor_secundaria, tema: emp.tema_preferido });
+    setEmpresa(emp); setPapel(m.papel as Papel); setPermissoes(set);
   }, []);
 
   useEffect(() => {
