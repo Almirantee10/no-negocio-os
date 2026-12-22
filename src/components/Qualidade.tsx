@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 import { useSessao } from '../lib/queries/sessao';
 import { useRecebimento } from '../lib/queries/recebimento';
+import { useModelos } from '../lib/queries/recebimento';
 import { ESTADOS_Q, itensIniciais, podeAprovar, resumoQ, type EstadoQ, type ItemQ } from '../lib/qualidade';
 import { Botao, Campo, Cartao, Chip, Erro, Sucesso, Texto, Titulo } from './ui';
 
@@ -12,13 +13,13 @@ const fmt = (v: string) => new Date(v).toLocaleString('pt-BR', { dateStyle: 'sho
 // Checklist de qualidade (assistência interna): testes finais antes de liberar o aparelho. A aprovação libera "pronto para retirada".
 export function Qualidade({ osId, cancelada }: { osId: string; cancelada?: boolean }) {
   const { empresa, pode } = useSessao() as any; const qc = useQueryClient(); const editar = pode('os.editar') && !cancelada;
-  const rec = useRecebimento(osId);
+  const rec = useRecebimento(osId); const modelos = useModelos('qualidade');
   const q = useQuery({ queryKey: ['qualidade', osId], queryFn: async () => { const { data, error } = await supabase.from('os_qualidade').select('tipo_equipamento,itens,obs,aprovado_em').eq('os_id', osId).maybeSingle(); if (error) throw error; return data as any; } });
   const pr = useQuery({ queryKey: ['retirada-pronto', osId], queryFn: async () => { const { data, error } = await supabase.from('os_retirada').select('pronto_em').eq('os_id', osId).maybeSingle(); if (error) throw error; return data as any; } });
   const [itens, setItens] = useState<ItemQ[]>([]); const [obs, setObs] = useState(''); const [carregado, setCarregado] = useState(false);
   const [erro, setErro] = useState<string | null>(null); const [ok, setOk] = useState<string | null>(null);
   const tipo = q.data?.tipo_equipamento ?? rec.data?.tipo_equipamento ?? 'Outro';
-  useEffect(() => { if (q.isLoading || rec.isLoading || carregado) return; setItens(q.data?.itens?.length ? q.data.itens : itensIniciais(tipo)); setObs(q.data?.obs ?? ''); setCarregado(true); }, [q.isLoading, rec.isLoading, q.data, tipo, carregado]);
+  useEffect(() => { if (q.isLoading || rec.isLoading || modelos.isLoading || carregado) return; setItens(q.data?.itens?.length ? q.data.itens : itensIniciais(tipo, modelos.data?.mapa[tipo])); setObs(q.data?.obs ?? ''); setCarregado(true); }, [q.isLoading, rec.isLoading, modelos.isLoading, modelos.data, q.data, tipo, carregado]);
   const inval = () => { void qc.invalidateQueries({ queryKey: ['qualidade', osId] }); void qc.invalidateQueries({ queryKey: ['qualidade-ok', osId] }); };
   const gravar = useMutation({ mutationFn: async (aprovar: boolean) => {
     if (aprovar) { const m = podeAprovar(itens); if (m) throw new Error(m); }

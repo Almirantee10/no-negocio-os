@@ -1,21 +1,23 @@
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { useModelos, useRecebimentoMut } from '../../src/lib/queries/recebimento';
+import { useModelos, useRecebimentoMut, type Finalidade } from '../../src/lib/queries/recebimento';
 import { MODELOS_PADRAO, TIPOS_EQUIPAMENTO, normalizaModelo } from '../../src/lib/recebimento';
+import { TESTES_PADRAO } from '../../src/lib/qualidade';
 import { Botao, Cabecalho, Campo, Carregando, Chip, Erro, Sucesso, Tela, Texto } from '../../src/components/ui';
 
 // Modelos editáveis do checklist de recebimento, por tipo de equipamento (um item por linha).
 export default function Checklists() {
-  const q = useModelos(); const { salvarModelo } = useRecebimentoMut(); const [tipo, setTipo] = useState<string>(TIPOS_EQUIPAMENTO[0]); const [texto, setTexto] = useState('');
+  const [fin, setFin] = useState<Finalidade>('entrada'); const q = useModelos(fin); const { salvarModelo } = useRecebimentoMut(); const [tipo, setTipo] = useState<string>(TIPOS_EQUIPAMENTO[0]); const [texto, setTexto] = useState('');
   const [erro, setErro] = useState<string | null>(null); const [ok, setOk] = useState<string | null>(null);
-  useEffect(() => { setOk(null); setErro(null); }, [tipo]);
-  useEffect(() => { if (q.data) setTexto((q.data.mapa[tipo] ?? []).join('\n')); }, [tipo, q.data]);
-  async function salvar() { setErro(null); setOk(null); const itens = normalizaModelo(texto); if (!itens.length) return setErro('O modelo precisa ter pelo menos um item.'); try { await salvarModelo.mutateAsync({ tipo, itens }); setOk('Modelo salvo. Vale para os próximos recebimentos.'); } catch (e: any) { setErro(e.message); } }
-  async function restaurar() { setErro(null); setOk(null); try { await salvarModelo.mutateAsync({ tipo, itens: null }); setTexto(MODELOS_PADRAO[tipo].join('\n')); setOk('Modelo padrão restaurado.'); } catch (e: any) { setErro(e.message); } }
+  useEffect(() => { setOk(null); setErro(null); }, [tipo, fin]);
+  useEffect(() => { if (q.data) setTexto((q.data.mapa[tipo] ?? []).join('\n')); }, [tipo, q.data, fin]);
+  async function salvar() { setErro(null); setOk(null); const itens = normalizaModelo(texto); if (!itens.length) return setErro('O modelo precisa ter pelo menos um item.'); try { await salvarModelo.mutateAsync({ tipo, itens, finalidade: fin }); setOk('Modelo salvo. Vale para os próximos recebimentos.'); } catch (e: any) { setErro(e.message); } }
+  async function restaurar() { setErro(null); setOk(null); try { await salvarModelo.mutateAsync({ tipo, itens: null, finalidade: fin }); setTexto((fin === 'qualidade' ? TESTES_PADRAO : MODELOS_PADRAO)[tipo].join('\n')); setOk('Modelo padrão restaurado.'); } catch (e: any) { setErro(e.message); } }
   return (
     <Tela>
       <Cabecalho titulo="Modelos de checklist" />
-      <Texto muted>Itens conferidos no recebimento de cada tipo de equipamento. Cada item pode ficar em: boas condições, avaria, não testado ou não se aplica. O recebimento já feito não muda.</Texto>
+      <View style={{ flexDirection: 'row', gap: 8 }}><Chip rotulo="Recebimento (entrada)" ativo={fin === 'entrada'} onPress={() => setFin('entrada')} testID="fin-entrada" /><Chip rotulo="Testes de qualidade (saída)" ativo={fin === 'qualidade'} onPress={() => setFin('qualidade')} testID="fin-qualidade" /></View>
+      <Texto muted>{fin === 'entrada' ? 'Itens conferidos no recebimento de cada tipo de equipamento. Cada item pode ficar em: boas condições, avaria, não testado ou não se aplica. O recebimento já feito não muda.' : 'Testes feitos antes de liberar o aparelho, por tipo de equipamento. Só libera para retirada com todos aprovados ou não se aplica. O checklist de uma O.S. já iniciada não muda.'}</Texto>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{TIPOS_EQUIPAMENTO.map((x) => <Chip key={x} rotulo={x} ativo={tipo === x} onPress={() => setTipo(x)} />)}</View>
       {q.isLoading ? <Carregando /> : q.error ? <Erro mensagem="Não foi possível carregar os modelos." onTentar={() => q.refetch()} /> : <>
         {q.data?.personalizados.has(tipo) ? <Texto muted>Modelo personalizado da sua empresa.</Texto> : <Texto muted>Modelo padrão do sistema.</Texto>}

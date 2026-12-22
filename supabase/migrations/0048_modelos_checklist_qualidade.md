@@ -1,0 +1,1 @@
+Migração 0048 (aplicada via MCP): checklist_modelos ganha 'finalidade' (entrada|qualidade); único por (empresa, finalidade, tipo). Tela Cadastros > Modelos de checklist edita os dois; a O.S. nova usa o modelo da empresa (ou o padrão).

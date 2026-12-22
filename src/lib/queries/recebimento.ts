@@ -1,3 +1,4 @@
+import { TESTES_PADRAO } from '../qualidade';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../supabase';
 import { useSessao } from './sessao';
@@ -10,11 +11,13 @@ export function useRecebimento(osId: string) {
     const { data, error } = await supabase.from('os_recebimento').select('os_id,protocolo,tipo_equipamento,acessorios,bloqueio_tela,obs_bloqueio,estado_geral,itens,recebido_em,assinatura_path,assinatura_em').eq('os_id', osId).maybeSingle();
     if (error) throw error; return data as Recebimento | null; } });
 }
-export function useModelos() {
+export type Finalidade = 'entrada' | 'qualidade';
+// Modelos de checklist da empresa (entrada = recebimento; qualidade = testes antes de liberar). Sem modelo próprio vale o padrão do sistema.
+export function useModelos(finalidade: Finalidade = 'entrada') {
   const { empresa } = useSessao();
-  return useQuery({ queryKey: ['checklist-modelos', empresa?.id], enabled: !!empresa, queryFn: async () => {
-    const { data, error } = await supabase.from('checklist_modelos').select('tipo_equipamento,itens'); if (error) throw error;
-    const mapa: Record<string, string[]> = { ...MODELOS_PADRAO };
+  return useQuery({ queryKey: ['checklist-modelos', empresa?.id, finalidade], enabled: !!empresa, queryFn: async () => {
+    const { data, error } = await supabase.from('checklist_modelos').select('tipo_equipamento,itens').eq('finalidade', finalidade); if (error) throw error;
+    const mapa: Record<string, string[]> = { ...(finalidade === 'qualidade' ? TESTES_PADRAO : MODELOS_PADRAO) };
     for (const r of data ?? []) mapa[r.tipo_equipamento as string] = (r.itens as string[]) ?? [];
     return { mapa, personalizados: new Set((data ?? []).map((r) => r.tipo_equipamento as string)) }; } });
 }
@@ -35,9 +38,10 @@ export function useRecebimentoMut() {
       const { error } = await q; if (error) throw new Error(error.message.includes('encerrada') ? 'A O.S. está encerrada; o recebimento não pode mais mudar.' : 'Não foi possível salvar o recebimento.');
     }, onSuccess: (_d, v) => qc.invalidateQueries({ queryKey: ['recebimento', v.os_id] }) });
   const salvarModelo = useMutation({
-    mutationFn: async (v: { tipo: string; itens: string[] | null }) => {
-      if (v.itens === null) { const { error } = await supabase.from('checklist_modelos').delete().eq('empresa_id', empresa!.id).eq('tipo_equipamento', v.tipo); if (error) throw new Error('Não foi possível restaurar o modelo.'); return; }
-      const { error } = await supabase.from('checklist_modelos').upsert({ empresa_id: empresa!.id, tipo_equipamento: v.tipo, itens: v.itens, atualizado_em: new Date().toISOString() }, { onConflict: 'empresa_id,tipo_equipamento' });
+    mutationFn: async (v: { tipo: string; itens: string[] | null; finalidade?: Finalidade }) => {
+      const fin = v.finalidade ?? 'entrada';
+      if (v.itens === null) { const { error } = await supabase.from('checklist_modelos').delete().eq('empresa_id', empresa!.id).eq('finalidade', fin).eq('tipo_equipamento', v.tipo); if (error) throw new Error('Não foi possível restaurar o modelo.'); return; }
+      const { error } = await supabase.from('checklist_modelos').upsert({ empresa_id: empresa!.id, finalidade: fin, tipo_equipamento: v.tipo, itens: v.itens, atualizado_em: new Date().toISOString() }, { onConflict: 'empresa_id,finalidade,tipo_equipamento' });
       if (error) throw new Error('Não foi possível salvar o modelo.');
     }, onSuccess: () => qc.invalidateQueries({ queryKey: ['checklist-modelos'] }) });
   return { salvar, salvarModelo };
