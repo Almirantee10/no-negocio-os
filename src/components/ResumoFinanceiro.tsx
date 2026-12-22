@@ -2,7 +2,7 @@ import React from 'react';
 import { View } from 'react-native';
 import { useTheme } from '../lib/useTheme';
 import { formatBRL } from '../lib/money';
-import type { Resumo } from '../lib/resumoFinanceiro';
+import { distribuicao, type Resumo } from '../lib/resumoFinanceiro';
 import { Cartao, Texto } from './ui';
 
 // Quadro de conferência dos valores (somente leitura); o cálculo vem de resumoFinanceiro().
@@ -18,6 +18,11 @@ export function ResumoFinanceiro({ resumo, estimativa }: { resumo: Resumo; estim
       <Texto style={{ fontWeight: '800', fontSize: 18 }}>Resumo financeiro</Texto>
       {estimativa ? <Texto muted testID="resumo-estimativa" style={{ fontSize: 13 }}>Atendimento em andamento: o valor das horas é uma estimativa e será consolidado ao encerrar.</Texto> : null}
       {resumo.linhas.map((l) => <Linha key={l.id} id={l.id} r={l.rotulo} d={l.detalhe} v={l.valor} />)}
+      {(() => { const f = distribuicao(resumo.linhas); if (f.length < 2) return null; const cores = [t.primary, '#3B82F6', '#F59E0B', '#A855F7', '#EF4444', '#14B8A6'];
+        return (<View style={{ gap: 6 }} testID="resumo-barra">
+          <View style={{ flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden', backgroundColor: t.border }}>{f.map((x, i) => <View key={x.id} style={{ flex: x.pct, backgroundColor: cores[i % cores.length] }} />)}</View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>{f.map((x, i) => <View key={x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: cores[i % cores.length] }} /><Texto muted style={{ fontSize: 12 }}>{x.rotulo} {x.pct}%</Texto></View>)}</View>
+        </View>); })()}
       <View style={{ height: 1, backgroundColor: t.border }} />
       <Linha id="subtotal" r="Subtotal" v={resumo.subtotal} forte />
       {resumo.desconto > 0 ? <Linha id="desconto" r="Descontos" v={-resumo.desconto} /> : null}

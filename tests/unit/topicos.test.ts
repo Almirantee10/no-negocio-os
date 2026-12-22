@@ -76,3 +76,12 @@ describe('cálculos dos apontamentos', () => {
     expect(r.filter((i: any) => i.tipo === 'servico')).toHaveLength(2);
   });
 });
+
+import { distribuicao } from '../../src/lib/resumoFinanceiro';
+describe('distribuição do resumo', () => {
+  it('percentuais somam 100 e ignoram zerados', () => {
+    const f = distribuicao([{ id: 'horas', rotulo: '', valor: 900 }, { id: 'km', rotulo: '', valor: 300 }, { id: 'pecas', rotulo: '', valor: 450 }, { id: 'servicos', rotulo: '', valor: 0 }] as any);
+    expect(f.map((x) => x.id)).toEqual(['horas', 'km', 'pecas']); expect(f.reduce((a, x) => a + x.pct, 0)).toBe(100); expect(f[0].pct).toBe(55);
+  });
+  it('vazio sem valores', () => { expect(distribuicao([{ id: 'horas', rotulo: '', valor: 0 }] as any)).toEqual([]); });
+});

@@ -33,3 +33,15 @@ export function resumoFinanceiro(itens: Item[], descontoPedido: number, o: { tip
   else if (interna && despesas > 0) linhas[0].valor = (servicos + despesas) / 100; // assistência não separa despesas: somadas à mão de obra
   return { linhas, subtotal: subtotal / 100, desconto: desconto / 100, total: (subtotal - desconto) / 100 };
 }
+
+// Distribuição do total entre Horas / KM / Peças / Serviços (percentuais que somam 100; ignora valores zerados).
+export type FatiaResumo = { id: string; rotulo: string; valor: number; pct: number };
+export function distribuicao(linhas: LinhaResumo[]): FatiaResumo[] {
+  const mapa: Record<string, string> = { horas: 'Horas', maoObra: 'Mão de obra', km: 'KM', pecas: 'Peças', servicos: 'Serviços', despesas: 'Despesas' };
+  const itens = linhas.filter((l) => l.valor > 0).map((l) => ({ id: l.id, rotulo: mapa[l.id] ?? l.rotulo, valor: l.valor }));
+  const soma = itens.reduce((a, i) => a + i.valor, 0); if (soma <= 0) return [];
+  const brutos = itens.map((i) => (i.valor / soma) * 100); const pct = brutos.map((b) => Math.floor(b));
+  let resto = 100 - pct.reduce((a, b) => a + b, 0);
+  brutos.map((b, i) => [b - Math.floor(b), i] as const).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (resto > 0) { pct[i]++; resto--; } });
+  return itens.map((i, k) => ({ ...i, pct: pct[k] }));
+}
