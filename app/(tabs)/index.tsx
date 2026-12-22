@@ -10,6 +10,7 @@ import { Botao, Cartao, Carregando, Chip, Erro, Grade, Tela, Texto, Titulo } fro
 import { recursosDaEmpresa } from '../../src/lib/recursos';
 import { tiposDaEmpresa } from '../../src/lib/tiposNegocio';
 import { useLayout } from '../../src/lib/useLayout';
+import { Recolhivel } from '../../src/components/Recolhivel';
 
 const PERIODOS = [['hoje', 'Hoje'], ['7d', '7 dias'], ['mes', 'Este mês'], ['ano', 'Este ano']] as const;
 function intervalo(p: string) { const h = ymd(new Date()); if (p === 'hoje') return [h, h]; if (p === '7d') return [somaDias(h, -6), h]; if (p === 'ano') return [`${h.slice(0, 4)}-01-01`, h]; return [`${h.slice(0, 7)}-01`, h]; }
@@ -75,20 +76,26 @@ export default function Inicio() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{PERIODOS.map(([id, n]) => <Chip key={id} rotulo={n} ativo={per === id} onPress={() => setPer(id)} />)}</View>
       {modo === 'meu' ? <MeuTrabalhoPainel ini={ini} fim={fim} /> : isLoading ? <Carregando /> : error || !d ? <Erro mensagem="Não foi possível carregar o painel." onTentar={() => refetch()} /> : <>
         <Grade min={minKpi} gap={10}>
-          <Kpi rotulo="O.S. abertas" valor={String(d.os_abertas)} onPress={() => router.push('/os')} id="kpi-abertas" />
-          <Kpi rotulo="O.S. atrasadas" valor={String(d.os_atrasadas)} alerta={d.os_atrasadas > 0} />
-          <Kpi rotulo="Concluídas no período" valor={String(d.os_concluidas)} />
           <Kpi rotulo="Agendadas hoje" valor={String(d.agendadas_hoje)} onPress={() => router.push('/agenda')} />
-          {pode('os.ver_todas') ? <Kpi rotulo="Orçamentos pendentes" valor={String(d.orcamentos_pendentes)} onPress={() => router.push('/orcamentos')} /> : null}
+          <Kpi rotulo="O.S. abertas" valor={String(d.os_abertas)} onPress={() => router.push('/os')} id="kpi-abertas" />
+          <Kpi rotulo="O.S. atrasadas" valor={String(d.os_atrasadas)} alerta={d.os_atrasadas > 0} onPress={() => router.push('/os')} />
           {fin ? <>
             <Kpi rotulo="Faturado (O.S. concluídas)" valor={formatBRL(d.faturado!)} id="kpi-faturado" />
-            <Kpi rotulo="Recebido (dinheiro que entrou)" valor={formatBRL(d.recebido!)} id="kpi-recebido" />
             <Kpi rotulo="A receber" valor={formatBRL(d.a_receber!)} onPress={() => router.push('/financeiro')} />
-            <Kpi rotulo="Vencido" valor={formatBRL(d.vencido!)} alerta={d.vencido! > 0} />
-            <Kpi rotulo="Ticket médio" valor={formatBRL(d.ticket_medio!)} />
-            <Kpi rotulo="Lucro estimado (caixa)" valor={formatBRL(d.lucro_estimado!)} />
+            <Kpi rotulo="Vencido" valor={formatBRL(d.vencido!)} alerta={d.vencido! > 0} onPress={() => router.push('/financeiro')} />
           </> : null}
         </Grade>
+        <Recolhivel titulo="Mais indicadores" aberto={L.desktop} testID="mais-indicadores">
+          <Grade min={minKpi} gap={10}>
+            <Kpi rotulo="Concluídas no período" valor={String(d.os_concluidas)} />
+            {pode('os.ver_todas') ? <Kpi rotulo="Orçamentos pendentes" valor={String(d.orcamentos_pendentes)} onPress={() => router.push('/orcamentos')} /> : null}
+            {fin ? <>
+              <Kpi rotulo="Recebido (dinheiro que entrou)" valor={formatBRL(d.recebido!)} id="kpi-recebido" />
+              <Kpi rotulo="Ticket médio" valor={formatBRL(d.ticket_medio!)} />
+              <Kpi rotulo="Lucro estimado (caixa)" valor={formatBRL(d.lucro_estimado!)} />
+            </> : null}
+          </Grade>
+        </Recolhivel>
         {ia.data ? <Cartao testID="painel-assistencia">
           <Texto style={{ fontWeight: '800' }}>Assistência técnica</Texto>
           <Grade min={minKpi} gap={10}>
@@ -101,6 +108,7 @@ export default function Inicio() {
             <Kpi rotulo="Prazos vencidos" valor={String(ia.data.atrasados)} alerta={ia.data.atrasados > 0} />
           </Grade>
         </Cartao> : null}
+        {fin ? <Recolhivel titulo="Gráficos e análises" aberto={L.desktop} testID="graficos-dashboard">
         <Grade min={L.desktop ? 440 : 300} gap={12}>
         {fin && d.por_mes ? <Cartao>
           <Texto style={{ fontWeight: '800' }}>Receitas × despesas (6 meses)</Texto>
@@ -114,6 +122,7 @@ export default function Inicio() {
         {fin && d.por_categoria?.length ? <Cartao><Texto style={{ fontWeight: '800' }}>Faturamento por categoria</Texto>
           {d.por_categoria.map((c) => <Texto key={c.categoria}>{c.categoria}: {formatBRL(c.total)}</Texto>)}</Cartao> : null}
         </Grade>
+        </Recolhivel> : null}
       </>}
       {L.desktop ? null : <Botao titulo="Sair" variante="secundario" onPress={sair} />}
     </Tela>

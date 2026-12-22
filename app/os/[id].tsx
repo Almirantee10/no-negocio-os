@@ -15,6 +15,7 @@ import { ROTULO_STATUS_FIN, statusFinDaConta } from '../../src/lib/kanban';
 import { formatDuracao, formatDuracaoCurta, horasEfetivasSeg, kmTotal } from '../../src/lib/fluxo';
 import { Recebimento, FORMAS } from '../../src/components/Recebimento';
 import { AcoesPdf } from '../../src/components/AcoesPdf';
+import { MenuAcoes } from '../../src/components/MenuAcoes';
 import { BotaoExcluir } from '../../src/components/BotaoExcluir';
 import { Botao, Cabecalho, Campo, Cartao, Carregando, Chip, Erro, Sucesso, Tela, Texto, Titulo } from '../../src/components/ui';
 
@@ -25,7 +26,7 @@ export default function OsDetalhe() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, isLoading, error, refetch } = useOs(id); const m = useOsMutations(); const excluirOs = useExcluirOs(); const { empresa, pode } = useSessao();
   const [campos, setCampos] = useState<Campos>({ diagnostico: '', servico: '', relatorio: '', recomendacoes: '', km: '', deslocamento_min: '', garantia_dias: '', condicoes_pagamento: '', defeito: '', pecas_trocadas: '', materiais_usados: '', obs_tecnicas: '', servicos_adicionais: '', obs_iniciais: '' });
-  const [itens, setItensS] = useState<Item[]>([]); const [desconto, setDescontoS] = useState('');
+  const [excluindo, setExcluindo] = useState(false); const [itens, setItensS] = useState<Item[]>([]); const [desconto, setDescontoS] = useState('');
   const [venc, setVenc] = useState(hoje()); const [parcelas, setParcelas] = useState('1'); const [forma, setForma] = useState('pix');
   const [msg, setMsg] = useState<string | null>(null); const [erro, setErro] = useState<string | null>(null);
   const [motivo, setMotivo] = useState(''); const [reabrindo, setReabrindo] = useState(false);
@@ -84,7 +85,7 @@ export default function OsDetalhe() {
 
   return (
     <Tela>
-      <Cabecalho titulo={`O.S. #${os.numero}`} />
+      <Cabecalho titulo={`O.S. #${os.numero}`} direita={<MenuAcoes itens={pode('os.ver_todas') && pode('os.editar') ? [{ rotulo: 'Excluir O.S.', perigo: true, onPress: () => setExcluindo(true) }] : []} />} />
       <Cartao>
         <Texto style={{ fontWeight: '700' }}>{os.clientes.nome}</Texto>
         <Texto muted>{ROTULO_STATUS[os.status]} · prioridade {os.prioridade}</Texto>
@@ -126,7 +127,7 @@ export default function OsDetalhe() {
       {final ? <Botao titulo="Voltar para ordens de serviço" variante="secundario" onPress={() => router.push('/os')} testID="voltar-os" /> : null}
       {final && !conta && os.status === 'concluida' ? <Texto muted>Sem conta a receber (valor total zero).</Texto> : null}
 
-      {pode('os.ver_todas') && pode('os.editar') ? <BotaoExcluir rotulo="Excluir O.S." aviso={`Excluir a O.S. #${os.numero}? Itens, fotos, assinaturas, agenda e conta a receber (sem recebimentos) serão apagados. Isso não pode ser desfeito.`} onExcluir={async () => { await excluirOs.mutateAsync(os.id); router.replace('/os'); }} /> : null}
+      {pode('os.ver_todas') && pode('os.editar') && excluindo ? <BotaoExcluir inicial semBotao onCancelar={() => setExcluindo(false)} rotulo="Excluir O.S." aviso={`Excluir a O.S. #${os.numero}? Itens, fotos, assinaturas, agenda e conta a receber (sem recebimentos) serão apagados. Isso não pode ser desfeito.`} onExcluir={async () => { await excluirOs.mutateAsync(os.id); router.replace('/os'); }} /> : null}
 
       <Titulo>Histórico</Titulo>
       {historico.map((h) => <Texto key={h.id} muted>{fmt(h.em)} · {ROTULO_STATUS[h.para_status as StatusOs]}{h.nota ? ` — ${h.nota}` : ''}</Texto>)}

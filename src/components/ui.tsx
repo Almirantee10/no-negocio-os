@@ -1,10 +1,10 @@
 import { aplicarMascara, type Mascara } from '../lib/mascaras';
 import React from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Animated, Platform, Pressable, ScrollView, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
 import { useTheme } from '../lib/useTheme';
 import { useMarca, paletaComMarca } from '../lib/marca';
 import { theme } from '../lib/theme';
-import { Esqueleto } from './Carregamento';
+import { Esqueleto, useMovimentoReduzido } from './Carregamento';
 import { estiloBotao, type VarianteBotao } from '../lib/estiloBotao';
 import { useLayout } from '../lib/useLayout';
 import { Ionicons } from '@expo/vector-icons';
@@ -34,10 +34,10 @@ export function Botao({ titulo, onPress, variante = 'primario', carregando, desa
   testID?: string; titulo: string; onPress: () => void; variante?: VarianteBotao; carregando?: boolean; desabilitado?: boolean; style?: ViewStyle;
   superficie?: 'clara'; icone?: React.ComponentProps<typeof Ionicons>['name']; // 'clara': tela de fundo branco fixo (ex.: assinatura), independe do tema
 }) {
-  const t = useTheme(); const m = useMarca(); const p = superficie === 'clara' ? paletaComMarca(theme.light, m, false) : t;
+  const t = useTheme(); const reduzido = useMovimentoReduzido(); const m = useMarca(); const p = superficie === 'clara' ? paletaComMarca(theme.light, m, false) : t;
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={titulo} accessibilityState={{ disabled: !!(carregando || desabilitado), busy: !!carregando }} disabled={carregando || desabilitado} onPress={onPress}
-      style={({ pressed }) => { const e = estiloBotao(variante, p, { desabilitado: !!desabilitado }); return [{ minHeight: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, flexDirection: 'row', gap: 8, backgroundColor: e.bg, borderWidth: e.larguraBorda, borderColor: e.borda, opacity: pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] } as ViewStyle, style]; }}>
+      style={({ pressed, hovered }: any) => { const e = estiloBotao(variante, p, { desabilitado: !!desabilitado }); return [{ minHeight: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, flexDirection: 'row', gap: 8, backgroundColor: e.bg, borderWidth: e.larguraBorda, borderColor: e.borda, opacity: pressed ? 0.8 : hovered && !desabilitado ? 0.92 : 1, transform: [{ scale: pressed && !reduzido ? 0.98 : 1 }] } as ViewStyle, Platform.OS === 'web' && !reduzido ? ({ transitionProperty: 'opacity, transform', transitionDuration: '120ms' } as any) : null, style]; }}>
       {({ pressed: _ }) => { const e = estiloBotao(variante, p, { desabilitado: !!desabilitado }); return carregando ? <ActivityIndicator color={e.fg} /> : <>{icone ? <Ionicons name={icone} size={20} color={e.fg} /> : null}<Text style={{ color: e.fg, fontSize: 17, fontWeight: '700' }}>{titulo}</Text></>; }}
     </Pressable>
   );
@@ -96,9 +96,13 @@ export function Erro({ mensagem, onTentar }: { mensagem: string; onTentar?: () =
 export function EstadoVazio({ titulo, texto, acao }: { titulo: string; texto?: string; acao?: React.ReactNode }) {
   return <View style={{ padding: 24, alignItems: 'center', gap: 8 }}><Titulo>{titulo}</Titulo>{texto ? <Texto muted style={{ textAlign: 'center' }}>{texto}</Texto> : null}{acao}</View>;
 }
+// Confirmação discreta: no navegador aparece como aviso flutuante e some sozinha (5 s); no celular fica na tela, sem bloquear nada.
 export function Sucesso({ mensagem }: { mensagem: string }) {
-  const t = useTheme();
-  return <View style={{ padding: 12, borderRadius: 12, backgroundColor: t.primary }}><Text style={{ color: t.onPrimary, fontWeight: '700' }}>{mensagem}</Text></View>;
+  const t = useTheme(); const reduzido = useMovimentoReduzido(); const [visivel, setVisivel] = React.useState(true); const op = React.useRef(new Animated.Value(reduzido ? 1 : 0)).current;
+  React.useEffect(() => { setVisivel(true); if (!reduzido) Animated.timing(op, { toValue: 1, duration: 180, useNativeDriver: true }).start(); if (Platform.OS !== 'web') return; const h = setTimeout(() => setVisivel(false), 5000); return () => clearTimeout(h); }, [mensagem, reduzido, op]);
+  if (!visivel) return null;
+  const flutuante = Platform.OS === 'web' ? ({ position: 'fixed', left: 16, right: 16, bottom: 24, maxWidth: 480, alignSelf: 'center', zIndex: 50, pointerEvents: 'none', boxShadow: '0 4px 14px rgba(0,0,0,0.25)' } as any) : null;
+  return <Animated.View accessibilityRole="alert" style={[{ padding: 12, borderRadius: 12, backgroundColor: t.primary, opacity: op }, flutuante]}><Text style={{ color: t.onPrimary, fontWeight: '700' }}>{mensagem}</Text></Animated.View>;
 }
 
 import { router } from 'expo-router';

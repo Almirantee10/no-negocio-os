@@ -4,9 +4,16 @@ import Svg, { Circle } from 'react-native-svg';
 import { useTheme } from '../lib/useTheme';
 
 // Movimento reduzido nas configurações do aparelho: sem rotação/pulsação (o estado continua indicado por texto e arco fixo).
+// Um único ouvinte para todo o app (muitos botões usam isto): evita custo por componente.
+let reduzidoGlobal = false; const ouvintes = new Set<(v: boolean) => void>(); let iniciado = false;
+function iniciar() {
+  if (iniciado) return; iniciado = true;
+  AccessibilityInfo.isReduceMotionEnabled?.().then((v) => { reduzidoGlobal = !!v; ouvintes.forEach((f) => f(reduzidoGlobal)); }).catch(() => {});
+  AccessibilityInfo.addEventListener?.('reduceMotionChanged', (v: boolean) => { reduzidoGlobal = !!v; ouvintes.forEach((f) => f(reduzidoGlobal)); });
+}
 export function useMovimentoReduzido() {
-  const [r, setR] = useState(false);
-  useEffect(() => { let vivo = true; AccessibilityInfo.isReduceMotionEnabled?.().then((v) => vivo && setR(!!v)).catch(() => {}); const s = AccessibilityInfo.addEventListener?.('reduceMotionChanged', (v: boolean) => setR(v)); return () => { vivo = false; s?.remove?.(); }; }, []);
+  const [r, setR] = useState(reduzidoGlobal);
+  useEffect(() => { iniciar(); ouvintes.add(setR); setR(reduzidoGlobal); return () => { ouvintes.delete(setR); }; }, []);
   return r;
 }
 

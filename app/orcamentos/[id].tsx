@@ -9,6 +9,7 @@ import { whatsappLink } from '../../src/lib/schemas/cliente';
 import { formatBRL } from '../../src/lib/money';
 import { FormOrcamento } from '../../src/components/FormOrcamento';
 import { AcoesPdf } from '../../src/components/AcoesPdf';
+import { MenuAcoes } from '../../src/components/MenuAcoes';
 import { BotaoExcluir } from '../../src/components/BotaoExcluir';
 import { Botao, Cabecalho, Cartao, Carregando, Erro, Sucesso, Tela, Texto, Titulo } from '../../src/components/ui';
 import { ROTULO } from './index';
@@ -16,7 +17,7 @@ import { ROTULO } from './index';
 export default function OrcamentoDetalhe() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, isLoading, error, refetch } = useOrcamento(id);
-  const { pode, empresa } = useSessao(); const acao = useAcaoOrcamento(); const excluirOrc = useExcluirOrcamento();
+  const { pode, empresa } = useSessao(); const acao = useAcaoOrcamento(); const excluirOrc = useExcluirOrcamento(); const [excluindo, setExcluindo] = useState(false);
   const [editando, setEditando] = useState(false); const [link, setLink] = useState<string | null>(null); const [msg, setMsg] = useState<string | null>(null); const [erro, setErro] = useState<string | null>(null);
   if (isLoading) return <Tela><Cabecalho titulo="Orçamento" /><Carregando /></Tela>;
   if (error || !data) return <Tela><Cabecalho titulo="Orçamento" /><Erro mensagem="Não foi possível carregar o orçamento." onTentar={() => refetch()} /></Tela>;
@@ -34,7 +35,7 @@ export default function OrcamentoDetalhe() {
   if (editando) return <Tela colunas><Cabecalho titulo={`Editar #${orc.numero}`} /><FormOrcamento inicial={data} /></Tela>;
   return (
     <Tela>
-      <Cabecalho titulo={`Orçamento #${orc.numero}`} />
+      <Cabecalho titulo={`Orçamento #${orc.numero}`} direita={<MenuAcoes itens={pode('os.ver_todas') && pode('os.editar') ? [{ rotulo: 'Excluir orçamento', perigo: true, onPress: () => setExcluindo(true) }] : []} />} />
       {editavel ? <ContaDoDocumento tabela="orcamentos" id={orc.id} atual={(orc as any).dados_pagamento_id ?? null} /> : null}
       <Cartao>
         <Texto style={{ fontWeight: '700' }}>{orc.clientes.nome}</Texto>
@@ -56,8 +57,8 @@ export default function OrcamentoDetalhe() {
           <Botao titulo="Marcar como aprovado" variante="secundario" onPress={() => run(() => acao.status.mutateAsync({ id: orc.id, status: 'aprovado' }), 'Orçamento aprovado.')} />
           <Botao titulo="Marcar como recusado" variante="secundario" onPress={() => run(() => acao.status.mutateAsync({ id: orc.id, status: 'recusado' }), 'Orçamento recusado.')} /></> : null}
       </> : null}
-      {orc.status === 'aprovado' ? <Botao titulo="Converter em O.S." onPress={() => run(async () => { const os = await acao.converter.mutateAsync(orc.id); router.replace(`/os/${os}`); })} carregando={acao.converter.isPending} /> : null}
-      {pode('os.ver_todas') && pode('os.editar') ? <BotaoExcluir rotulo="Excluir orçamento" aviso={`Excluir o orçamento #${orc.numero}? Isso não pode ser desfeito.`} onExcluir={async () => { await excluirOrc.mutateAsync(orc.id); router.replace('/orcamentos'); }} /> : null}
+      {orc.status === 'aprovado' && !orc.os_id ? <Botao titulo="Converter em O.S." onPress={() => run(async () => { const os = await acao.converter.mutateAsync(orc.id); router.replace(`/os/${os}`); })} carregando={acao.converter.isPending} /> : null}
+      {pode('os.ver_todas') && pode('os.editar') && excluindo ? <BotaoExcluir inicial semBotao onCancelar={() => setExcluindo(false)} rotulo="Excluir orçamento" aviso={`Excluir o orçamento #${orc.numero}? Isso não pode ser desfeito.`} onExcluir={async () => { await excluirOrc.mutateAsync(orc.id); router.replace('/orcamentos'); }} /> : null}
       {orc.os_id ? <Botao titulo="Abrir O.S." onPress={() => router.push(`/os/${orc.os_id}`)} /> : null}
     </Tela>
   );
