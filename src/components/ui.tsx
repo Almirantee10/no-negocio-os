@@ -2,6 +2,10 @@ import { aplicarMascara, type Mascara } from '../lib/mascaras';
 import React from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
 import { useTheme } from '../lib/useTheme';
+import { useMarca, paletaComMarca } from '../lib/marca';
+import { theme } from '../lib/theme';
+import { Esqueleto } from './Carregamento';
+import { estiloBotao, type VarianteBotao } from '../lib/estiloBotao';
 import { useLayout } from '../lib/useLayout';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -26,17 +30,15 @@ export function Texto({ children, muted, style, testID }: { children: React.Reac
   return <Text testID={testID} style={[{ color: muted ? t.muted : t.fg, fontSize: 16 }, style]}>{children}</Text>;
 }
 
-export function Botao({ titulo, onPress, variante = 'primario', carregando, desabilitado, style, testID }: {
-  testID?: string; titulo: string; onPress: () => void; variante?: 'primario' | 'secundario' | 'perigo'; carregando?: boolean; desabilitado?: boolean; style?: ViewStyle;
+export function Botao({ titulo, onPress, variante = 'primario', carregando, desabilitado, style, testID, superficie, icone }: {
+  testID?: string; titulo: string; onPress: () => void; variante?: VarianteBotao; carregando?: boolean; desabilitado?: boolean; style?: ViewStyle;
+  superficie?: 'clara'; icone?: React.ComponentProps<typeof Ionicons>['name']; // 'clara': tela de fundo branco fixo (ex.: assinatura), independe do tema
 }) {
-  const t = useTheme();
-  const bg = variante === 'primario' ? t.primary : variante === 'perigo' ? t.danger : 'transparent';
-  const fg = variante === 'primario' ? t.onPrimary : variante === 'perigo' ? '#fff' : t.fg;
+  const t = useTheme(); const m = useMarca(); const p = superficie === 'clara' ? paletaComMarca(theme.light, m, false) : t;
   return (
-    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={titulo} disabled={carregando || desabilitado} onPress={onPress}
-      style={[{ minHeight: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, backgroundColor: bg,
-        borderWidth: variante === 'secundario' ? 1.5 : 0, borderColor: t.border, opacity: carregando || desabilitado ? 0.6 : 1 }, style]}>
-      {carregando ? <ActivityIndicator color={fg} /> : <Text style={{ color: fg, fontSize: 17, fontWeight: '700' }}>{titulo}</Text>}
+    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={titulo} accessibilityState={{ disabled: !!(carregando || desabilitado), busy: !!carregando }} disabled={carregando || desabilitado} onPress={onPress}
+      style={({ pressed }) => { const e = estiloBotao(variante, p, { desabilitado: !!desabilitado }); return [{ minHeight: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, flexDirection: 'row', gap: 8, backgroundColor: e.bg, borderWidth: e.larguraBorda, borderColor: e.borda, opacity: pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] } as ViewStyle, style]; }}>
+      {({ pressed: _ }) => { const e = estiloBotao(variante, p, { desabilitado: !!desabilitado }); return carregando ? <ActivityIndicator color={e.fg} /> : <>{icone ? <Ionicons name={icone} size={20} color={e.fg} /> : null}<Text style={{ color: e.fg, fontSize: 17, fontWeight: '700' }}>{titulo}</Text></>; }}
     </Pressable>
   );
 }
@@ -73,17 +75,15 @@ export function Cartao({ children, onPress, style, testID }: { testID?: string; 
 export function Chip({ rotulo, ativo, onPress }: { rotulo: string; ativo?: boolean; onPress?: () => void }) {
   const t = useTheme();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={rotulo} onPress={onPress} style={{ paddingVertical: 10, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1.5,
-      borderColor: ativo ? t.primary : t.border, backgroundColor: ativo ? t.primary : 'transparent' }}>
+    <Pressable accessibilityRole="button" accessibilityState={{ selected: !!ativo }} accessibilityLabel={rotulo} onPress={onPress} style={({ pressed }) => ({ paddingVertical: 10, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1.5, opacity: pressed ? 0.8 : 1,
+      borderColor: ativo ? t.primary : t.border, backgroundColor: ativo ? t.primary : 'transparent' })}>
       <Text style={{ color: ativo ? t.onPrimary : t.fg, fontWeight: '600' }}>{rotulo}</Text>
     </Pressable>
   );
 }
 
-export function Carregando({ texto = 'Carregando…' }: { texto?: string }) {
-  const t = useTheme();
-  return <View style={{ padding: 24, alignItems: 'center', gap: 8 }}><ActivityIndicator color={t.primary} /><Text style={{ color: t.muted }}>{texto}</Text></View>;
-}
+// Carregamento interno (listas, cartões, gráficos): esqueleto. Páginas inteiras usam <TelaCarregando />.
+export function Carregando({ texto: _texto }: { texto?: string }) { return <Esqueleto />; }
 export function Erro({ mensagem, onTentar }: { mensagem: string; onTentar?: () => void }) {
   const t = useTheme();
   return (

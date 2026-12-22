@@ -1,3 +1,4 @@
+import { corSobre } from '../lib/cores';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { router, useGlobalSearchParams, usePathname } from 'expo-router';
@@ -20,7 +21,7 @@ export function ShellDesktop({ children }: { children: React.ReactNode }) {
   const alternaGrupo = (g: string) => setFechados((l) => { const n = l.includes(g) ? l.filter((x) => x !== g) : [...l, g]; try { (globalThis as any).localStorage?.setItem('menu_fechados', JSON.stringify(n)); } catch { /* sem armazenamento */ } return n; });
   const [recolhido, setRecolhido] = useState(false); const [aberto, setAberto] = useState<null | 'criar' | 'notif' | 'busca'>(null); const [busca, setBusca] = useState('');
   const n = useNotificacoes(); const novas = (n.data ?? []).filter((x) => !x.lida);
-  const tl = useTemaLocal(); const m = useMarca(); const escuro = tl ? tl === 'escuro' : m.tema === 'escuro' || (!m.tema && t.bg === '#000000');
+  const tl = useTemaLocal(); const m = useMarca(); const escuro = t.bg === '#0A0A0A'; void tl; void m;
   const larg = recolhido ? 72 : 272; const ir = (r: string) => { setAberto(null); router.push(r as any); };
   const res = useQuery({ queryKey: ['busca-global', empresa?.id, busca], enabled: busca.trim().length >= 2, queryFn: async () => {
     const q = busca.trim(); const termo = q.replace(/[%_]/g, '');
@@ -88,7 +89,7 @@ export function ShellDesktop({ children }: { children: React.ReactNode }) {
           <View style={{ zIndex: 30 }}>
             <Pressable accessibilityRole="button" accessibilityLabel="Notificações" testID="notificacoes-desktop" onPress={() => setAberto(aberto === 'notif' ? null : 'notif')} style={{ width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: t.border }}>
               <Ionicons name="notifications-outline" size={20} color={t.fg} />
-              {novas.length ? <View style={{ position: 'absolute', top: 4, right: 4, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: t.danger, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{novas.length}</Text></View> : null}
+              {novas.length ? <View style={{ position: 'absolute', top: 4, right: 4, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: t.danger, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: corSobre(t.danger), fontSize: 10, fontWeight: '800' }}>{novas.length}</Text></View> : null}
             </Pressable>
             {aberto === 'notif' ? <View style={{ position: 'absolute', top: 46, right: 0, width: 320, backgroundColor: t.card, borderWidth: 1, borderColor: t.border, borderRadius: 12, padding: 10, gap: 6 }}>
               <Text style={{ color: t.fg, fontWeight: '800' }}>Notificações{novas.length ? ` (${novas.length} nova${novas.length > 1 ? 's' : ''})` : ''}</Text>

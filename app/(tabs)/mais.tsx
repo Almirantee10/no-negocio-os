@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSessao } from '../../src/lib/queries/sessao';
 import { useTheme } from '../../src/lib/useTheme';
 import { useMenu } from '../../src/lib/useMenu';
+import { SeletorTema } from '../../src/components/SeletorTema';
 import { Tela, Texto, Titulo } from '../../src/components/ui';
 
 export default function Mais() {
@@ -12,6 +13,7 @@ export default function Mais() {
   return (
     <Tela>
       <Titulo>Mais</Titulo><Texto muted>{empresa?.nome}</Texto>
+      <SeletorTema />
       {grupos.map((g) => (
         <View key={g.categoria} style={{ gap: 6 }}>
           <Text style={{ color: t.muted, fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', marginTop: 8 }}>{g.categoria}</Text>

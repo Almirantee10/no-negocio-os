@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Modal, PanResponder, Platform, SafeAreaView, View, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { svgDoTraco } from '../lib/os';
-import { Botao, Erro, Texto } from './ui';
+import { Botao, Texto } from './ui';
 
 // Área de desenho com proporção fixa 2:1. Os traços são guardados normalizados (0..1),
 // então girar o aparelho ou redimensionar a janela não distorce nem perde a assinatura.
@@ -72,12 +72,12 @@ export function AssinaturaCanvas({ titulo, onSalvar, carregando, assinada }: { t
               <Svg width={cw} height={ch} pointerEvents="none"><Path d={dTela} stroke="#000" strokeWidth={3} fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg>
             </View>
           </View>
-          {erro ? <Erro mensagem={erro} /> : null}
+          {erro ? <Texto style={{ color: '#B91C1C', fontWeight: '700' }} testID="assinatura-erro">{erro}</Texto> : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            <Botao titulo="Cancelar" variante="secundario" onPress={() => setAberto(false)} style={{ flex: 1, minWidth: 120 }} />
-            <Botao titulo="Limpar assinatura" variante="secundario" onPress={() => { setTracos([]); setErro(null); }} style={{ flex: 1, minWidth: 120 }} />
-            <Botao titulo="Desfazer último traço" variante="secundario" onPress={() => setTracos((p) => p.slice(0, -1))} style={{ flex: 1, minWidth: 120 }} />
-            <Botao titulo="Confirmar assinatura" onPress={confirmar} style={{ flex: 2, minWidth: 160 }} />
+            <Botao titulo="Cancelar" variante="secundario" superficie="clara" onPress={() => setAberto(false)} style={{ flex: 1, minWidth: 120 }} />
+            <Botao titulo="Limpar assinatura" variante="secundario" superficie="clara" onPress={() => { setTracos([]); setErro(null); }} style={{ flex: 1, minWidth: 120 }} />
+            <Botao titulo="Desfazer último traço" variante="secundario" superficie="clara" onPress={() => setTracos((p) => p.slice(0, -1))} style={{ flex: 1, minWidth: 120 }} />
+            <Botao titulo="Confirmar assinatura" superficie="clara" onPress={confirmar} style={{ flex: 2, minWidth: 160 }} />
           </View>
         </SafeAreaView>
       </Modal>

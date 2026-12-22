@@ -3,17 +3,26 @@ import { Redirect, Slot, useSegments } from 'expo-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StatusBar } from 'expo-status-bar';
 import { SessaoProvider, useSessao } from '../src/lib/queries/sessao';
-import { Carregando } from '../src/components/ui';
+import { TelaCarregando } from '../src/components/Carregamento';
 import { ShellDesktop } from '../src/components/ShellDesktop';
 import { useLayout } from '../src/lib/useLayout';
+import { useTheme } from '../src/lib/useTheme';
+import { View, Platform } from 'react-native';
 
 const qc = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 15_000 } } });
+
+// Fundo do tema em toda a janela (inclusive antes das telas carregarem e na rolagem elástica): evita texto claro sobre branco.
+function FundoTema({ children }: { children: React.ReactNode }) {
+  const t = useTheme();
+  React.useEffect(() => { if (Platform.OS === 'web') { document.body.style.backgroundColor = t.bg; document.documentElement.style.backgroundColor = t.bg; } }, [t.bg]);
+  return <View style={{ flex: 1, backgroundColor: t.bg }}>{children}</View>;
+}
 
 function Guarda() {
   const { carregando, session, empresa } = useSessao(); const { desktop } = useLayout();
   const seg = useSegments() as string[];
   if (seg[0] === 'p') return <Slot />; // portal publico do cliente
-  if (carregando) return <Carregando />;
+  if (carregando) return <TelaCarregando />;
   const noAuth = seg[0] === '(auth)';
   if (!session) {
     if (seg[0] === 'bem-vindo') return <Slot />;
@@ -33,7 +42,7 @@ export default function Layout() {
     <QueryClientProvider client={qc}>
       <SessaoProvider>
         <StatusBar style="auto" />
-        <Guarda />
+        <FundoTema><Guarda /></FundoTema>
       </SessaoProvider>
     </QueryClientProvider>
   );

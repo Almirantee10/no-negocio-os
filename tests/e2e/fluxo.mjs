@@ -106,8 +106,16 @@ try {
   // etapa 9
   await page.getByText('Etapa 9 de 9').waitFor();
   check(await page.getByText('Tudo certo para finalizar.').isVisible(), 'sem pendências na finalização');
+  await page.getByTestId('resumo-financeiro').waitFor({ timeout: 15000 });
+  check(await page.getByTestId('resumo-subtotal').isVisible() && await page.getByTestId('resumo-pecas').isVisible(), 'resumo financeiro na finalização com subtotal e peças');
+  const totalAntes = await page.getByTestId('resumo-total').innerText();
+  if (await page.getByTestId('final-desconto').count() && !/R\$\s?0,00/.test(totalAntes)) { await page.getByTestId('final-desconto').fill('10'); await page.waitForTimeout(400); check((await page.getByTestId('resumo-total').innerText()) !== totalAntes && await page.getByTestId('resumo-desconto').isVisible(), 'desconto atualiza o total automaticamente'); await page.getByTestId('final-desconto').fill(''); }
+  check(/R\$/.test(totalAntes), 'total geral exibido na finalização (' + totalAntes + ')');
+  await page.getByTestId('editar-valores').click(); check(await page.getByText('Etapa 4 de 9').isVisible(), 'Editar valores volta para a etapa de serviços e peças');
+  await page.getByTestId('etapa-9').click(); await page.getByText('Etapa 9 de 9').waitFor(); check(await page.getByTestId('previa-pdf').isVisible(), 'botão de prévia do PDF presente');
   await page.getByRole('button', { name: 'Finalizar O.S.' }).click();
   await page.getByText('O.S. finalizada').waitFor({ timeout: 20000 });
   check(true, 'O.S. finalizada');
   await page.getByTestId('resumo-horas-final').waitFor({ timeout: 15000 }); check(true, 'resumo de horas na O.S. concluída');
+  check(await page.getByTestId('voltar-os').isVisible(), 'botão Voltar para ordens de serviço após finalizar');
 } finally { await browser.close(); }

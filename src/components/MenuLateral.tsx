@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { SeletorTema } from './SeletorTema';
 import { Animated, Dimensions, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { router, useGlobalSearchParams, usePathname } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -34,7 +35,7 @@ export function MenuLateral({ aberto, onFechar }: { aberto: boolean; onFechar: (
                     <Text style={{ flex: 1, color: ativo ? t.onPrimary : sai ? t.danger : t.fg, fontSize: 16, fontWeight: ativo ? '800' : '600' }}>{i.nome}</Text>
                   </Pressable>); })}
               </View>))}
-          </ScrollView>
+          <View style={{ paddingHorizontal: 14, paddingBottom: 14 }}><SeletorTema /></View></ScrollView>
         </Animated.View>
         <Pressable testID="fundo-menu" accessibilityLabel="Fechar menu" onPress={onFechar} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' }} />
       </View>

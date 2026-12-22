@@ -8,6 +8,11 @@ import { useOsMutations } from '../lib/queries/os';
 import { useSessao } from '../lib/queries/sessao';
 import { ROTULO_STATUS, proximosStatus, type StatusOs } from '../lib/os';
 import { ETAPAS, aplicarCobrancaAuto, bloqueioAvanco, decorridoSeg, horasEfetivasSeg, valorMaoObra, kmTotal, formatDuracao, formatDuracaoCurta, situacaoEtapas, tempoTrabalhadoSeg, type EntradaFluxo } from '../lib/fluxo';
+import { ResumoFinanceiro } from './ResumoFinanceiro';
+import { resumoFinanceiro } from '../lib/resumoFinanceiro';
+import { gerarPdf } from '../lib/pdf';
+import { Linking } from 'react-native';
+import { useTheme } from '../lib/useTheme';
 import { formatBRL, parseBRL, totalItens, type Item } from '../lib/money';
 import { FORMAS } from './Recebimento';
 import { SeletorItens } from './SeletorItens';
@@ -93,7 +98,10 @@ export function FluxoAtendimento(p: Props) {
     if (sig(novos) !== sig(itens)) setItens(novos);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [horasFinais, vHora, vKm, cobrarHora, cobrarKm, kmSoma, itens.length]);
+  const tema = useTheme();
   const t = totalItens(itens, parseBRL(desconto));
+  const resumoFin = resumoFinanceiro(itens, parseBRL(desconto), { tipoNegocio: os.tipo_negocio, modalidade: os.modalidade }); const [previa, setPrevia] = useState(false); const [erroPrevia, setErroPrevia] = useState<string | null>(null);
+  async function verPrevia() { setErroPrevia(null); setPrevia(true); try { const { url } = await gerarPdf('os', os.id); await Linking.openURL(url); } catch (e: any) { setErroPrevia(e.message ?? 'Não foi possível gerar a prévia.'); } finally { setPrevia(false); } }
   const nomeTec = useNomesEquipe(); const tecnico = os.tecnico_id === session?.user.id ? 'Você' : (nomeTec(os.tecnico_id) ?? empresa?.responsavel ?? '—');
   const end = data.endereco ? [data.endereco.logradouro, data.endereco.numero, data.endereco.complemento, data.endereco.bairro, [data.endereco.cidade, data.endereco.uf].filter(Boolean).join('/')].filter(Boolean).join(', ') : null;
   const eq = os.equipamentos ? `${os.equipamentos.nome} ${os.equipamentos.marca ?? ''} ${os.equipamentos.modelo ?? ''}`.trim() : null;
@@ -279,7 +287,7 @@ export function FluxoAtendimento(p: Props) {
           <Botao titulo="Corrigir diagnóstico e serviços" variante="secundario" onPress={() => ir(4)} style={{ minHeight: 44, marginTop: 6 }} />
         </Cartao>
         <Titulo>Fotos antes e depois</Titulo><AntesDepois midias={midias} />
-        <Cartao><Texto style={{ fontWeight: '700' }}>Valores</Texto>{itens.map((i, k) => <Texto key={k} muted>{i.descricao} — {i.qtd} × {formatBRL(i.valor_unit)}</Texto>)}<Texto style={{ fontWeight: '800' }}>Total {formatBRL(t.total)}</Texto></Cartao>
+        <ResumoFinanceiro resumo={resumoFin} />
         {nav}
       </> : null}
 
@@ -296,8 +304,13 @@ export function FluxoAtendimento(p: Props) {
 
       {etapa === 9 ? <>
         <Titulo>9. Finalização</Titulo>
-        {pendencias.length ? <Cartao testID="pendencias"><Texto style={{ fontWeight: '800', color: '#dc2626' }}>Pendências obrigatórias</Texto>{pendencias.map((x) => <Texto key={x} style={{ color: '#dc2626' }}>• {x}</Texto>)}</Cartao> : <Sucesso mensagem="Tudo certo para finalizar." />}
-        <Texto muted>Ao finalizar, a O.S. é concluída e a conta a receber é gerada.</Texto>
+        {pendencias.length ? <Cartao testID="pendencias"><Texto style={{ fontWeight: '800', color: tema.danger }}>Pendências obrigatórias</Texto>{pendencias.map((x) => <Texto key={x} style={{ color: tema.danger }}>• {x}</Texto>)}</Cartao> : <Sucesso mensagem="Tudo certo para finalizar." />}
+        <ResumoFinanceiro resumo={resumoFin} />
+        {pode('desconto.conceder') ? <Campo rotulo="Desconto (R$)" value={desconto} onChangeText={setDesconto} keyboardType="decimal-pad" testID="final-desconto" /> : null}
+        <Texto muted>Confira os valores. Para alterar serviços, peças, horas ou km, use "Editar valores". Ao finalizar, a O.S. é concluída e a conta a receber é gerada (como pendente: o recebimento só conta quando o pagamento for registrado).</Texto>
+        <Botao titulo="Editar valores" variante="secundario" onPress={() => ir(4)} testID="editar-valores" icone="create-outline" />
+        <Botao titulo="Visualizar prévia do PDF" variante="secundario" onPress={verPrevia} carregando={previa} testID="previa-pdf" icone="document-text-outline" />
+        {erroPrevia ? <Erro mensagem={erroPrevia} /> : null}
         <CampoData rotulo="Primeiro vencimento (AAAA-MM-DD)" value={p.venc} onChangeText={p.setVenc} />
         <Campo rotulo="Número de parcelas" value={p.parcelas} onChangeText={p.setParcelas} keyboardType="number-pad" />
         <Texto style={{ fontWeight: '700' }}>Forma de pagamento prevista</Texto>

@@ -123,6 +123,7 @@ export default function OsDetalhe() {
       </>}
 
       {final && conta ? <><Titulo>Recebimento</Titulo><Recebimento conta={conta} pode={pode('financeiro.editar')} /></> : null}
+      {final ? <Botao titulo="Voltar para ordens de serviço" variante="secundario" onPress={() => router.push('/os')} testID="voltar-os" /> : null}
       {final && !conta && os.status === 'concluida' ? <Texto muted>Sem conta a receber (valor total zero).</Texto> : null}
 
       {pode('os.ver_todas') && pode('os.editar') ? <BotaoExcluir rotulo="Excluir O.S." aviso={`Excluir a O.S. #${os.numero}? Itens, fotos, assinaturas, agenda e conta a receber (sem recebimentos) serão apagados. Isso não pode ser desfeito.`} onExcluir={async () => { await excluirOs.mutateAsync(os.id); router.replace('/os'); }} /> : null}

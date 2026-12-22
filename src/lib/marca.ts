@@ -1,9 +1,11 @@
 import { useSyncExternalStore } from 'react';
-import { useColorScheme } from 'react-native';
+import { Platform, useColorScheme } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
 import { theme, type Palette } from './theme';
+import { paletaComMarca } from './paleta';
 
-import { hexValido, corSobre } from './cores';
-export { hexValido, corSobre, PALETA_MARCA } from './cores';
+import { hexValido } from './cores';
+export { hexValido, corSobre, corLegivel, PALETA_MARCA } from './cores';
 // Identidade visual da empresa logada (somente dela; outras contas continuam com o visual padrão).
 export type Marca = { primaria: string | null; secundaria: string | null; tema: 'claro' | 'escuro' | null };
 let marca: Marca = { primaria: null, secundaria: null, tema: null };
@@ -15,17 +17,22 @@ export function definirMarca(m: Partial<Marca> & { primaria?: string | null }) {
 }
 export function useMarca(): Marca { return useSyncExternalStore((f) => { ouvintes.add(f); return () => { ouvintes.delete(f); }; }, () => marca, () => marca); }
 
-export function paletaComMarca(base: Palette, m: Marca, escuro: boolean): Palette {
-  if (!m.primaria) return base;
-  // No tema escuro, cores muito escuras perdem contraste sobre o fundo: usa a versão da marca só se for legível.
-  return { ...base, primary: m.primaria, onPrimary: corSobre(m.primaria), ...(escuro && corSobre(m.primaria) === '#FFFFFF' && m.primaria === '#111827' ? { primary: base.primary, onPrimary: base.onPrimary } : {}) };
-}
-// Preferência local de tema (alternância no cabeçalho do computador); vale só neste aparelho/navegador.
-let temaLocal: 'claro' | 'escuro' | null = (() => { try { const v = (globalThis as any).localStorage?.getItem('tema_local'); return v === 'claro' || v === 'escuro' ? v : null; } catch { return null; } })();
+export { paletaComMarca };
+// Preferência de tema deste aparelho/navegador: 'claro', 'escuro', 'sistema' (segue o aparelho) ou null = padrão (claro, ou o tema da identidade da empresa).
+type TemaLocal = 'claro' | 'escuro' | 'sistema' | null;
+const CHAVE_TEMA = 'tema_local';
+const valido = (v: unknown): TemaLocal => (v === 'claro' || v === 'escuro' || v === 'sistema' ? v : null);
+let temaLocal: TemaLocal = (() => { try { return valido((globalThis as any).localStorage?.getItem(CHAVE_TEMA)); } catch { return null; } })();
 const ouvT = new Set<() => void>();
-export function definirTemaLocal(t: 'claro' | 'escuro') { temaLocal = t; try { (globalThis as any).localStorage?.setItem('tema_local', t); } catch { /* sem armazenamento */ } ouvT.forEach((f) => f()); }
+const avisar = () => ouvT.forEach((f) => f());
+if (Platform.OS !== 'web') SecureStore.getItemAsync(CHAVE_TEMA).then((v) => { const t = valido(v); if (t !== temaLocal) { temaLocal = t; avisar(); } }).catch(() => {});
+export function definirTemaLocal(t: TemaLocal) {
+  temaLocal = t;
+  try { if (Platform.OS === 'web') { if (t) (globalThis as any).localStorage?.setItem(CHAVE_TEMA, t); else (globalThis as any).localStorage?.removeItem(CHAVE_TEMA); } else if (t) SecureStore.setItemAsync(CHAVE_TEMA, t).catch(() => {}); else SecureStore.deleteItemAsync(CHAVE_TEMA).catch(() => {}); } catch { /* sem armazenamento */ }
+  avisar();
+}
 export function useTemaLocal() { return useSyncExternalStore((f) => { ouvT.add(f); return () => { ouvT.delete(f); }; }, () => temaLocal, () => temaLocal); }
 export function usePaleta(): Palette {
-  const sys = useColorScheme(); const m = useMarca(); const tl = useTemaLocal(); const escuro = tl ? tl === 'escuro' : m.tema ? m.tema === 'escuro' : sys === 'dark';
+  const sys = useColorScheme(); const m = useMarca(); const tl = useTemaLocal(); const escuro = tl === 'sistema' ? sys === 'dark' : tl ? tl === 'escuro' : m.tema ? m.tema === 'escuro' : false; // padrão: claro
   return paletaComMarca(escuro ? theme.dark : theme.light, m, escuro);
 }
