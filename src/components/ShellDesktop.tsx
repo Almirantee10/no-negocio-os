@@ -1,5 +1,5 @@
 import { corSobre } from '../lib/cores';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { router, useGlobalSearchParams, usePathname } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,6 +13,7 @@ import { useTheme } from '../lib/useTheme';
 import { useLayout } from '../lib/useLayout';
 import { definirTemaLocal, useTemaLocal, useMarca } from '../lib/marca';
 import { ACOES } from './CriacaoRapida';
+import { LISTA_ATALHOS, resolverAtalho } from '../lib/atalhos';
 
 // Estrutura do computador (>= 1024 px): menu lateral fixo e recolhível, cabeçalho com busca, ações rápidas, notificações e tema.
 export function ShellDesktop({ children }: { children: React.ReactNode }) {
@@ -21,12 +22,29 @@ export function ShellDesktop({ children }: { children: React.ReactNode }) {
   const alternaGrupo = (g: string) => setFechados((l) => { const n = l.includes(g) ? l.filter((x) => x !== g) : [...l, g]; try { (globalThis as any).localStorage?.setItem('menu_fechados', JSON.stringify(n)); } catch { /* sem armazenamento */ } return n; });
   const [recolhido, setRecolhidoEstado] = useState<boolean>(() => { try { return (globalThis as any).localStorage?.getItem('menu_recolhido') === '1'; } catch { return false; } });
   const setRecolhido = (v: boolean) => { setRecolhidoEstado(v); try { (globalThis as any).localStorage?.setItem('menu_recolhido', v ? '1' : '0'); } catch { /* sem armazenamento */ } };
-  // Atalho: Ctrl+B (Cmd+B no Mac) recolhe/expande o menu lateral.
+  const [aberto, setAberto] = useState<null | 'criar' | 'notif' | 'busca'>(null); const [busca, setBusca] = useState('');
+  const [ajuda, setAjuda] = useState(false); const buscaRef = useRef<any>(null); const seqG = useRef<any>({ ativo: false, t: 0 });
+  // Atalhos de teclado (computador): ver src/lib/atalhos.ts. Teclas simples só valem fora de campos de texto.
+  const rotasMenu = grupos.flatMap((g) => g.itens.map((i) => i.rota).filter(Boolean)) as string[];
   useEffect(() => {
     const d = (globalThis as any).document; if (!d?.addEventListener) return;
-    const h = (e: any) => { if ((e.ctrlKey || e.metaKey) && !e.altKey && String(e.key).toLowerCase() === 'b') { e.preventDefault(); setRecolhido(!recolhido); } };
+    const h = (e: any) => {
+      const el = e.target; const tag = String(el?.tagName ?? '').toLowerCase(); const digitando = tag === 'input' || tag === 'textarea' || tag === 'select' || !!el?.isContentEditable;
+      const ativo = seqG.current.ativo && Date.now() - seqG.current.t < 1500;
+      const r = resolverAtalho({ key: e.key, ctrl: e.ctrlKey, meta: e.metaKey, alt: e.altKey, shift: e.shiftKey, digitando }, ativo);
+      seqG.current = { ativo: r.aguardandoG, t: Date.now() };
+      const a = r.acao; if (!a) return;
+      if (a.tipo === 'fechar') { setAjuda(false); setAberto(null); return; }
+      if (a.tipo === 'ir' && !rotasMenu.some((x) => x === a.destino || (a.destino === '/' && x === '/(tabs)'))) return;
+      e.preventDefault();
+      if (a.tipo === 'recolher') setRecolhido(!recolhido);
+      else if (a.tipo === 'buscar') { setAjuda(false); buscaRef.current?.focus?.(); }
+      else if (a.tipo === 'criar') { setAjuda(false); setAberto('criar'); }
+      else if (a.tipo === 'ajuda') setAjuda((v) => !v);
+      else if (a.tipo === 'ir') { setAjuda(false); setAberto(null); router.push(a.destino as any); }
+    };
     d.addEventListener('keydown', h); return () => d.removeEventListener('keydown', h);
-  }, [recolhido]); const [aberto, setAberto] = useState<null | 'criar' | 'notif' | 'busca'>(null); const [busca, setBusca] = useState('');
+  }, [recolhido, rotasMenu.join('|')]);
   const n = useNotificacoes(); const novas = (n.data ?? []).filter((x) => !x.lida);
   const tl = useTemaLocal(); const m = useMarca(); const escuro = t.bg === '#0A0A0A'; void tl; void m;
   const larg = recolhido ? 72 : 272; const ir = (r: string) => { setAberto(null); router.push(r as any); };
@@ -75,7 +93,7 @@ export function ShellDesktop({ children }: { children: React.ReactNode }) {
           <View style={{ flex: 1, maxWidth: 460, zIndex: 30 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: t.border, backgroundColor: t.card }}>
               <Ionicons name="search" size={18} color={t.muted} />
-              <TextInput testID="busca-global" accessibilityLabel="Pesquisa global" placeholder="Pesquisar cliente ou nº da O.S." placeholderTextColor={t.muted} value={busca} onChangeText={(v) => { setBusca(v); setAberto('busca'); }} onFocus={() => setAberto('busca')}
+              <TextInput ref={buscaRef} testID="busca-global" accessibilityLabel="Pesquisa global" placeholder="Pesquisar cliente ou nº da O.S." placeholderTextColor={t.muted} value={busca} onChangeText={(v) => { setBusca(v); setAberto('busca'); }} onFocus={() => setAberto('busca')}
                 style={{ flex: 1, color: t.fg, fontSize: 14, outlineStyle: 'none' } as any} />
             </View>
             {aberto === 'busca' && busca.trim().length >= 2 ? <View style={{ position: 'absolute', top: 46, left: 0, right: 0, backgroundColor: t.card, borderWidth: 1, borderColor: t.border, borderRadius: 12, padding: 6, gap: 2 }} testID="resultados-busca">
@@ -105,6 +123,9 @@ export function ShellDesktop({ children }: { children: React.ReactNode }) {
               {novas.length ? <Pressable accessibilityRole="button" onPress={() => n.lerTodas.mutate()}><Text style={{ color: t.primary, fontWeight: '700' }}>Marcar como lidas</Text></Pressable> : null}
             </View> : null}
           </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Atalhos de teclado" testID="abrir-atalhos" onPress={() => setAjuda(true)} {...({ title: 'Atalhos de teclado (?)' } as any)} style={{ width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: t.border }}>
+            <Ionicons name="keypad-outline" size={20} color={t.fg} />
+          </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel={escuro ? 'Usar tema claro' : 'Usar tema escuro'} testID="alternar-tema" onPress={() => definirTemaLocal(escuro ? 'claro' : 'escuro')} style={{ width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: t.border }}>
             <Ionicons name={escuro ? 'sunny-outline' : 'moon-outline'} size={20} color={t.fg} />
           </Pressable>
@@ -114,6 +135,12 @@ export function ShellDesktop({ children }: { children: React.ReactNode }) {
           </View>
         </View>
         <View style={{ flex: 1 }}>{children}</View>
+        {ajuda ? <View testID="ajuda-atalhos" style={{ position: 'absolute', top: 70, right: 20, width: 380, maxWidth: '92%', backgroundColor: t.card, borderWidth: 1, borderColor: t.border, borderRadius: 14, padding: 16, gap: 8, zIndex: 50 } as any}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={{ flex: 1, color: t.fg, fontWeight: '800', fontSize: 16 }}>Atalhos de teclado</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Fechar atalhos" testID="fechar-atalhos" onPress={() => setAjuda(false)} hitSlop={10}><Ionicons name="close" size={22} color={t.fg} /></Pressable></View>
+          {LISTA_ATALHOS.map((x) => <View key={x.teclas} style={{ flexDirection: 'row', gap: 10 }}><Text style={{ width: 130, color: t.primary, fontWeight: '800', fontSize: 13 }}>{x.teclas}</Text><Text style={{ flex: 1, color: t.fg, fontSize: 13 }}>{x.descricao}</Text></View>)}
+          <Text style={{ color: t.muted, fontSize: 12 }}>As teclas simples não funcionam enquanto você digita em um campo.</Text>
+        </View> : null}
         {aberto ? <Pressable accessibilityLabel="Fechar menu suspenso" onPress={() => setAberto(null)} style={{ position: 'absolute', top: 60, left: 0, right: 0, bottom: 0, zIndex: 10 } as any} /> : null}
       </View>
     </View>
