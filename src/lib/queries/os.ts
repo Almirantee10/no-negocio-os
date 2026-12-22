@@ -72,8 +72,8 @@ export function useTiposECategorias() {
   return useQuery({
     queryKey: ['tipos-cat', empresa?.id], enabled: !!empresa, staleTime: 60_000,
     queryFn: async () => {
-      const [t, c] = await Promise.all([supabase.from('tipos_atendimento').select('id,nome').eq('ativo', true).order('nome'), supabase.from('categorias_servico').select('id,nome').eq('ativo', true).order('nome')]);
-      return { tipos: (t.data ?? []) as { id: string; nome: string }[], categorias: (c.data ?? []) as { id: string; nome: string }[] };
+      const [t, c, sv] = await Promise.all([supabase.from('tipos_atendimento').select('id,nome,segmentos').eq('ativo', true).order('ordem').order('nome'), supabase.from('categorias_servico').select('id,nome,segmentos').eq('ativo', true).order('ordem').order('nome'), supabase.from('servicos_catalogo').select('id,nome,descricao,categoria_id,tipos_ids,valor_padrao,unidade,garantia_dias,segmentos').eq('ativo', true).order('ordem').order('nome')]);
+      return { tipos: (t.data ?? []) as { id: string; nome: string; segmentos: string[] }[], categorias: (c.data ?? []) as { id: string; nome: string; segmentos: string[] }[], servicos: (sv.data ?? []) as { id: string; nome: string; descricao: string | null; categoria_id: string; tipos_ids: string[]; valor_padrao: number; unidade: string; garantia_dias: number; segmentos: string[] }[] };
     },
   });
 }

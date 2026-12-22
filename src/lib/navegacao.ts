@@ -25,6 +25,7 @@ export const ITENS_NAV: ItemNav[] = [
 
   { id: 'tipos', nome: 'Tipos de atendimento', icone: 'pricetags-outline', rota: '/cadastros/tipos', categoria: 'Cadastros', perm: 'config.editar' },
   { id: 'categorias', nome: 'Categorias de serviço', icone: 'albums-outline', rota: '/cadastros/tipos?aba=categorias', categoria: 'Cadastros', perm: 'config.editar' },
+  { id: 'servicos-cat', nome: 'Serviços específicos', icone: 'construct-outline', rota: '/cadastros/servicos', categoria: 'Cadastros', perm: 'catalogo.gerenciar' },
   { id: 'checklists', nome: 'Modelos de checklist', icone: 'checkbox-outline', rota: '/cadastros/checklists', categoria: 'Cadastros', perm: 'config.editar', segmentos: ['interna'] },
 
   { id: 'negocio', nome: 'Meu negócio', icone: 'storefront-outline', rota: '/negocio', categoria: 'Configurações', perm: 'config.editar' },

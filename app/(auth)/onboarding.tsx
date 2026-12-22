@@ -8,6 +8,8 @@ import { ContatosExtras } from '../../src/components/ContatosExtras';
 import type { ContatoExtra } from '../../src/lib/schemas/contatos';
 import { SeletorTipoNegocio } from '../../src/components/SeletorTipoNegocio';
 import { segmentoInicial } from '../../src/lib/solucoes';
+import { categoriasSugeridas } from '../../src/lib/sugestoes';
+import { provisionarCatalogo } from '../../src/lib/queries/catalogoServicos';
 import { validaTipos, type TipoNegocio } from '../../src/lib/tiposNegocio';
 import { Botao, Campo, Chip, Erro, Texto, Tela, Titulo } from '../../src/components/ui';
 
@@ -15,6 +17,8 @@ export default function Onboarding() {
   const { recarregar, sair, session } = useSessao(); const inicial = segmentoInicial(session?.user.user_metadata?.tipo_negocio_inicial);
   const [f, setF] = useState<Record<string, string>>({ nome: '', responsavel: '', doc: '', whatsapp: '', email: '', segmento: '', qtd_funcionarios: '', chave_pix: '', garantia_padrao: '90 dias de garantia sobre o serviço executado, conforme o Código de Defesa do Consumidor.' });
   const [tipos, setTipos] = useState<TipoNegocio[]>(inicial ? [inicial] : []);
+  const [fora, setFora] = useState<string[]>([]); // categorias sugeridas que o cliente desmarcou
+  const sugeridas = categoriasSugeridas(tipos); const escolhidas = sugeridas.filter((c) => !fora.includes(c));
   const [contatos, setContatos] = useState<ContatoExtra[]>([]);
   const [erros, setErros] = useState<Record<string, string>>({}); const [erro, setErro] = useState<string | null>(null); const [carregando, setCarregando] = useState(false);
   const set = (k: string) => (v: string) => setF((o) => ({ ...o, [k]: v }));
@@ -31,6 +35,7 @@ export default function Onboarding() {
     if (r.data.contatos.length) await supabase.from('empresas').update({ contatos: r.data.contatos }).eq('id', id as string);
     const cats = categoriasPorSegmento(r.data.segmento).map((nome) => ({ empresa_id: id as string, nome }));
     await supabase.from('categorias_servico').upsert(cats, { onConflict: 'empresa_id,nome', ignoreDuplicates: true });
+    try { await provisionarCatalogo(id as string, tipos, escolhidas); } catch { /* o dono ajusta depois em Cadastros */ }
     await recarregar(); setCarregando(false);
   }
   return (
@@ -42,6 +47,13 @@ export default function Onboarding() {
       <Texto style={{ fontWeight: '800', fontSize: 18 }}>Qual é o seu tipo de negócio?</Texto>
       <Texto muted>{inicial ? 'Já deixamos marcado o que você escolheu no site. Pode alterar ou somar outros tipos.' : 'Escolha um ou mais.'} Você também pode mudar depois em Meu negócio.</Texto>
       <SeletorTipoNegocio valor={tipos} onChange={setTipos} />
+      {sugeridas.length ? <>
+        <Texto style={{ fontWeight: '800', fontSize: 18 }}>Quais categorias representam sua atividade?</Texto>
+        <Texto muted>Já deixamos tipos de atendimento, categorias e serviços sugeridos. Desmarque o que não faz parte do seu trabalho; tudo pode ser editado depois.</Texto>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }} testID="categorias-sugeridas">
+          {sugeridas.map((c) => <Chip key={c} rotulo={c} ativo={!fora.includes(c)} onPress={() => setFora((o) => (o.includes(c) ? o.filter((x) => x !== c) : [...o, c]))} />)}
+        </View>
+      </> : null}
       <Texto>Ramo de atuação</Texto>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {SEGMENTOS.map((s) => <Chip key={s.id} rotulo={s.nome} ativo={f.segmento === s.id} onPress={() => set('segmento')(s.id)} />)}
