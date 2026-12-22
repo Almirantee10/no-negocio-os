@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Image, Platform, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { provisionarCatalogo } from '../../src/lib/queries/catalogoServicos';
 import { supabase } from '../../src/lib/supabase';
 import * as ImagePicker from 'expo-image-picker';
 import { useSessao } from '../../src/lib/queries/sessao';
@@ -70,9 +71,9 @@ function Dados() {
 }
 
 function Segmento() {
-  const { empresa } = useSessao(); const m = useNegocioMut(); const [sel, setSel] = useState<TipoNegocio[]>(tiposDaEmpresa(empresa));
+  const { empresa } = useSessao(); const qc = useQueryClient(); const m = useNegocioMut(); const [sel, setSel] = useState<TipoNegocio[]>(tiposDaEmpresa(empresa));
   const [erro, setErro] = useState<string | null>(null); const [ok, setOk] = useState<string | null>(null);
-  async function salvar() { setErro(null); setOk(null); const e = validaTipos(sel); if (e) return setErro(e); try { await m.salvarEmpresa.mutateAsync({ tipos_negocio: sel }); setOk('Segmento de atuação salvo. As O.S. já abertas mantêm o tipo em que foram criadas.'); } catch (x: any) { setErro(x.message); } }
+  async function salvar() { setErro(null); setOk(null); const e = validaTipos(sel); if (e) return setErro(e); try { await m.salvarEmpresa.mutateAsync({ tipos_negocio: sel }); await provisionarCatalogo(empresa!.id, sel); await qc.invalidateQueries(); setOk('Segmento de atuação salvo. As O.S. já abertas mantêm o tipo em que foram criadas.'); } catch (x: any) { setErro(x.message); } }
   return (
     <View style={{ gap: 10 }}>
       <Texto muted>Escolha os tipos de atendimento que a sua empresa faz. Cada tipo tem os seus próprios campos e etapas.</Texto>

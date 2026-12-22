@@ -22,6 +22,7 @@ import { AntesDepois, FotosFase } from './FotosFase';
 import { Seletor } from './Seletor';
 import { usaHorasKm } from '../lib/tiposNegocio';
 import { RecebimentoInterno } from './RecebimentoInterno';
+import { Diagnostico } from './Diagnostico';
 import { DeslocamentoKm, EditorHoras, EditorPausa, OPCOES_HORAS, fmtHoras } from './HorasKm';
 import { Stepper } from './Stepper';
 import { Botao, Campo, Cartao, Chip, Erro, Sucesso, Texto, Titulo } from './ui';
@@ -214,6 +215,7 @@ export function FluxoAtendimento(p: Props) {
 
       {etapa === 4 ? <>
         <Titulo>4. Diagnóstico e execução</Titulo>
+        {os.tipo_negocio === 'interna' ? <Diagnostico os={os as any} cliente={os.clientes.nome} editavel={os.status !== 'concluida' && os.status !== 'cancelada'} /> : null}
         <Texto muted>Preencha por texto. O preenchimento por áudio com IA ainda não está ativo.</Texto>
         <Campo rotulo="Defeito encontrado" value={campos.defeito} onChangeText={(v) => editar({ defeito: v })} multiline testID="f-defeito" />
         <Campo rotulo="Diagnóstico técnico *" value={campos.diagnostico} onChangeText={(v) => editar({ diagnostico: v })} multiline testID="f-diagnostico" />

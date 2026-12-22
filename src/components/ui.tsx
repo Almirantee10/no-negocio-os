@@ -72,10 +72,10 @@ export function Cartao({ children, onPress, style, testID }: { testID?: string; 
   return onPress ? <Pressable testID={testID} onPress={onPress} style={[base, style]}>{children}</Pressable> : <View testID={testID} style={[base, style]}>{children}</View>;
 }
 
-export function Chip({ rotulo, ativo, onPress }: { rotulo: string; ativo?: boolean; onPress?: () => void }) {
+export function Chip({ rotulo, ativo, onPress, testID }: { rotulo: string; ativo?: boolean; onPress?: () => void; testID?: string }) {
   const t = useTheme();
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ selected: !!ativo }} accessibilityLabel={rotulo} onPress={onPress} style={({ pressed }) => ({ paddingVertical: 10, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1.5, opacity: pressed ? 0.8 : 1,
+    <Pressable testID={testID} accessibilityRole="button" accessibilityState={{ selected: !!ativo }} accessibilityLabel={rotulo} onPress={onPress} style={({ pressed }) => ({ paddingVertical: 10, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1.5, opacity: pressed ? 0.8 : 1,
       borderColor: ativo ? t.primary : t.border, backgroundColor: ativo ? t.primary : 'transparent' })}>
       <Text style={{ color: ativo ? t.onPrimary : t.fg, fontWeight: '600' }}>{rotulo}</Text>
     </Pressable>
