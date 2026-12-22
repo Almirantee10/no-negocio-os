@@ -1,38 +1,29 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSessao } from '../../src/lib/queries/sessao';
-import { supabase } from '../../src/lib/supabase';
 import { useTheme } from '../../src/lib/useTheme';
-import { GRUPOS } from '../../src/components/menuItens';
-import { Erro, Tela, Texto, Titulo } from '../../src/components/ui';
+import { useMenu } from '../../src/lib/useMenu';
+import { Tela, Texto, Titulo } from '../../src/components/ui';
 
 export default function Mais() {
-  const t = useTheme(); const { empresa, sair, pode, recarregar } = useSessao(); const [erro, setErro] = useState<string | null>(null); const [salvando, setSalvando] = useState(false);
-  async function alternarFotos() {
-    setErro(null); setSalvando(true);
-    const { error } = await supabase.from('empresas').update({ fotos_obrigatorias: !empresa?.fotos_obrigatorias }).eq('id', empresa!.id);
-    if (error) setErro('Não foi possível salvar a configuração.'); else await recarregar();
-    setSalvando(false);
-  }
+  const t = useTheme(); const { empresa, sair } = useSessao(); const { grupos } = useMenu();
   return (
     <Tela>
       <Titulo>Mais</Titulo><Texto muted>{empresa?.nome}</Texto>
-      {GRUPOS.map((g) => { const itens = g.itens.filter((i) => !i.perm || pode(i.perm)); if (!itens.length) return null; return (
-        <View key={g.g} style={{ gap: 6 }}>
-          <Text style={{ color: t.muted, fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', marginTop: 8 }}>{g.g}</Text>
+      {grupos.map((g) => (
+        <View key={g.categoria} style={{ gap: 6 }}>
+          <Text style={{ color: t.muted, fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', marginTop: 8 }}>{g.categoria}</Text>
           <View style={{ borderRadius: 14, borderWidth: 1, borderColor: t.border, overflow: 'hidden' }}>
-            {itens.map((i, n) => (
-              <Pressable key={i.t} accessibilityRole="button" accessibilityLabel={i.t} disabled={salvando} onPress={() => i.acao === 'sair' ? sair() : i.acao === 'fotos' ? alternarFotos() : router.push(i.r as any)}
+            {g.itens.map((i, n) => (
+              <Pressable key={i.id} accessibilityRole="button" accessibilityLabel={i.nome} onPress={() => (i.acao === 'sair' ? sair() : i.rota && router.push(i.rota as any))}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, minHeight: 52, borderTopWidth: n ? 1 : 0, borderTopColor: t.border }}>
-                <Ionicons name={i.i} size={22} color={i.acao === 'sair' ? t.danger : t.primary} />
-                <Text style={{ flex: 1, color: i.acao === 'sair' ? t.danger : t.fg, fontSize: 16, fontWeight: '600' }}>{i.t}</Text>
-                {i.acao === 'fotos' ? <Text style={{ color: empresa?.fotos_obrigatorias ? t.primary : t.muted, fontWeight: '700' }}>{empresa?.fotos_obrigatorias ? 'Ligado' : 'Desligado'}</Text> : i.acao ? null : <Ionicons name="chevron-forward" size={18} color={t.muted} />}
+                <Ionicons name={i.icone as any} size={22} color={i.acao === 'sair' ? t.danger : t.primary} />
+                <Text style={{ flex: 1, color: i.acao === 'sair' ? t.danger : t.fg, fontSize: 16, fontWeight: '600' }}>{i.nome}</Text>
               </Pressable>))}
           </View>
-        </View>); })}
-      {erro ? <Erro mensagem={erro} /> : null}
+        </View>))}
     </Tela>
   );
 }

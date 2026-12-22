@@ -1,20 +1,23 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { router, usePathname } from 'expo-router';
+import { router, useGlobalSearchParams, usePathname } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 import { useSessao } from '../lib/queries/sessao';
-import { useNotificacoes, useModoApp } from '../lib/queries/equipe';
+import { useNotificacoes } from '../lib/queries/equipe';
+import { useMenu } from '../lib/useMenu';
+import { itemAtivo } from '../lib/navegacao';
 import { useTheme } from '../lib/useTheme';
 import { useLayout } from '../lib/useLayout';
 import { definirTemaLocal, useTemaLocal, useMarca } from '../lib/marca';
-import { GRUPOS } from './menuItens';
 import { ACOES } from './CriacaoRapida';
 
 // Estrutura do computador (>= 1024 px): menu lateral fixo e recolhível, cabeçalho com busca, ações rápidas, notificações e tema.
 export function ShellDesktop({ children }: { children: React.ReactNode }) {
-  const t = useTheme(); const L = useLayout(); const { empresa, pode, sair, session } = useSessao(); const { modo } = useModoApp(); const pathname = usePathname();
+  const t = useTheme(); const L = useLayout(); const { empresa, pode, sair, session } = useSessao(); const { grupos } = useMenu(); const pathname = usePathname(); const params = useGlobalSearchParams() as any;
+  const [fechados, setFechados] = useState<string[]>(() => { try { return JSON.parse((globalThis as any).localStorage?.getItem('menu_fechados') ?? '[]'); } catch { return []; } });
+  const alternaGrupo = (g: string) => setFechados((l) => { const n = l.includes(g) ? l.filter((x) => x !== g) : [...l, g]; try { (globalThis as any).localStorage?.setItem('menu_fechados', JSON.stringify(n)); } catch { /* sem armazenamento */ } return n; });
   const [recolhido, setRecolhido] = useState(false); const [aberto, setAberto] = useState<null | 'criar' | 'notif' | 'busca'>(null); const [busca, setBusca] = useState('');
   const n = useNotificacoes(); const novas = (n.data ?? []).filter((x) => !x.lida);
   const tl = useTemaLocal(); const m = useMarca(); const escuro = tl ? tl === 'escuro' : m.tema === 'escuro' || (!m.tema && t.bg === '#000000');
@@ -27,9 +30,8 @@ export function ShellDesktop({ children }: { children: React.ReactNode }) {
     ]);
     return { clientes: (c.data ?? []) as { id: string; nome: string }[], os: (o.data ?? []) as any[] };
   } });
-  const ativo = (r?: string) => !!r && (r === '/' ? pathname === '/' : pathname.startsWith(r.split('?')[0]));
   const item = (key: string, rotulo: string, icone: any, onPress: () => void, sel?: boolean, cor?: string) => (
-    <Pressable key={key} accessibilityRole="button" accessibilityLabel={rotulo} onPress={onPress} {...({ title: rotulo } as any)}
+    <Pressable key={key} accessibilityRole="button" accessibilityLabel={rotulo} testID={`menu-${key}`} onPress={onPress} {...({ title: rotulo } as any)}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: recolhido ? 0 : 12, justifyContent: recolhido ? 'center' : 'flex-start', minHeight: 42, borderRadius: 10, backgroundColor: sel ? t.primary : 'transparent' }}>
       <Ionicons name={icone} size={20} color={sel ? t.onPrimary : cor ?? t.fg} />
       {recolhido ? null : <Text numberOfLines={1} style={{ color: sel ? t.onPrimary : cor ?? t.fg, fontWeight: sel ? '800' : '600', fontSize: 15, flex: 1 }}>{rotulo}</Text>}
@@ -37,17 +39,20 @@ export function ShellDesktop({ children }: { children: React.ReactNode }) {
   const acoes = ACOES.filter((a) => !a.perm || pode(a.perm));
   return (
     <View style={{ flex: 1, flexDirection: 'row', backgroundColor: t.bg }} testID="shell-desktop">
-      <View style={{ width: larg, borderRightWidth: 1, borderRightColor: t.border, backgroundColor: t.card, paddingVertical: 14 }} testID="sidebar">
+      <View style={{ width: larg, height: '100%', borderRightWidth: 1, borderRightColor: t.border, backgroundColor: t.card, paddingVertical: 14 }} testID="sidebar">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: recolhido ? 0 : 14, justifyContent: recolhido ? 'center' : 'flex-start', paddingBottom: 12 }}>
           <View style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="construct" size={21} color={t.onPrimary} /></View>
           {recolhido ? null : <View style={{ flex: 1 }}><Text style={{ color: t.fg, fontWeight: '800', fontSize: 15 }}>NO NEGÓCIO O.S.</Text><Text numberOfLines={1} style={{ color: t.muted, fontSize: 12 }}>{empresa?.nome}</Text></View>}
         </View>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 10, gap: 2, paddingBottom: 10 }}>
-          {item('inicio', 'Início', 'speedometer-outline', () => ir('/'), ativo('/'))}
-          {GRUPOS.filter((g) => !(modo === 'meu' && g.g === 'Gestão')).map((g) => { const itens = g.itens.filter((i) => (!i.perm || pode(i.perm)) && !(modo === 'meu' && i.gestao) && i.acao !== 'sair'); if (!itens.length) return null; return (
-            <View key={g.g} style={{ marginTop: 10, gap: 2 }}>
-              {recolhido ? <View style={{ height: 1, backgroundColor: t.border, marginVertical: 4 }} /> : <Text style={{ color: t.muted, fontSize: 11, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', paddingHorizontal: 12, marginBottom: 2 }}>{g.g}</Text>}
-              {itens.map((i) => item(i.t, i.t, i.i, () => i.r && ir(i.r), ativo(i.r)))}
+        <ScrollView style={{ flex: 1, minHeight: 0 }} showsVerticalScrollIndicator contentContainerStyle={{ paddingHorizontal: 10, gap: 2, paddingBottom: 10 }}>
+          {grupos.filter((g) => g.itens.some((i) => i.acao !== 'sair')).map((g) => { const itens = g.itens.filter((i) => i.acao !== 'sair'); const fechado = !recolhido && fechados.includes(g.categoria) && !itens.some((i) => itemAtivo(i, pathname, params)); return (
+            <View key={g.categoria} style={{ marginTop: 8, gap: 2 }} testID={`grupo-${g.categoria}`}>
+              {recolhido ? <View style={{ height: 1, backgroundColor: t.border, marginVertical: 4 }} /> : (
+                <Pressable accessibilityRole="button" accessibilityLabel={`${fechado ? 'Expandir' : 'Recolher'} ${g.categoria}`} testID={`alternar-${g.categoria}`} onPress={() => alternaGrupo(g.categoria)} style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, minHeight: 30 }}>
+                  <Text style={{ flex: 1, color: t.muted, fontSize: 11, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase' }}>{g.categoria}</Text>
+                  <Ionicons name={fechado ? 'chevron-down' : 'chevron-up'} size={14} color={t.muted} />
+                </Pressable>)}
+              {fechado ? null : itens.map((i) => item(i.id, i.nome, i.icone, () => i.rota && ir(i.rota), itemAtivo(i, pathname, params)))}
             </View>); })}
         </ScrollView>
         <View style={{ paddingHorizontal: 10, gap: 2 }}>

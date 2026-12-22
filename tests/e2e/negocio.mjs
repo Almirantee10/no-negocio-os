@@ -21,11 +21,11 @@ try {
   check((await page.getByTestId('neg-razao').inputValue()).includes('Refrigeração LTDA'), 'dados persistem após recarregar');
 
   // identidade visual
-  await page.getByRole('button', { name: 'Identidade visual' }).click();
+  await page.getByRole('button', { name: 'Identidade visual', exact: true }).click();
   await page.getByTestId('cor-principal').fill('#zzz'); await page.getByTestId('visual-salvar').click(); check(await msg(/Cor principal inválida/), 'cor inválida recusada');
   await page.getByTestId('cor-principal').fill('#2563EB'); await page.getByTestId('neg-nome-comercial').fill('Frio Bom Climatização');
   await page.getByRole('button', { name: 'Escuro' }).click(); await page.getByTestId('visual-salvar').click(); check(await msg(/Identidade visual salva/), 'identidade visual salva');
-  await page.reload(); await page.getByRole('button', { name: 'Identidade visual' }).waitFor({ timeout: 20000 }); await page.getByRole('button', { name: 'Identidade visual' }).click();
+  await page.reload(); await page.getByRole('button', { name: 'Identidade visual', exact: true }).waitFor({ timeout: 20000 }); await page.getByRole('button', { name: 'Identidade visual', exact: true }).click();
   check((await page.getByTestId('cor-principal').inputValue()).toUpperCase() === '#2563EB', 'cor persiste após recarregar');
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor); check(!!bg, 'tema aplicado (' + bg + ')');
 

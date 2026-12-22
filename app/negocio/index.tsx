@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Image, Platform, Text, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../../src/lib/supabase';
 import * as ImagePicker from 'expo-image-picker';
@@ -212,13 +212,15 @@ function Documentos() {
 }
 
 export default function MeuNegocio() {
-  const { pode } = useSessao(); const [aba, setAba] = useState<'dados' | 'segmento' | 'visual' | 'pagamento' | 'documentos'>('dados');
+  const { pode } = useSessao(); const { aba: abaParam } = useLocalSearchParams<{ aba?: string }>(); type Aba = 'dados' | 'segmento' | 'visual' | 'pagamento' | 'documentos';
+  const valida = (v?: string): Aba => (['dados', 'segmento', 'visual', 'pagamento', 'documentos'].includes(v ?? '') ? (v as Aba) : 'dados');
+  const [aba, setAba] = useState<Aba>(valida(abaParam)); useEffect(() => { setAba(valida(abaParam)); }, [abaParam]);
   if (!pode('config.editar')) return <Tela><Cabecalho titulo="Meu negócio" /><Erro mensagem="Somente o proprietário pode alterar os dados do negócio." /></Tela>;
   return (
     <Tela>
       <Cabecalho titulo="Meu negócio" />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {([['dados', 'Dados cadastrais'], ['segmento', 'Segmento de atuação'], ['visual', 'Identidade visual'], ['pagamento', 'Dados para pagamento'], ['documentos', 'Documentos']] as const).map(([id, n]) => <Chip key={id} rotulo={n} ativo={aba === id} onPress={() => setAba(id)} />)}
+        {([['dados', 'Dados cadastrais'], ['segmento', 'Segmento de atuação'], ['visual', 'Identidade visual'], ['pagamento', 'Dados para pagamento'], ['documentos', 'Documentos']] as const).map(([id, n]) => <Chip key={id} rotulo={n} ativo={aba === id} onPress={() => { setAba(id); router.setParams({ aba: id === 'dados' ? undefined : id } as any); }} />)}
       </View>
       {aba === 'dados' ? <Dados /> : aba === 'segmento' ? <Segmento /> : aba === 'visual' ? <Visual /> : aba === 'pagamento' ? <Pagamento /> : <Documentos />}
       <Cartao><Texto style={{ fontWeight: '700' }}>Mais configurações</Texto>

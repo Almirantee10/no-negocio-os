@@ -20,9 +20,14 @@ export function SessaoProvider({ children }: { children: React.ReactNode }) {
 
   const carregarEmpresa = useCallback(async (s: Session | null) => {
     if (!s) { setEmpresa(null); setPapel(null); setPermissoes(new Set()); definirMarca({}); return; }
-    const { data: m } = await supabase.from('membros').select('papel, permissoes_extra, empresas(*)').eq('user_id', s.user.id).eq('ativo', true).limit(1).maybeSingle();
+    // Falha de rede/renovação de sessão NÃO pode zerar empresa e permissões (o menu sumiria até a próxima recarga).
+    const q1 = await supabase.from('membros').select('papel, permissoes_extra, empresas(*)').eq('user_id', s.user.id).eq('ativo', true).limit(1).maybeSingle();
+    if (q1.error) return;
+    const m = q1.data;
     if (!m) { setEmpresa(null); setPapel(null); setPermissoes(new Set()); return; }
-    const { data: base } = await supabase.from('permissoes_papel').select('chave').eq('papel', m.papel);
+    const q2 = await supabase.from('permissoes_papel').select('chave').eq('papel', m.papel);
+    if (q2.error) return;
+    const base = q2.data;
     const set = new Set((base ?? []).map((r) => r.chave as string));
     for (const [k, v] of Object.entries((m.permissoes_extra ?? {}) as Record<string, boolean>)) { if (v) set.add(k); else set.delete(k); }
     const emp = m.empresas as unknown as Empresa & { cor_primaria?: string | null; cor_secundaria?: string | null; tema_preferido?: 'claro' | 'escuro' | null }; definirMarca({ primaria: emp.cor_primaria, secundaria: emp.cor_secundaria, tema: emp.tema_preferido });
@@ -32,7 +37,7 @@ export function SessaoProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let vivo = true;
     supabase.auth.getSession().then(async ({ data }) => { if (!vivo) return; setSession(data.session); await carregarEmpresa(data.session); if (vivo) setCarregando(false); });
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => { setSession(s); void carregarEmpresa(s); });
+    const { data: sub } = supabase.auth.onAuthStateChange((e, s) => { setSession(s); if (e !== 'TOKEN_REFRESHED') void carregarEmpresa(s); });
     return () => { vivo = false; sub.subscription.unsubscribe(); };
   }, [carregarEmpresa]);
 
