@@ -7,6 +7,7 @@ import { whatsappLink } from '../lib/schemas/cliente';
 import { Botao, Campo, Cartao, Carregando, Chip, Erro, Sucesso, Texto, Titulo } from './ui';
 import { Seletor } from './Seletor';
 import { AssinaturaCanvas } from './AssinaturaCanvas';
+import { EtiquetaAparelho } from './EtiquetaAparelho';
 import { AcoesPdf } from './AcoesPdf';
 
 type OsRec = { id: string; status: string; clientes: { nome: string; whatsapp: string | null } };
@@ -62,6 +63,7 @@ export function RecebimentoInterno({ os, empresaNome, equipamento, editavel }: {
           {editavel ? <AssinaturaCanvas titulo="Assinatura do cliente na entrada" assinada={!!rec.data.assinatura_path} carregando={assinar.isPending} onSalvar={(svg) => { setErro(null); assinar.mutate(svg, { onSuccess: () => setOk('Assinatura da entrada salva.'), onError: (x: any) => setErro(x.message) }); }} /> : null}
           <AcoesPdf tipo="entrada" id={os.id} rotulo={`Recibo de entrada - ${rec.data.protocolo}`} whatsapp={os.clientes.whatsapp} cliente={os.clientes.nome} numero={rec.data.protocolo} empresa={empresaNome} />
         </Cartao> : null}
+        {rec.data ? <EtiquetaAparelho osId={os.id} /> : null}
       </> : null}
     </View>
   );

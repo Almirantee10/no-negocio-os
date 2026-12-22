@@ -9,6 +9,12 @@ export async function gerarPdf(tipo: TipoPdf, id: string): Promise<{ url: string
   if (error || !data?.url) throw new Error('Não foi possível gerar o PDF. Tente novamente.');
   return { url: data.url as string, nome: data.nome as string };
 }
+// Etiqueta do aparelho (80 x 50 mm) com QR que abre a O.S. no sistema.
+export async function gerarEtiqueta(osId: string, base: string): Promise<{ url: string; nome: string }> {
+  const { data, error } = await supabase.functions.invoke('etiqueta', { body: { id: osId, base } });
+  if (error || !data?.url) throw new Error('Não foi possível gerar a etiqueta. Tente novamente.');
+  return { url: data.url as string, nome: data.nome as string };
+}
 export const textoWhatsapp = (rotulo: string, url: string) => `${rotulo}\n${url}\n(o link expira em 10 minutos)`;
 
 export type ResultadoEnvio = 'compartilhado' | 'baixado_e_aberto' | 'cancelado';

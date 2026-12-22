@@ -39,4 +39,10 @@ try {
   const buf = Buffer.from(await (await fetch(j.url)).arrayBuffer()); check(buf.subarray(0, 4).toString() === '%PDF', `arquivo é PDF válido (${buf.length} bytes)`); (await import('fs')).writeFileSync('/tmp/entrada.pdf', buf);
   await page.getByTestId('rec-acessorios').fill('carregador, capa e cabo'); await page.getByTestId('rec-salvar').click(); await page.getByText(/Recebimento atualizado|atualizado/i).first().waitFor({ timeout: 10000 }).catch(() => {});
   await page.reload(); await page.getByTestId('recibo-entrada').waitFor({ timeout: 15000 }); check(await page.getByTestId('entrada-assinada').count() === 0, 'mudar o recebimento depois da assinatura exige nova assinatura');
+  // Etiqueta com QR
+  await page.getByTestId('etiqueta').waitFor({ timeout: 15000 });
+  const re = page.waitForResponse((r) => r.url().includes('/functions/v1/etiqueta') && r.request().method() === 'POST', { timeout: 40000 });
+  await page.getByTestId('etiqueta-baixar').click(); const rr = await re; check(rr.status() === 200, 'etiqueta gerada');
+  const je = await rr.json(); check(/etiqueta-REC-\d{4}-\d{5}\.pdf/.test(je.nome), 'nome do arquivo: ' + je.nome);
+  const be = Buffer.from(await (await fetch(je.url)).arrayBuffer()); check(be.subarray(0, 4).toString() === '%PDF', `etiqueta é PDF válido (${be.length} bytes)`); (await import('fs')).writeFileSync('/tmp/etiqueta.pdf', be);
 } finally { await browser.close(); }
