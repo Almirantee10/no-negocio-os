@@ -1,0 +1,4 @@
+-- Aplicada no projeto remoto via MCP (apply_migration 0027_permissoes_finas_auditoria).
+-- Novas permissões individuais: desconto.conceder, os.cancelar, horas.editar (aplicadas por trigger/função no servidor).
+-- Novas colunas de autoria: ordens_servico.desconto_por, ordens_servico.finalizado_por, orcamentos.desconto_por.
+-- Triggers t_os_perm_finas / t_orc_perm_finas; core.pode_editar_horas considera horas.editar; equipe_salvar aceita as novas chaves.

@@ -1,3 +1,4 @@
+import { useSessao } from '../lib/queries/sessao';
 import React, { useState } from 'react';
 import { router } from 'expo-router';
 import { CampoCliente } from './CampoCliente';
@@ -9,6 +10,7 @@ import { Botao, Campo, Cartao, Erro, Texto } from './ui';
 const dataEm = (dias: number) => new Date(Date.now() + dias * 86400000).toISOString().slice(0, 10);
 
 export function FormOrcamento({ inicial, clienteInicial }: { inicial?: any; clienteInicial?: { id: string; nome: string } | null }) {
+  const { pode } = useSessao();
   const [cliente, setCliente] = useState<{ id: string; nome: string } | null>(clienteInicial ?? (inicial ? { id: inicial.orc.clientes.id, nome: inicial.orc.clientes.nome } : null));
   const o = inicial?.orc;
   const [descricao, setDescricao] = useState(o?.descricao ?? ''); const [validade, setValidade] = useState(o?.validade ?? dataEm(15));
@@ -32,7 +34,7 @@ export function FormOrcamento({ inicial, clienteInicial }: { inicial?: any; clie
       <CampoCliente valor={cliente} onChange={setCliente} />
       <Campo rotulo="Descrição do serviço" value={descricao} onChangeText={setDescricao} multiline testID="orc-desc" />
       <SeletorItens itens={itens} onChange={setItens} />
-      <Campo rotulo="Desconto (R$)" value={desconto} onChangeText={setDesconto} keyboardType="decimal-pad" />
+      {pode('desconto.conceder') ? <Campo rotulo="Desconto (R$)" value={desconto} onChangeText={setDesconto} keyboardType="decimal-pad" /> : null}
       <Cartao><Texto muted>Subtotal: {formatBRL(t.subtotal)}</Texto><Texto style={{ fontWeight: '800', fontSize: 20 }}>Total: {formatBRL(t.total)}</Texto></Cartao>
       <Campo rotulo="Validade (AAAA-MM-DD)" value={validade} onChangeText={setValidade} />
       <Campo rotulo="Prazo de execução" value={prazo} onChangeText={setPrazo} />

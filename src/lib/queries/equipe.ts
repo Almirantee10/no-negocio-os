@@ -13,6 +13,7 @@ export const PERMISSOES_TECNICO: [string, string][] = [
   ['os.criar', 'Criar O.S.'], ['os.ver_todas', 'Ver ordens de outros técnicos'], ['cliente.gerenciar', 'Cadastrar e editar clientes'],
   ['financeiro.ver', 'Ver valores e financeiro'], ['financeiro.editar', 'Registrar recebimentos'], ['orcamento.aprovar', 'Aprovar orçamentos'],
   ['catalogo.gerenciar', 'Gerenciar produtos e serviços'], ['relatorios.ver', 'Ver relatórios da equipe'],
+  ['desconto.conceder', 'Conceder descontos'], ['os.cancelar', 'Cancelar atendimentos'], ['horas.editar', 'Editar horas trabalhadas'],
 ];
 
 export function useEquipe() {
