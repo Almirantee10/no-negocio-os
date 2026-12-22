@@ -2,11 +2,13 @@ import React, { useState } from 'react';
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { useSessao } from '../../src/lib/queries/sessao';
-import { useDashboard } from '../../src/lib/queries/dashboard';
+import { useDashboard, useIndicadoresAssistencia } from '../../src/lib/queries/dashboard';
 import { formatBRL } from '../../src/lib/money';
 import { somaDias, ymd } from '../../src/lib/agenda';
 import { useMeuTrabalho, useModoApp, useNotificacoes } from '../../src/lib/queries/equipe';
 import { Botao, Cartao, Carregando, Chip, Erro, Grade, Tela, Texto, Titulo } from '../../src/components/ui';
+import { recursosDaEmpresa } from '../../src/lib/recursos';
+import { tiposDaEmpresa } from '../../src/lib/tiposNegocio';
 import { useLayout } from '../../src/lib/useLayout';
 
 const PERIODOS = [['hoje', 'Hoje'], ['7d', '7 dias'], ['mes', 'Este mês'], ['ano', 'Este ano']] as const;
@@ -30,7 +32,7 @@ function Barras({ dados }: { dados: { rotulo: string; a: number; b: number }[] }
 }
 
 function MeuTrabalhoPainel({ ini, fim }: { ini: string; fim: string }) {
-  const L = useLayout(); const minKpi = L.desktop ? 210 : 150; const m = useMeuTrabalho(ini, fim); const n = useNotificacoes();
+  const L = useLayout(); const minKpi = L.desktop ? 210 : 150; const m = useMeuTrabalho(ini, fim); const { empresa } = useSessao(); const rec = recursosDaEmpresa(tiposDaEmpresa(empresa)); const n = useNotificacoes();
   const novas = (n.data ?? []).filter((x) => !x.lida);
   return (
     <View style={{ gap: 10 }} testID="painel-meu-trabalho">
@@ -42,8 +44,8 @@ function MeuTrabalhoPainel({ ini, fim }: { ini: string; fim: string }) {
         <Kpi rotulo="Minhas pendências" valor={String(m.data.pendentes)} id="mt-pendentes" />
         <Kpi rotulo="Atrasadas" valor={String(m.data.atrasadas)} alerta={m.data.atrasadas > 0} />
         <Kpi rotulo="Finalizadas no período" valor={String(m.data.finalizadas)} id="mt-finalizadas" />
-        <Kpi rotulo="Horas trabalhadas" valor={`${String(m.data.horas).replace('.', ',')} h`} />
-        <Kpi rotulo="Km registrados" valor={`${String(m.data.km).replace('.', ',')} km`} />
+        {rec.horas ? <Kpi rotulo="Horas trabalhadas" valor={`${String(m.data.horas).replace('.', ',')} h`} /> : null}
+        {rec.km ? <Kpi rotulo="Km registrados" valor={`${String(m.data.km).replace('.', ',')} km`} /> : null}
         <Kpi rotulo="Meus orçamentos em aberto" valor={String(m.data.orcamentos_meus)} onPress={() => router.push('/orcamentos')} />
       </Grade>}
       <Cartao testID="notificacoes">
@@ -59,6 +61,7 @@ function MeuTrabalhoPainel({ ini, fim }: { ini: string; fim: string }) {
 export default function Inicio() {
   const { empresa, pode, sair } = useSessao(); const [per, setPer] = useState<string>('mes'); const [ini, fim] = intervalo(per);
   const { data: d, isLoading, error, refetch } = useDashboard(ini, fim);
+  const tiposEmp = tiposDaEmpresa(empresa); const ia = useIndicadoresAssistencia(ini, tiposEmp.includes('interna'));
   const L = useLayout(); const minKpi = L.desktop ? 210 : 150; const fin = d?.faturado !== undefined; const { modo, setModo, podeAlternar } = useModoApp();
   return (
     <Tela>
@@ -86,6 +89,18 @@ export default function Inicio() {
             <Kpi rotulo="Lucro estimado (caixa)" valor={formatBRL(d.lucro_estimado!)} />
           </> : null}
         </Grade>
+        {ia.data ? <Cartao testID="painel-assistencia">
+          <Texto style={{ fontWeight: '800' }}>Assistência técnica</Texto>
+          <Grade min={minKpi} gap={10}>
+            <Kpi rotulo="Equipamentos recebidos" valor={String(ia.data.recebidos)} onPress={() => router.push('/os')} id="ia-recebidos" />
+            <Kpi rotulo="Aguardando aprovação" valor={String(ia.data.aguardando_aprovacao)} />
+            <Kpi rotulo="Aguardando peças" valor={String(ia.data.aguardando_pecas)} />
+            <Kpi rotulo="Em reparo" valor={String(ia.data.em_reparo)} />
+            <Kpi rotulo="Prontos para retirada" valor={String(ia.data.prontos)} id="ia-prontos" />
+            <Kpi rotulo="Entregues no período" valor={String(ia.data.entregues)} />
+            <Kpi rotulo="Prazos vencidos" valor={String(ia.data.atrasados)} alerta={ia.data.atrasados > 0} />
+          </Grade>
+        </Cartao> : null}
         <Grade min={L.desktop ? 440 : 300} gap={12}>
         {fin && d.por_mes ? <Cartao>
           <Texto style={{ fontWeight: '800' }}>Receitas × despesas (6 meses)</Texto>

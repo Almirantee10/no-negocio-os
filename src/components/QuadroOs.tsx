@@ -10,6 +10,8 @@ import { COLUNAS, ROTULO_MODALIDADE, ROTULO_STATUS_FIN, atrasada, colunaDoStatus
 import { formatDuracaoCurta, horasEfetivasSeg } from '../lib/fluxo';
 import { formatBRL } from '../lib/money';
 import { Erro, Sucesso } from './ui';
+import { colunaVisivel, rotuloColuna } from '../lib/recursos';
+import { tiposDaEmpresa } from '../lib/tiposNegocio';
 
 const LARG = 276;
 const web = Platform.OS === 'web';
@@ -41,6 +43,7 @@ function Cartao({ o, onMenu, onDrag }: { o: OsKanban; onMenu: () => void; onDrag
 }
 
 export function QuadroOs({ itens }: { itens: OsKanban[] }) {
+  const { empresa } = useSessao() as any; const tiposEmp = tiposDaEmpresa(empresa); const COLS = COLUNAS.filter((c) => colunaVisivel(c.id, tiposEmp) || itens.some((o) => colunaDoStatus(o.status) === c.id)).map((c) => ({ ...c, rotulo: rotuloColuna(c.id, c.rotulo, tiposEmp) }));
   const t = useTheme(); const mover = useMoverOs(); const [menu, setMenu] = useState<OsKanban | null>(null); const [msg, setMsg] = useState<{ tipo: string; texto: string } | null>(null); const [sobre, setSobre] = useState<string | null>(null);
   const porColuna = useMemo(() => { const m = Object.fromEntries(COLUNAS.map((c) => [c.id, [] as OsKanban[]])) as Record<ColunaId, OsKanban[]>; for (const o of itens) m[colunaDoStatus(o.status)].push(o); return m; }, [itens]);
   async function mandar(id: string, coluna: ColunaId) {
@@ -51,7 +54,7 @@ export function QuadroOs({ itens }: { itens: OsKanban[] }) {
     <View style={{ gap: 8 }}>
       {msg ? (msg.tipo === 'ok' ? <Sucesso mensagem={msg.texto} /> : <Erro mensagem={msg.texto} />) : null}
       <ScrollView horizontal testID="quadro" showsHorizontalScrollIndicator contentContainerStyle={{ gap: 10, paddingBottom: 12 }} snapToInterval={Platform.OS === 'web' ? undefined : LARG + 10} decelerationRate="fast">
-        {COLUNAS.map((c) => { const l = porColuna[c.id]; const soma = l.some((o) => o.total !== null) ? l.reduce((a, o) => a + (o.total ?? 0), 0) : null;
+        {COLS.map((c) => { const l = porColuna[c.id]; const soma = l.some((o) => o.total !== null) ? l.reduce((a, o) => a + (o.total ?? 0), 0) : null;
           const coluna = (
             <View key={c.id} testID={`coluna-${c.id}`} style={{ width: LARG, borderRadius: 14, borderWidth: 1.5, borderColor: sobre === c.id ? t.primary : t.border, padding: 8, gap: 8, alignSelf: 'stretch', minHeight: 140 }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -66,7 +69,7 @@ export function QuadroOs({ itens }: { itens: OsKanban[] }) {
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }} onPress={() => setMenu(null)}>
           <Pressable testID="menu-mover" style={{ backgroundColor: t.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 16, gap: 4, maxHeight: '80%' }} onPress={() => {}}>
             <Text style={{ color: t.fg, fontWeight: '800', fontSize: 16, marginBottom: 6 }}>Mover O.S. #{menu?.numero} para…</Text>
-            <ScrollView>{COLUNAS.map((c) => { const atual = menu ? colunaDoStatus(menu.status) === c.id : false; return (
+            <ScrollView>{COLS.map((c) => { const atual = menu ? colunaDoStatus(menu.status) === c.id : false; return (
               <Pressable key={c.id} testID={`mover-${c.id}`} accessibilityRole="button" accessibilityLabel={c.rotulo} disabled={atual} onPress={() => menu && mandar(menu.id, c.id)} style={{ minHeight: 48, justifyContent: 'center', paddingHorizontal: 8, opacity: atual ? 0.4 : 1, borderTopWidth: 1, borderTopColor: t.border }}>
                 <Text style={{ color: t.fg, fontSize: 16, fontWeight: '600' }}>{c.rotulo}{atual ? ' (atual)' : ''}</Text></Pressable>); })}
               <Pressable accessibilityRole="button" onPress={() => menu && (setMenu(null), router.push(`/os/${menu.id}`))} style={{ minHeight: 48, justifyContent: 'center', paddingHorizontal: 8, borderTopWidth: 1, borderTopColor: t.border }}><Text style={{ color: t.primary, fontSize: 16, fontWeight: '700' }}>Abrir O.S.</Text></Pressable>

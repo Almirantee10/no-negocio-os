@@ -13,3 +13,16 @@ export function useDashboard(ini: string, fim: string) {
     queryFn: async () => { const { data, error } = await supabase.rpc('dashboard', { p_empresa: empresa!.id, p_ini: ini, p_fim: fim }); if (error) throw error; return data as Dash; },
   });
 }
+
+import { indicadoresAssistencia } from '../recursos';
+export function useIndicadoresAssistencia(ini: string, habilitado: boolean) {
+  const { empresa } = useSessao();
+  return useQuery({
+    queryKey: ['dash-assistencia', empresa?.id, ini], enabled: !!empresa && habilitado,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('ordens_servico').select('status,tipo_negocio,previsto_em,finalizado_em').eq('tipo_negocio', 'interna').limit(2000);
+      if (error) throw new Error('Falha ao carregar os indicadores da assistência.');
+      return indicadoresAssistencia(data ?? [], ini);
+    },
+  });
+}
