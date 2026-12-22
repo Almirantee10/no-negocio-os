@@ -10,7 +10,7 @@ const hm = (seg: number) => { const s = Math.max(0, Math.round(seg)); return `${
 const data = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '—');
 const TIPOS: Record<string, string> = { servico: 'Serviço', peca: 'Peça', material: 'Material', deslocamento: 'Deslocamento', despesa: 'Despesa' };
 // Helvetica padrao so cobre Latin-1: troca o que ficar fora
-const seguro = (s: string) => s.replace(/[^\x09\x0A\x20-\x7E\u00A0-\u00FF]/g, '?');
+const seguro = (s: string) => s.replace(/[\u2022\u25CF]/g, '-').replace(/[\u2013\u2014]/g, '-').replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/[^\x09\x0A\x20-\x7E\u00A0-\u00FF]/g, '?');
 
 // Pix estático (BR Code) — mesmo algoritmo do app (src/lib/pix.ts).
 function crc16(s: string): string { let c = 0xffff; for (let i = 0; i < s.length; i++) { c ^= s.charCodeAt(i) << 8; for (let k = 0; k < 8; k++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xffff : (c << 1) & 0xffff; } return c.toString(16).toUpperCase().padStart(4, '0'); }
@@ -113,7 +113,7 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ erro: 'método não permitido' }, 405);
   const auth = req.headers.get('Authorization'); if (!auth) return json({ erro: 'não autenticado' }, 401);
   let b: { tipo?: string; id?: string }; try { b = await req.json(); } catch { return json({ erro: 'requisição inválida' }, 400); }
-  if (!['os', 'orcamento', 'recibo', 'retirada'].includes(b.tipo ?? '') || !/^[0-9a-f-]{36}$/i.test(b.id ?? '')) return json({ erro: 'requisição inválida' }, 400);
+  if (!['os', 'orcamento', 'recibo', 'retirada', 'entrada'].includes(b.tipo ?? '') || !/^[0-9a-f-]{36}$/i.test(b.id ?? '')) return json({ erro: 'requisição inválida' }, 400);
 
   const url = Deno.env.get('SUPABASE_URL')!;
   const user = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
@@ -213,6 +213,34 @@ Deno.serve(async (req) => {
     const t = totais(itens ?? [], o.desconto); if (Number(o.desconto) > 0) doc.linha(`Desconto: -${brl(o.desconto)}`); doc.linha(`TOTAL: ${brl(t.total)}`, { b: true, s: 13 });
     doc.esp(); for (const [r, v] of [['Prazo de execução', o.prazo_execucao], ['Condições de pagamento', o.condicoes_pagamento], ['Garantia', o.garantia], ['Observações', o.obs]] as const) if (v) doc.linha(`${r}: ${v}`);
     rod = { emp, pag, total: t.total, cond: o.condicoes_pagamento, txid: `ORC${o.numero}` };
+  } else if (b.tipo === 'entrada') {
+    // Recibo de entrada: id = id da O.S. (assistência interna). Comprovante de recebimento do aparelho para análise.
+    const { data: o } = await user.from('ordens_servico').select('id,empresa_id,numero,descricao,documento_empresa,clientes(nome,doc), equipamentos(nome,marca,modelo)').eq('id', b.id).maybeSingle();
+    if (!o) return json({ erro: 'sem acesso' }, 403);
+    const { data: r } = await user.from('os_recebimento').select('protocolo,tipo_equipamento,acessorios,bloqueio_tela,obs_bloqueio,estado_geral,itens,recebido_em,assinatura_path,assinatura_em').eq('os_id', o.id).maybeSingle();
+    if (!r) return json({ erro: 'o recebimento ainda não foi registrado' }, 409);
+    const { data: emp0 } = await user.from('empresas').select('*').eq('id', o.empresa_id).single();
+    const emp = o.documento_empresa?.empresa ?? emp0;
+    empresaId = o.empresa_id; nome = `recibo-entrada-${r.protocolo}`;
+    doc.cabecalho(emp, 'Recibo de Entrada', `${r.protocolo}  ·  O.S. #${o.numero}`, await logoPara(emp));
+    const eq: any = (o as any).equipamentos; const cl: any = (o as any).clientes;
+    doc.linha(`Cliente: ${cl?.nome ?? ''}`, { b: true }); if (cl?.doc) doc.linha(`Documento: ${cl.doc}`);
+    doc.linha(`Aparelho: ${r.tipo_equipamento}${eq ? ` — ${eq.nome} ${eq.marca ?? ''} ${eq.modelo ?? ''}` : ''}`);
+    doc.linha(`Recebido em: ${dh(r.recebido_em)}`);
+    if (o.descricao) doc.linha(`Problema relatado: ${o.descricao}`);
+    doc.linha(`Acessórios recebidos: ${r.acessorios?.trim() || 'nenhum informado'}`);
+    doc.linha(`Bloqueio de tela/senha: ${r.bloqueio_tela ? `sim${r.obs_bloqueio ? ` — ${r.obs_bloqueio}` : ''} (a senha não é registrada)` : 'não informado'}`);
+    doc.esp(4); doc.regua(); doc.linha('Condições do aparelho na entrada', { b: true, s: 12 });
+    const ROT: Record<string, string> = { boa: 'Boas condições', avaria: 'AVARIA', nao_testado: 'Não testado', nao_se_aplica: 'Não se aplica' };
+    for (const it of (r.itens ?? []) as any[]) doc.linha(`• ${it.item}: ${ROT[it.estado] ?? it.estado}${it.obs ? ` — ${it.obs}` : ''}`);
+    if (r.estado_geral) { doc.esp(4); doc.linha(`Estado geral: ${r.estado_geral}`); }
+    doc.esp(6); doc.regua();
+    doc.linha('Este documento é o comprovante de recebimento do aparelho para análise. NÃO é aprovação de orçamento nem nota fiscal. O diagnóstico e o valor serão informados antes de qualquer serviço.', { s: 9, cor: 0.3 });
+    doc.esp(8); doc.garantir(120);
+    const baixarE = async (path?: string | null) => { if (!path || !path.startsWith(`${o.empresa_id}/`)) return null; const { data: f } = await admin.storage.from('midias').download(path); return f ? new Uint8Array(await f.arrayBuffer()) : null; };
+    const svgE = r.assinatura_path ? await baixarE(r.assinatura_path) : null;
+    doc.assinatura(svgE ? new TextDecoder().decode(svgE) : null, `Cliente: ${cl?.nome ?? ''}`, r.assinatura_em ? dh(r.assinatura_em) : null);
+    rod = { emp: { ...emp, doc_mostrar: { ...(emp.doc_mostrar ?? {}), pagamento: false } }, pag: null, total: undefined, cond: null };
   } else if (b.tipo === 'retirada') {
     // Termo de retirada: id = id da O.S. (assistência interna). Só existe depois que a retirada foi registrada.
     const { data: o } = await user.from('ordens_servico').select('id,empresa_id,numero,descricao,servico,garantia_dias,criado_em,documento_empresa,tipo_negocio,clientes(nome,doc), equipamentos(nome,marca,modelo)').eq('id', b.id).maybeSingle();

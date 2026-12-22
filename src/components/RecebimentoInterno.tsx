@@ -1,16 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import { useTheme } from '../lib/useTheme';
-import { useModelos, useRecebimento, useRecebimentoMut } from '../lib/queries/recebimento';
+import { useAssinaturaEntrada, useModelos, useRecebimento, useRecebimentoMut } from '../lib/queries/recebimento';
 import { ESTADOS, TIPOS_EQUIPAMENTO, itensDoModelo, mensagemRecebimento, resumoItens, validaRecebimento, type EstadoItem, type ItemChecklist } from '../lib/recebimento';
 import { whatsappLink } from '../lib/schemas/cliente';
 import { Botao, Campo, Cartao, Carregando, Chip, Erro, Sucesso, Texto, Titulo } from './ui';
 import { Seletor } from './Seletor';
+import { AssinaturaCanvas } from './AssinaturaCanvas';
+import { AcoesPdf } from './AcoesPdf';
 
 type OsRec = { id: string; status: string; clientes: { nome: string; whatsapp: string | null } };
 // Recebimento do equipamento (assistência interna): protocolo, acessórios, checklist de entrada. Nunca guarda senha de aparelho.
 export function RecebimentoInterno({ os, empresaNome, equipamento, editavel }: { os: OsRec; empresaNome: string; equipamento: string; editavel: boolean }) {
-  const t = useTheme(); const rec = useRecebimento(os.id); const modelos = useModelos(); const { salvar } = useRecebimentoMut();
+  const t = useTheme(); const rec = useRecebimento(os.id); const assinar = useAssinaturaEntrada(os.id); const modelos = useModelos(); const { salvar } = useRecebimentoMut();
   const [tipo, setTipo] = useState<string | null>(null); const [acess, setAcess] = useState(''); const [bloq, setBloq] = useState(false); const [obsB, setObsB] = useState(''); const [geral, setGeral] = useState('');
   const [itens, setItens] = useState<ItemChecklist[]>([]); const [erro, setErro] = useState<string | null>(null); const [ok, setOk] = useState<string | null>(null); const [pronto, setPronto] = useState(false);
   useEffect(() => {
@@ -54,6 +56,12 @@ export function RecebimentoInterno({ os, empresaNome, equipamento, editavel }: {
         {erro ? <Erro mensagem={erro} /> : null}{ok ? <Sucesso mensagem={ok} /> : null}
         {editavel ? <Botao titulo={rec.data ? 'Atualizar recebimento' : 'Salvar recebimento e gerar protocolo'} onPress={gravar} carregando={salvar.isPending} testID="rec-salvar" /> : null}
         {rec.data ? <Botao titulo="Enviar comprovante por WhatsApp" variante="secundario" testID="rec-whats" onPress={() => Linking.openURL(whatsappLink(os.clientes.whatsapp ?? '', mensagemRecebimento({ cliente: os.clientes.nome, empresa: empresaNome, protocolo: rec.data!.protocolo, equipamento, avarias, acessorios: acess })))} /> : null}
+        {rec.data ? <Cartao testID="recibo-entrada">
+          <Texto style={{ fontWeight: '800' }}>Recibo de entrada</Texto>
+          {rec.data.assinatura_em ? <Texto testID="entrada-assinada" style={{ fontWeight: '700' }}>✔ Cliente assinou em {new Date(rec.data.assinatura_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</Texto> : <Texto muted>Peça para o cliente assinar confirmando que entregou o aparelho nas condições acima. Se o checklist mudar depois, será preciso assinar de novo.</Texto>}
+          {editavel ? <AssinaturaCanvas titulo="Assinatura do cliente na entrada" assinada={!!rec.data.assinatura_path} carregando={assinar.isPending} onSalvar={(svg) => { setErro(null); assinar.mutate(svg, { onSuccess: () => setOk('Assinatura da entrada salva.'), onError: (x: any) => setErro(x.message) }); }} /> : null}
+          <AcoesPdf tipo="entrada" id={os.id} rotulo={`Recibo de entrada - ${rec.data.protocolo}`} whatsapp={os.clientes.whatsapp} cliente={os.clientes.nome} numero={rec.data.protocolo} empresa={empresaNome} />
+        </Cartao> : null}
       </> : null}
     </View>
   );

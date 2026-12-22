@@ -1,5 +1,5 @@
 // Assistência interna: recebimento com protocolo, checklist, avaria obrigatória descrita, modelo editável.
-import { abrir, entrar, check, BASE, escolherCliente } from './lib.mjs';
+import { abrir, entrar, check, BASE, escolherCliente, assinarEm } from './lib.mjs';
 const { browser, page } = await abrir();
 async function novaOsInterna(desc) {
   await page.goto(BASE + '/os/nova'); await page.getByTestId('os-tipo-negocio').waitFor(); await escolherCliente(page);
@@ -29,4 +29,14 @@ try {
   check(await page.getByTestId('rec-avaria-0').inputValue() === 'trincada no canto', 'recebimento persistido após recarregar');
   check(await page.getByTestId('rec-whats').isVisible(), 'comprovante por WhatsApp disponível');
   check(!(await page.locator('body').innerText()).toLowerCase().includes('cpf'), 'sem dados desnecessários');
+  // Recibo de entrada: assinatura do cliente + PDF
+  await page.getByTestId('recibo-entrada').waitFor(); check(await page.getByTestId('entrada-assinada').count() === 0, 'recibo de entrada começa sem assinatura');
+  await assinarEm(page, 'Assinatura do cliente na entrada'); await page.getByTestId('entrada-assinada').waitFor({ timeout: 15000 }); check(true, 'cliente assinou o recibo de entrada');
+  await page.reload(); await page.getByTestId('entrada-assinada').waitFor({ timeout: 15000 }); check(true, 'assinatura da entrada persiste após recarregar');
+  const resp = page.waitForResponse((r) => r.url().includes('/functions/v1/pdf') && r.request().method() === 'POST', { timeout: 40000 });
+  await page.getByTestId('recibo-entrada').getByTestId('pdf-baixar').click(); const r = await resp; check(r.status() === 200, 'PDF do recibo de entrada gerado');
+  const j = await r.json(); check(/recibo-entrada-REC-\d{4}-\d{5}\.pdf/.test(j.nome), 'nome do arquivo: ' + j.nome);
+  const buf = Buffer.from(await (await fetch(j.url)).arrayBuffer()); check(buf.subarray(0, 4).toString() === '%PDF', `arquivo é PDF válido (${buf.length} bytes)`); (await import('fs')).writeFileSync('/tmp/entrada.pdf', buf);
+  await page.getByTestId('rec-acessorios').fill('carregador, capa e cabo'); await page.getByTestId('rec-salvar').click(); await page.getByText(/Recebimento atualizado|atualizado/i).first().waitFor({ timeout: 10000 }).catch(() => {});
+  await page.reload(); await page.getByTestId('recibo-entrada').waitFor({ timeout: 15000 }); check(await page.getByTestId('entrada-assinada').count() === 0, 'mudar o recebimento depois da assinatura exige nova assinatura');
 } finally { await browser.close(); }
