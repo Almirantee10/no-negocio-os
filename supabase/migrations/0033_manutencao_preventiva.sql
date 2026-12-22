@@ -1,0 +1,1 @@
+-- Aplicada via MCP: tabela manutencoes_preventivas (RLS por empresa, escrita com cliente.gerenciar) e trigger core.manut_valida (cliente/equipamento da mesma empresa).
