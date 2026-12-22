@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../lib/useTheme';
 import { useSessao } from '../lib/queries/sessao';
 import { useMoverOs, type OsKanban } from '../lib/queries/os';
-import { COLUNAS, ROTULO_MODALIDADE, atrasada, colunaDoStatus, mensagemMover, type ColunaId } from '../lib/kanban';
+import { COLUNAS, ROTULO_MODALIDADE, ROTULO_STATUS_FIN, atrasada, colunaDoStatus, mensagemMover, type ColunaId } from '../lib/kanban';
 import { formatDuracaoCurta, horasEfetivasSeg } from '../lib/fluxo';
 import { formatBRL } from '../lib/money';
 import { Erro, Sucesso } from './ui';
@@ -28,6 +28,7 @@ function Cartao({ o, onMenu, onDrag }: { o: OsKanban; onMenu: () => void; onDrag
       {o.descricao ? <Text style={{ color: t.fg, fontSize: 12 }} numberOfLines={1}>{o.descricao}</Text> : null}
       {o.tipos_atendimento?.nome ? <Text style={{ color: t.muted, fontSize: 12 }} numberOfLines={1}>{o.tipos_atendimento.nome}{o.equipamentos?.nome ? ` · ${o.equipamentos.nome}` : ''}</Text> : o.equipamentos?.nome ? <Text style={{ color: t.muted, fontSize: 12 }} numberOfLines={1}>{o.equipamentos.nome}</Text> : null}
       <Text style={{ color: t.muted, fontSize: 12 }}>{o.tecnico_id === session?.user?.id ? 'Técnico: você' : 'Equipe'} · {ROTULO_MODALIDADE[o.modalidade]}{o.prioridade && o.prioridade !== 'normal' ? ` · ${o.prioridade}` : ''}</Text>
+      {o.status_fin ? <Text testID={`fin-${o.numero}`} style={{ color: o.status_fin === 'vencido' ? t.danger : o.status_fin === 'recebido' ? t.primary : t.muted, fontSize: 12, fontWeight: '700' }}>Financeiro: {ROTULO_STATUS_FIN[o.status_fin] ?? o.status_fin}</Text> : null}
       {o.previsto_em ? <Text style={{ color: atraso ? t.danger : t.muted, fontSize: 12, fontWeight: atraso ? '800' : '400' }}>{atraso ? 'ATRASADA · ' : 'Previsto '}{dia(o.previsto_em)}</Text> : null}
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         {horas ? <Text style={{ color: t.fg, fontSize: 12 }}>⏱ {formatDuracaoCurta(horas)}</Text> : <View />}

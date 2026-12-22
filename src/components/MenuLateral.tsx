@@ -6,10 +6,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSessao } from '../lib/queries/sessao';
 import { useTheme } from '../lib/useTheme';
 import { GRUPOS } from './menuItens';
+import { useModoApp } from '../lib/queries/equipe';
 
 // Menu lateral (gaveta) aberto pelo botão "Mais": agrupa só destinos que existem de verdade e respeita permissões.
 export function MenuLateral({ aberto, onFechar }: { aberto: boolean; onFechar: () => void }) {
-  const t = useTheme(); const ins = useSafeAreaInsets(); const { empresa, sair, pode } = useSessao();
+  const t = useTheme(); const ins = useSafeAreaInsets(); const { empresa, sair, pode } = useSessao(); const { modo } = useModoApp();
   const largura = Math.min(340, Dimensions.get('window').width * 0.84); const x = useRef(new Animated.Value(-largura)).current;
   useEffect(() => { if (aberto) Animated.timing(x, { toValue: 0, duration: 220, useNativeDriver: true }).start(); else x.setValue(-largura); }, [aberto, largura, x]);
   const ir = (r: string) => { onFechar(); setTimeout(() => router.push(r as any), 60); };
@@ -26,7 +27,7 @@ export function MenuLateral({ aberto, onFechar }: { aberto: boolean; onFechar: (
             <Pressable accessibilityRole="button" accessibilityLabel="Início" onPress={() => ir('/')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 10, minHeight: 48, borderRadius: 12 }}>
               <Ionicons name="home-outline" size={22} color={t.primary} /><Text style={{ color: t.fg, fontSize: 16, fontWeight: '600' }}>Início</Text>
             </Pressable>
-            {GRUPOS.map((g) => { const itens = g.itens.filter((i) => !i.perm || pode(i.perm)); if (!itens.length) return null; return (
+            {GRUPOS.filter((g) => !(modo === 'meu' && g.g === 'Gestão')).map((g) => { const itens = g.itens.filter((i) => (!i.perm || pode(i.perm)) && !(modo === 'meu' && i.gestao)); if (!itens.length) return null; return (
               <View key={g.g} style={{ marginTop: 10 }}>
                 <Text style={{ color: t.muted, fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', paddingHorizontal: 10, marginBottom: 2 }}>{g.g}</Text>
                 {itens.map((i) => (

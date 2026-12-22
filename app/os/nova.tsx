@@ -5,6 +5,8 @@ import { useOsMutations, useTiposECategorias } from '../../src/lib/queries/os';
 import { CampoCliente } from '../../src/components/CampoCliente';
 import { Botao, Cabecalho, Campo, Erro, Tela } from '../../src/components/ui';
 import { Seletor } from '../../src/components/Seletor';
+import { useEquipe } from '../../src/lib/queries/equipe';
+import { useSessao } from '../../src/lib/queries/sessao';
 
 const PRIORIDADES = [{ id: 'baixa', n: 'Baixa' }, { id: 'normal', n: 'Normal' }, { id: 'alta', n: 'Alta' }, { id: 'urgente', n: 'Urgente' }];
 
@@ -17,6 +19,10 @@ export default function NovaOs() {
   const [tipo, setTipo] = useState<string | null>(null); const [cat, setCat] = useState<string | null>(null); const [prio, setPrio] = useState('normal'); const [modalidade, setModalidade] = useState('valor_fechado');
   const [descricao, setDescricao] = useState(''); const [defeito, setDefeito] = useState(''); const [erro, setErro] = useState<string | null>(null);
   const tc = useTiposECategorias(); const { criar } = useOsMutations();
+  const { session, pode } = useSessao(); const eq = useEquipe(); const [tecnico, setTecnico] = useState<string | null>(null);
+  const profissionais = (eq.data ?? []).filter((m) => m.ativo); const euId = session?.user.id ?? null;
+  const tecnicoAtual = tecnico ?? (profissionais.length <= 1 ? euId : euId); // sozinho: ele mesmo; com equipe: padrão = eu, editável
+  const podeEscolher = pode('os.ver_todas') && profissionais.length > 1;
   const cd = useCliente(clienteAtual?.id);
 
   async function abrir() {
@@ -24,7 +30,7 @@ export default function NovaOs() {
     if (!clienteAtual) return setErro('Escolha o cliente.');
     if (!descricao.trim()) return setErro('Descreva o que o cliente pediu.');
     try {
-      const id = await criar.mutateAsync({ cliente_id: clienteAtual.id, equipamento_id: equip, endereco_id: end, tipo_id: tipo, categoria_id: cat, prioridade: prio, modalidade, descricao: descricao.trim(), defeito: defeito.trim() || null } as any);
+      const id = await criar.mutateAsync({ cliente_id: clienteAtual.id, equipamento_id: equip, endereco_id: end, tecnico_id: tecnicoAtual, tipo_id: tipo, categoria_id: cat, prioridade: prio, modalidade, descricao: descricao.trim(), defeito: defeito.trim() || null } as any);
       router.replace(`/os/${id}`);
     } catch (e: any) { setErro(e.message); }
   }
@@ -36,6 +42,10 @@ export default function NovaOs() {
       {cd.data?.enderecos.length ? <Seletor rotulo="Endereço do atendimento" opcoes={cd.data.enderecos.map((e: any) => ({ id: e.id, rotulo: e.rotulo || e.logradouro || 'Endereço', sub: e.logradouro }))} valor={end} onChange={setEnd} placeholder="Selecionar endereço" /> : null}
       <Seletor rotulo="Tipo de atendimento" opcoes={(tc.data?.tipos ?? []).map((x) => ({ id: x.id, rotulo: x.nome }))} valor={tipo} onChange={setTipo} placeholder="Selecionar tipo" carregando={tc.isLoading} testID="sel-tipo" onNovo={() => router.push('/cadastros/tipos')} rotuloNovo="Cadastrar novo tipo" />
       {tc.data?.categorias.length ? <Seletor rotulo="Categoria do serviço" opcoes={tc.data.categorias.map((x) => ({ id: x.id, rotulo: x.nome }))} valor={cat} onChange={setCat} placeholder="Selecionar categoria" /> : null}
+      {podeEscolher ? <>
+        <Seletor rotulo="Técnico responsável" opcoes={profissionais.map((m) => ({ id: m.user_id, rotulo: m.eu ? `${m.nome} (você)` : m.nome, sub: [m.papel === 'proprietario' ? 'Administrador' : m.cargo].filter(Boolean).join(' · ') }))} valor={tecnicoAtual} onChange={(v) => setTecnico(v)} testID="sel-tecnico" />
+        {tecnicoAtual !== euId ? <Botao titulo="Atribuir a mim" variante="secundario" onPress={() => setTecnico(euId)} testID="atribuir-a-mim" style={{ minHeight: 44 }} /> : null}
+      </> : null}
       <Seletor rotulo="Prioridade" opcoes={PRIORIDADES.map((x) => ({ id: x.id, rotulo: x.n }))} valor={prio} onChange={(v) => setPrio(v ?? 'normal')} testID="sel-prio" />
       <Seletor rotulo="Modalidade de cobrança" opcoes={[{ id: 'valor_fechado', rotulo: 'Valor fechado', sub: 'Preço combinado; horas e km opcionais' }, { id: 'hora_corrida', rotulo: 'Hora corrida', sub: 'Cobrança pelo tempo trabalhado' }]} valor={modalidade} onChange={(v) => setModalidade(v ?? 'valor_fechado')} testID="sel-modalidade" />
       <Campo rotulo="O que o cliente pediu? *" value={descricao} onChangeText={setDescricao} multiline testID="os-desc" />

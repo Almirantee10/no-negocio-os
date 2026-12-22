@@ -38,3 +38,15 @@ export function filtrar<T extends CartaoKanban & { tipo_id?: string | null; tecn
     && (!f.prioridade || o.prioridade === f.prioridade) && (!f.modalidade || o.modalidade === f.modalidade) && (!f.tipo || o.tipo_id === f.tipo)
     && (!f.atrasadas || atrasada(o.previsto_em, o.status, agora)) && (!f.minhas || o.tecnico_id === uid) && (!desde || !o.criado_em || new Date(o.criado_em).getTime() >= desde));
 }
+
+export const ROTULO_STATUS_FIN: Record<string, string> = { pendente: 'Pendente', a_receber: 'A receber', parcial: 'Parcialmente recebido', recebido: 'Recebido', vencido: 'Vencido', sem_cobranca: 'Sem cobrança', estornado: 'Estornado' };
+
+// Situação financeira de uma O.S. a partir da conta a receber carregada (espelha core.os_fin / os_status_fin).
+export function statusFinDaConta(conta: { parcelas: { valor: number | string; pago: number | string; vencimento: string; status: string; pagamentos?: { estorno_de?: string | null }[] }[] } | null | undefined, statusOs: string, hoje = new Date().toISOString().slice(0, 10)): string {
+  if (!conta) return statusOs === 'concluida' || statusOs === 'cancelada' ? 'sem_cobranca' : 'pendente';
+  const ps = conta.parcelas.filter((p) => p.status !== 'cancelada'); const valor = ps.reduce((a, p) => a + Number(p.valor), 0); const pago = ps.reduce((a, p) => a + Number(p.pago), 0);
+  if (pago <= 0 && conta.parcelas.some((p) => (p.pagamentos ?? []).some((g) => g.estorno_de))) return 'estornado';
+  if (valor - pago <= 0.004) return 'recebido';
+  if (ps.some((p) => ['aberta', 'parcial'].includes(p.status) && p.vencimento < hoje)) return 'vencido';
+  return pago > 0 ? 'parcial' : 'a_receber';
+}

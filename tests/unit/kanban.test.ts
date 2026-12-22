@@ -19,3 +19,19 @@ describe('kanban', () => {
     expect(filtrar(l, { ...f, minhas: true }, 'u2').map((o) => o.id)).toEqual(['2']); expect(filtrar(l, { ...f, modalidade: 'hora_corrida' }, 'u1').map((o) => o.id)).toEqual(['1']);
   });
 });
+
+import { statusFinDaConta } from '../../src/lib/kanban';
+describe('status financeiro independente do operacional', () => {
+  const p = (valor: number, pago: number, vencimento = '2099-01-01', status = 'aberta', pagamentos: any[] = []) => ({ valor, pago, vencimento, status, pagamentos });
+  it('finalizada sem conta = sem cobrança; em andamento = pendente', () => { expect(statusFinDaConta(null, 'concluida')).toBe('sem_cobranca'); expect(statusFinDaConta(null, 'em_atendimento')).toBe('pendente'); });
+  it('finalizada operacionalmente continua a receber', () => expect(statusFinDaConta({ parcelas: [p(100, 0)] }, 'concluida')).toBe('a_receber'));
+  it('parcial, vencido e recebido', () => {
+    expect(statusFinDaConta({ parcelas: [p(100, 40)] }, 'concluida')).toBe('parcial');
+    expect(statusFinDaConta({ parcelas: [p(100, 0, '2020-01-01')] }, 'concluida', '2026-01-01')).toBe('vencido');
+    expect(statusFinDaConta({ parcelas: [p(100, 100, '2020-01-01', 'paga')] }, 'concluida')).toBe('recebido');
+  });
+  it('parcela cancelada (parcelamento) não conta; estorno total = estornado', () => {
+    expect(statusFinDaConta({ parcelas: [p(100, 0, '2020-01-01', 'cancelada'), p(50, 50, '2099-01-01', 'paga'), p(50, 0)] }, 'concluida')).toBe('parcial');
+    expect(statusFinDaConta({ parcelas: [p(100, 0, '2099-01-01', 'aberta', [{ estorno_de: 'x' }])] }, 'concluida')).toBe('estornado');
+  });
+});

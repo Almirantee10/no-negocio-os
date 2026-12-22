@@ -58,7 +58,7 @@ export function useOs(id?: string) {
       ]);
       let conta: any = null;
       if (pode('financeiro.ver')) {
-        const c = await supabase.from('contas_receber').select('id,valor_total, parcelas(id,numero,valor,vencimento,pago,status,pagamentos(id,valor,forma,pago_em))').eq('os_id', id!).maybeSingle();
+        const c = await supabase.from('contas_receber').select('id,valor_total, parcelas(id,numero,valor,vencimento,pago,status,pagamentos(id,valor,forma,pago_em,desconto,juros,obs,estorno_de,estorno_motivo,comprovante_path))').eq('os_id', id!).maybeSingle();
         conta = c.data;
         if (conta) conta.parcelas = [...(conta.parcelas ?? [])].sort((a: any, b: any) => a.numero - b.numero);
       }
@@ -198,7 +198,7 @@ export function useExcluirOs() {
 }
 
 // ---- Quadro (Kanban) ----
-export type OsKanban = { id: string; numero: number; descricao: string | null; status: StatusOs; prioridade: string; modalidade: string; previsto_em: string | null; criado_em: string; tipo_id: string | null; tecnico_id: string | null; iniciado_em: string | null; encerrado_em: string | null; pausado_em: string | null; pausa_total_seg: number; horas_manual_seg: number | null; modo_horas: string; clientes: { nome: string } | null; equipamentos: { nome: string } | null; tipos_atendimento: { nome: string } | null; total: number | null };
+export type OsKanban = { id: string; numero: number; descricao: string | null; status: StatusOs; prioridade: string; modalidade: string; previsto_em: string | null; criado_em: string; tipo_id: string | null; tecnico_id: string | null; iniciado_em: string | null; encerrado_em: string | null; pausado_em: string | null; pausa_total_seg: number; horas_manual_seg: number | null; modo_horas: string; clientes: { nome: string } | null; equipamentos: { nome: string } | null; tipos_atendimento: { nome: string } | null; total: number | null; status_fin?: string | null };
 export function useKanban() {
   const { empresa, pode } = useSessao(); const qc = useQueryClient();
   React.useEffect(() => {
@@ -215,7 +215,9 @@ export function useKanban() {
       if (error) throw error; const rows = (data ?? []) as any[];
       let tot: Record<string, number> = {};
       if (pode('financeiro.ver') && rows.length) { const { data: t } = await supabase.from('os_totais').select('os_id,total').in('os_id', rows.map((r) => r.id)); tot = Object.fromEntries((t ?? []).map((x: any) => [x.os_id, Number(x.total)])); }
-      return rows.map((r) => ({ ...r, total: pode('financeiro.ver') ? (tot[r.id] ?? 0) : null, pausa_total_seg: Number(r.pausa_total_seg ?? 0) })) as OsKanban[];
+      let sf: Record<string, string> = {};
+      if (pode('financeiro.ver') && rows.length) { const { data: f } = await supabase.rpc('os_status_fin', { p_ids: rows.map((r) => r.id) }); sf = Object.fromEntries((f ?? []).map((x: any) => [x.os_id, x.status_fin])); }
+      return rows.map((r) => ({ ...r, status_fin: sf[r.id] ?? null, total: pode('financeiro.ver') ? (tot[r.id] ?? 0) : null, pausa_total_seg: Number(r.pausa_total_seg ?? 0) })) as OsKanban[];
     },
   });
 }
@@ -230,6 +232,6 @@ export function usePreferencia<T>(chave: string, padrao: T) {
   const { session } = useSessao() as any; const qc = useQueryClient();
   const q = useQuery({ queryKey: ['pref', chave, session?.user?.id], enabled: !!session, staleTime: Infinity,
     queryFn: async () => { const { data } = await supabase.from('preferencias_usuario').select('valor').eq('chave', chave).maybeSingle(); return (data?.valor ?? null) as T | null; } });
-  const salvar = async (valor: T) => { qc.setQueryData(['pref', chave, session?.user?.id], valor); await supabase.from('preferencias_usuario').upsert({ user_id: session.user.id, chave, valor }, { onConflict: 'user_id,chave' }); };
+  const salvar = async (valor: T) => { await qc.cancelQueries({ queryKey: ['pref', chave, session?.user?.id] }); qc.setQueryData(['pref', chave, session?.user?.id], valor); await supabase.from('preferencias_usuario').upsert({ user_id: session.user.id, chave, valor }, { onConflict: 'user_id,chave' }); };
   return [q.data ?? padrao, salvar, q.isLoading] as const;
 }

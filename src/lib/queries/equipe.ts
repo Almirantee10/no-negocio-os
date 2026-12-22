@@ -1,0 +1,69 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { supabase } from '../supabase';
+import { useSessao } from './sessao';
+import { usePreferencia } from './os';
+
+export type Membro = { user_id: string; nome: string; papel: 'proprietario' | 'gestor' | 'tecnico'; ativo: boolean; eu: boolean; email: string | null; telefone: string | null; whatsapp: string | null; cargo: string | null; especialidade: string | null; admissao: string | null; cpf: string | null; permissoes_extra: Record<string, boolean> | null };
+export type Vagas = { plano: string; limite: number; usados: number; restantes: number };
+export type Produtividade = { user_id: string; nome: string; papel: string; ativo: boolean; atribuidas: number; finalizadas: number; pendentes: number; horas: number; km: number; tempo_medio_min: number | null; faturamento: number | null; descontos: number | null };
+export type MeuTrabalho = { hoje: number; proximos: number; abertas: number; em_atendimento: number; pendentes: number; atrasadas: number; finalizadas: number; horas: number; km: number; orcamentos_meus: number };
+
+// Permissões que o proprietário pode liberar/restringir por técnico (todas aplicadas pelo servidor via RLS/RPC).
+export const PERMISSOES_TECNICO: [string, string][] = [
+  ['os.criar', 'Criar O.S.'], ['os.ver_todas', 'Ver ordens de outros técnicos'], ['cliente.gerenciar', 'Cadastrar e editar clientes'],
+  ['financeiro.ver', 'Ver valores e financeiro'], ['financeiro.editar', 'Registrar recebimentos'], ['orcamento.aprovar', 'Aprovar orçamentos'],
+  ['catalogo.gerenciar', 'Gerenciar produtos e serviços'], ['relatorios.ver', 'Ver relatórios da equipe'],
+];
+
+export function useEquipe() {
+  const { empresa } = useSessao();
+  return useQuery({ queryKey: ['equipe', empresa?.id], enabled: !!empresa, queryFn: async () => {
+    const { data, error } = await supabase.rpc('equipe_membros', { p_empresa: empresa!.id }); if (error) throw error; return (data ?? []) as Membro[]; } });
+}
+export function useVagas() {
+  const { empresa } = useSessao();
+  return useQuery({ queryKey: ['equipe-vagas', empresa?.id], enabled: !!empresa, queryFn: async () => {
+    const { data, error } = await supabase.rpc('equipe_vagas', { p_empresa: empresa!.id }); if (error) throw error; return ((data ?? [])[0] ?? null) as Vagas | null; } });
+}
+export function useProdutividade(ini: string, fim: string, ligado: boolean) {
+  const { empresa } = useSessao();
+  return useQuery({ queryKey: ['equipe-prod', empresa?.id, ini, fim], enabled: !!empresa && ligado, queryFn: async () => {
+    const { data, error } = await supabase.rpc('equipe_produtividade', { p_empresa: empresa!.id, p_ini: ini, p_fim: fim }); if (error) throw error;
+    return (data ?? []).map((r: any) => ({ ...r, horas: Number(r.horas), km: Number(r.km), tempo_medio_min: r.tempo_medio_min == null ? null : Number(r.tempo_medio_min), faturamento: r.faturamento == null ? null : Number(r.faturamento), descontos: r.descontos == null ? null : Number(r.descontos) })) as Produtividade[]; } });
+}
+export function useMeuTrabalho(ini: string, fim: string) {
+  const { empresa } = useSessao();
+  return useQuery({ queryKey: ['meu-trabalho', empresa?.id, ini, fim], enabled: !!empresa, queryFn: async () => {
+    const { data, error } = await supabase.rpc('meu_trabalho', { p_empresa: empresa!.id, p_ini: ini, p_fim: fim }); if (error) throw error; return data as MeuTrabalho; } });
+}
+const limpar = (m: string, padrao: string) => (/Limite do plano|já possui|Informe|Somente|proprietário/.test(m) ? m : padrao);
+export function useEquipeMut() {
+  const qc = useQueryClient(); const { empresa } = useSessao();
+  const inval = () => { for (const k of ['equipe', 'equipe-vagas', 'equipe-prod']) void qc.invalidateQueries({ queryKey: [k] }); };
+  return {
+    salvar: useMutation({ mutationFn: async (v: { user: string; dados: Record<string, unknown> }) => {
+      const { error } = await supabase.rpc('equipe_salvar', { p_empresa: empresa!.id, p_user: v.user, p: v.dados }); if (error) throw new Error(limpar(error.message, 'Não foi possível salvar.')); }, onSuccess: inval }),
+    convidar: useMutation({ mutationFn: async (v: { email: string; nome: string; telefone?: string; whatsapp?: string; cargo?: string; especialidade?: string; admissao?: string; cpf?: string }) => {
+      const { data, error } = await supabase.functions.invoke('convidar-tecnico', { body: { ...v, empresa_id: empresa!.id } });
+      if (error) { let msg = 'Não foi possível enviar o convite.'; try { const j = await (error as any).context?.json?.(); if (j?.erro) msg = j.erro; } catch { /* mantém padrão */ } throw new Error(msg); }
+      if (data?.erro) throw new Error(data.erro); }, onSuccess: inval }),
+  };
+}
+
+// Visualização do aplicativo: administradores alternam entre "Meu trabalho" e "Gestão do negócio" sem trocar de conta.
+export type ModoApp = 'meu' | 'gestao';
+export function useModoApp() {
+  const { pode } = useSessao(); const podeAlternar = pode('os.ver_todas');
+  const [pref, setPref] = usePreferencia<ModoApp>('modo_app', 'gestao');
+  const modo: ModoApp = podeAlternar ? pref : 'meu';
+  return { modo, setModo: setPref, podeAlternar };
+}
+
+export type Notificacao = { id: string; titulo: string; corpo: string | null; os_id: string | null; lida: boolean; criado_em: string };
+export function useNotificacoes() {
+  const { session } = useSessao(); const qc = useQueryClient();
+  const q = useQuery({ queryKey: ['notificacoes', session?.user.id], enabled: !!session, refetchInterval: 30_000, queryFn: async () => {
+    const { data, error } = await supabase.from('notificacoes').select('id,titulo,corpo,os_id,lida,criado_em').order('criado_em', { ascending: false }).limit(20); if (error) throw error; return (data ?? []) as Notificacao[]; } });
+  const lerTodas = useMutation({ mutationFn: async () => { const { error } = await supabase.from('notificacoes').update({ lida: true }).eq('lida', false); if (error) throw error; }, onSuccess: () => qc.invalidateQueries({ queryKey: ['notificacoes'] }) });
+  return { ...q, lerTodas };
+}

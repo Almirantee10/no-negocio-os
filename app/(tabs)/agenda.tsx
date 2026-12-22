@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { router } from 'expo-router';
 import { View } from 'react-native';
+import { useModoApp } from '../../src/lib/queries/equipe';
 import { useAgenda, useAgendar, useCancelarAgendamento, useOsAgendaveis } from '../../src/lib/queries/agenda';
 import { diaDe, hhmm, intervaloVisao, mensagemConflito, paraIso, somaDias, ymd } from '../../src/lib/agenda';
 import { useSessao } from '../../src/lib/queries/sessao';
@@ -13,7 +14,8 @@ export default function Agenda() {
   const { pode } = useSessao();
   const [visao, setVisao] = useState<'dia' | 'semana' | 'mes'>('dia'); const [dia, setDia] = useState(ymd(new Date()));
   const { ini, fim } = intervaloVisao(visao, dia);
-  const ag = useAgenda(ini, fim); const agendar = useAgendar(); const cancelar = useCancelarAgendamento(); const oss = useOsAgendaveis();
+  const ag0 = useAgenda(ini, fim); const { modo: modoApp } = useModoApp(); const { session: sessaoAg } = useSessao();
+  const ag = { ...ag0, data: modoApp === 'meu' ? (ag0.data ?? []).filter((a) => a.tecnico_id === sessaoAg?.user.id) : ag0.data }; const agendar = useAgendar(); const cancelar = useCancelarAgendamento(); const oss = useOsAgendaveis();
   const [novo, setNovo] = useState(false); const [osSel, setOsSel] = useState<string | null>(null);
   const [data, setData] = useState(dia); const [hora, setHora] = useState('09:00'); const [dur, setDur] = useState('60');
   const [erro, setErro] = useState<string | null>(null); const [ok, setOk] = useState<string | null>(null);

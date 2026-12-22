@@ -6,7 +6,9 @@ import { useFinMutations, usePagar, useReceber, useResumo, vencida } from '../..
 import { formatBRL, parseBRL } from '../../src/lib/money';
 import { FORMAS } from '../../src/components/Recebimento';
 import { FinGeral } from '../../src/components/FinGeral';
+import { FinContas } from '../../src/components/FinContas';
 import { FinMetas } from '../../src/components/FinMetas';
+import { AcoesParcela } from '../../src/components/AcoesParcela';
 import { PixQr } from '../../src/components/PixQr';
 import { Botao, Cabecalho, Campo, Cartao, Carregando, Chip, Erro, EstadoVazio, Sucesso, Tela, Texto, Titulo } from '../../src/components/ui';
 
@@ -14,7 +16,7 @@ const hoje = new Date(); const ym = hoje.toISOString().slice(0, 7);
 const dataBR = (d: string) => d.split('-').reverse().join('/');
 
 export default function Financeiro() {
-  const { pode, empresa } = useSessao(); const [aba, setAba] = useState<'geral' | 'receber' | 'pagar' | 'metas'>('geral');
+  const { pode, empresa } = useSessao(); const [aba, setAba] = useState<'geral' | 'receber' | 'pagar' | 'contas' | 'metas'>('geral');
   const ini = `${ym}-01`; const fim = hoje.toISOString().slice(0, 10);
   const resumo = useResumo(ini, fim); const rec = useReceber(); const pag = usePagar(); const m = useFinMutations();
   const [sel, setSel] = useState<string | null>(null); const [valor, setValor] = useState(''); const [forma, setForma] = useState('pix'); const [pixId, setPixId] = useState<string | null>(null);
@@ -38,22 +40,17 @@ export default function Financeiro() {
   return (
     <Tela>
       <Cabecalho titulo="Financeiro" />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}><Chip rotulo="Visão geral" ativo={aba === 'geral'} onPress={() => setAba('geral')} /><Chip rotulo="Contas a receber" ativo={aba === 'receber'} onPress={() => setAba('receber')} />{empresa?.usar_despesas ? <Chip rotulo="Contas a pagar" ativo={aba === 'pagar'} onPress={() => setAba('pagar')} /> : null}<Chip rotulo="Metas" ativo={aba === 'metas'} onPress={() => setAba('metas')} /></ScrollView>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}><Chip rotulo="Visão geral" ativo={aba === 'geral'} onPress={() => setAba('geral')} /><Chip rotulo="Contas a receber" ativo={aba === 'receber'} onPress={() => setAba('receber')} />{empresa?.usar_despesas ? <Chip rotulo="Contas a pagar" ativo={aba === 'pagar'} onPress={() => setAba('pagar')} /> : null}<Chip rotulo="Contas bancárias" ativo={aba === 'contas'} onPress={() => setAba('contas')} /><Chip rotulo="Metas" ativo={aba === 'metas'} onPress={() => setAba('metas')} /></ScrollView>
       {ok ? <Sucesso mensagem={ok} /> : null}{erro ? <Erro mensagem={erro} /> : null}
 
-      {aba === 'geral' ? <FinGeral /> : aba === 'metas' ? <FinMetas /> : aba === 'receber' ? (rec.isLoading ? <Carregando /> : rec.error ? <Erro mensagem="Não foi possível carregar." onTentar={() => rec.refetch()} /> : !rec.data?.length ? <EstadoVazio titulo="Nada a receber" texto="Quando você finalizar uma O.S., o valor aparece aqui." /> :
+      {aba === 'geral' ? <FinGeral /> : aba === 'metas' ? <FinMetas /> : aba === 'contas' ? <FinContas /> : aba === 'receber' ? (rec.isLoading ? <Carregando /> : rec.error ? <Erro mensagem="Não foi possível carregar." onTentar={() => rec.refetch()} /> : !rec.data?.length ? <EstadoVazio titulo="Nada a receber" texto="Quando você finalizar uma O.S., o valor aparece aqui." /> :
         rec.data.map((p) => { const v = vencida(p.vencimento, p.status); const saldo = p.valor - p.pago; const c = p.contas_receber; return (
           <Cartao key={p.id}>
             <Texto style={{ fontWeight: '700' }}>{c?.clientes?.nome} {c?.ordens_servico ? `· O.S. #${c.ordens_servico.numero}` : ''}</Texto>
             <Texto>Parcela {p.numero} · {formatBRL(p.valor)} · saldo {formatBRL(saldo)}</Texto>
             <Texto style={{ color: v ? '#d33' : undefined, fontWeight: v ? '800' : '400' }}>{v ? 'VENCIDA em ' : 'Vence em '}{dataBR(p.vencimento)}</Texto>
-            {p.status === 'parcial' ? <Texto muted>Pagamento parcial: recebido {formatBRL(p.pago)}</Texto> : null}
-            {editar ? (sel === p.id ? <>
-              <Campo rotulo={`Valor recebido (saldo ${formatBRL(saldo)})`} value={valor} onChangeText={setValor} keyboardType="decimal-pad" />
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{FORMAS.map(([i, n]) => <Chip key={i} rotulo={n} ativo={forma === i} onPress={() => setForma(i)} />)}</View>
-              <Botao titulo="Confirmar recebimento" onPress={() => receber(p)} carregando={m.receber.isPending} />
-              <Botao titulo="Fechar" variante="secundario" onPress={() => setSel(null)} />
-            </> : <Botao titulo="Registrar recebimento" variante="secundario" onPress={() => { setSel(p.id); setValor(''); setErro(null); }} style={{ minHeight: 44 }} />) : null}
+            {p.status === 'parcial' ? <Texto muted>Pagamento parcial — abatido {formatBRL(p.pago)}</Texto> : null}
+            {editar ? <AcoesParcela parcela={{ id: p.id, numero: p.numero, valor: p.valor, pago: p.pago, vencimento: p.vencimento, status: p.status }} onFeito={(m) => { setOk(m); setErro(null); }} /> : null}
             {empresa?.chave_pix ? (pixId === p.id ? <><PixQr chave={empresa.chave_pix} valor={saldo} nome={empresa.nome} cidade={empresa.endereco?.cidade ?? 'BRASIL'} txid={`OS${c?.ordens_servico?.numero ?? ''}P${p.numero}`} /><Botao titulo="Ocultar Pix" variante="secundario" onPress={() => setPixId(null)} style={{ minHeight: 44 }} /></> : <Botao titulo="Gerar QR Pix" variante="secundario" onPress={() => setPixId(p.id)} style={{ minHeight: 44 }} />) : <Texto muted>Cadastre a chave Pix da empresa para gerar o QR Pix.</Texto>}
             {c?.os_id ? <Botao titulo="Abrir O.S." variante="secundario" onPress={() => router.push(`/os/${c.os_id}`)} style={{ minHeight: 44 }} /> : null}
           </Cartao>); })) : aba === 'pagar' ? (<>

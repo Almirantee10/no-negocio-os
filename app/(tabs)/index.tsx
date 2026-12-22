@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { router } from 'expo-router';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useSessao } from '../../src/lib/queries/sessao';
 import { useDashboard } from '../../src/lib/queries/dashboard';
 import { formatBRL } from '../../src/lib/money';
 import { somaDias, ymd } from '../../src/lib/agenda';
+import { useMeuTrabalho, useModoApp, useNotificacoes } from '../../src/lib/queries/equipe';
 import { Botao, Cartao, Carregando, Chip, Erro, Tela, Texto, Titulo } from '../../src/components/ui';
 
 const PERIODOS = [['hoje', 'Hoje'], ['7d', '7 dias'], ['mes', 'Este mês'], ['ano', 'Este ano']] as const;
@@ -27,10 +28,37 @@ function Barras({ dados }: { dados: { rotulo: string; a: number; b: number }[] }
   );
 }
 
+function MeuTrabalhoPainel({ ini, fim }: { ini: string; fim: string }) {
+  const m = useMeuTrabalho(ini, fim); const n = useNotificacoes();
+  const novas = (n.data ?? []).filter((x) => !x.lida);
+  return (
+    <View style={{ gap: 10 }} testID="painel-meu-trabalho">
+      {m.isLoading ? <Carregando /> : m.error || !m.data ? <Erro mensagem="Não foi possível carregar o seu painel." onTentar={() => m.refetch()} /> : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+        <Kpi rotulo="Atendimentos de hoje" valor={String(m.data.hoje)} onPress={() => router.push('/agenda')} id="mt-hoje" />
+        <Kpi rotulo="Próximos atendimentos" valor={String(m.data.proximos)} onPress={() => router.push('/agenda')} />
+        <Kpi rotulo="Minhas O.S. abertas" valor={String(m.data.abertas)} onPress={() => router.push('/os')} id="mt-abertas" />
+        <Kpi rotulo="Em atendimento" valor={String(m.data.em_atendimento)} onPress={() => router.push('/os')} />
+        <Kpi rotulo="Minhas pendências" valor={String(m.data.pendentes)} id="mt-pendentes" />
+        <Kpi rotulo="Atrasadas" valor={String(m.data.atrasadas)} alerta={m.data.atrasadas > 0} />
+        <Kpi rotulo="Finalizadas no período" valor={String(m.data.finalizadas)} id="mt-finalizadas" />
+        <Kpi rotulo="Horas trabalhadas" valor={`${String(m.data.horas).replace('.', ',')} h`} />
+        <Kpi rotulo="Km registrados" valor={`${String(m.data.km).replace('.', ',')} km`} />
+        <Kpi rotulo="Meus orçamentos em aberto" valor={String(m.data.orcamentos_meus)} onPress={() => router.push('/orcamentos')} />
+      </View>}
+      <Cartao testID="notificacoes">
+        <Texto style={{ fontWeight: '800' }}>Notificações{novas.length ? ` (${novas.length} nova${novas.length > 1 ? 's' : ''})` : ''}</Texto>
+        {!(n.data ?? []).length ? <Texto muted>Nenhuma notificação por enquanto.</Texto> : (n.data ?? []).slice(0, 5).map((x) => (
+          <Pressable key={x.id} onPress={x.os_id ? () => router.push(`/os/${x.os_id}`) : undefined}><Texto style={{ fontWeight: x.lida ? '400' : '700' }}>{x.titulo}{x.corpo ? ` — ${x.corpo}` : ''}</Texto></Pressable>))}
+        {novas.length ? <Botao titulo="Marcar como lidas" variante="secundario" onPress={() => n.lerTodas.mutate()} style={{ minHeight: 40 }} /> : null}
+      </Cartao>
+    </View>
+  );
+}
+
 export default function Inicio() {
   const { empresa, pode, sair } = useSessao(); const [per, setPer] = useState<string>('mes'); const [ini, fim] = intervalo(per);
   const { data: d, isLoading, error, refetch } = useDashboard(ini, fim);
-  const fin = d?.faturado !== undefined;
+  const fin = d?.faturado !== undefined; const { modo, setModo, podeAlternar } = useModoApp();
   return (
     <Tela>
       <Titulo>Olá, {empresa?.responsavel}</Titulo>
@@ -39,8 +67,9 @@ export default function Inicio() {
         <Botao titulo="+ Nova O.S." onPress={() => router.push('/os/nova')} style={{ flex: 1 }} />
         {pode('cliente.gerenciar') ? <Botao titulo="Novo cliente" variante="secundario" onPress={() => router.push('/clientes/novo')} style={{ flex: 1 }} /> : null}
       </View>
+      {podeAlternar ? <View style={{ flexDirection: 'row', gap: 8 }} testID="alternar-modo"><Chip rotulo="Meu trabalho" ativo={modo === 'meu'} onPress={() => setModo('meu')} /><Chip rotulo="Gestão do negócio" ativo={modo === 'gestao'} onPress={() => setModo('gestao')} /></View> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{PERIODOS.map(([id, n]) => <Chip key={id} rotulo={n} ativo={per === id} onPress={() => setPer(id)} />)}</View>
-      {isLoading ? <Carregando /> : error || !d ? <Erro mensagem="Não foi possível carregar o painel." onTentar={() => refetch()} /> : <>
+      {modo === 'meu' ? <MeuTrabalhoPainel ini={ini} fim={fim} /> : isLoading ? <Carregando /> : error || !d ? <Erro mensagem="Não foi possível carregar o painel." onTentar={() => refetch()} /> : <>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
           <Kpi rotulo="O.S. abertas" valor={String(d.os_abertas)} onPress={() => router.push('/os')} id="kpi-abertas" />
           <Kpi rotulo="O.S. atrasadas" valor={String(d.os_atrasadas)} alerta={d.os_atrasadas > 0} />

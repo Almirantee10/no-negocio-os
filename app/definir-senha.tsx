@@ -1,0 +1,31 @@
+import React, { useState } from 'react';
+import { router } from 'expo-router';
+import { supabase } from '../src/lib/supabase';
+import { useSessao } from '../src/lib/queries/sessao';
+import { Botao, Campo, Erro, Tela, Texto, Titulo } from '../src/components/ui';
+
+// Primeiro acesso de um técnico convidado: ele cria a própria senha (a do proprietário nunca é compartilhada).
+export default function DefinirSenha() {
+  const { empresa, recarregar } = useSessao();
+  const [s1, setS1] = useState(''); const [s2, setS2] = useState(''); const [erro, setErro] = useState<string | null>(null); const [carregando, setCarregando] = useState(false);
+  async function salvar() {
+    setErro(null);
+    if (s1.length < 8) return setErro('A senha precisa ter pelo menos 8 caracteres.');
+    if (s1 !== s2) return setErro('As senhas não conferem.');
+    setCarregando(true);
+    const { error } = await supabase.auth.updateUser({ password: s1, data: { precisa_senha: false } });
+    setCarregando(false);
+    if (error) return setErro('Não foi possível salvar a senha. Tente novamente.');
+    await recarregar(); router.replace('/(tabs)');
+  }
+  return (
+    <Tela>
+      <Titulo>Crie sua senha</Titulo>
+      <Texto muted>{empresa ? `Você foi convidado para ${empresa.nome}. ` : ''}Defina uma senha só sua para acessar o aplicativo.</Texto>
+      <Campo rotulo="Nova senha" value={s1} onChangeText={setS1} secureTextEntry testID="nova-senha" />
+      <Campo rotulo="Confirmar senha" value={s2} onChangeText={setS2} secureTextEntry testID="confirmar-senha" />
+      {erro ? <Erro mensagem={erro} /> : null}
+      <Botao titulo="Salvar senha e entrar" onPress={salvar} carregando={carregando} testID="salvar-senha" />
+    </Tela>
+  );
+}

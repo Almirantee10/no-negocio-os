@@ -91,3 +91,40 @@ export function useSalvarMeta() {
   }, onSuccess: () => { void qc.invalidateQueries({ queryKey: ['fin-metas'] }); } });
 }
 export { PERIODOS, intervalo, variacao } from '../periodos';
+
+// ---- Recebimento completo, estorno, parcelamento e contas bancárias ----
+import { uuid as novoId } from '../uuid';
+export type ContaBancaria = { id: string; nome: string; saldo_inicial: number; ativa: boolean };
+export const FORMAS_PAGAMENTO: [string, string][] = [['pix', 'Pix'], ['dinheiro', 'Dinheiro'], ['credito', 'Cartão de crédito'], ['debito', 'Cartão de débito'], ['boleto', 'Boleto'], ['transferencia', 'Transferência bancária'], ['outros', 'Outros']];
+export function useContasBancarias() {
+  const { empresa, pode } = useSessao();
+  return useQuery({ queryKey: ['contas-bancarias', empresa?.id], enabled: !!empresa && pode('financeiro.ver'),
+    queryFn: async () => { const { data, error } = await supabase.from('contas_bancarias').select('id,nome,saldo_inicial,ativa').order('nome'); if (error) throw error; return (data ?? []).map((c: any) => ({ ...c, saldo_inicial: Number(c.saldo_inicial) })) as ContaBancaria[]; } });
+}
+const msgErro = (m: string, padrao: string) => {
+  if (m.includes('maior que o saldo')) return 'O valor (somado ao desconto, sem os juros) é maior que o saldo da parcela.';
+  if (m.includes('juros maior')) return 'Os juros não podem ser maiores que o valor recebido.';
+  if (m.includes('futuro')) return 'A data do recebimento não pode ser no futuro.';
+  for (const k of ['Informe o motivo', 'Só parcelas', 'Informe de 2', 'já foi estornado', 'não pode ser estornado', 'Parcela sem saldo']) if (m.includes(k)) return m.replace(/^.*?(Informe|Só|Este|um estorno|Parcela)/, '$1');
+  return padrao;
+};
+export function useRecebimentoMut() {
+  const qc = useQueryClient(); const { empresa } = useSessao();
+  const inval = () => { for (const k of ['fin-receber', 'fin-resumo', 'fin-painel', 'fin-os-lista', 'fin-metas', 'os', 'contas-bancarias']) void qc.invalidateQueries({ queryKey: [k] }); };
+  return {
+    receber: useMutation({ mutationFn: async (v: { parcela: string; valor: number; forma: string; data?: string; desconto?: number; juros?: number; conta?: string | null; obs?: string; comprovanteUri?: string | null }) => {
+      let comp: string | null = null;
+      if (v.comprovanteUri) {
+        const buf = await (await fetch(v.comprovanteUri)).arrayBuffer(); const ext = /\.(png|jpe?g|webp|pdf)(\?|$)/i.exec(v.comprovanteUri)?.[1]?.toLowerCase() ?? 'jpg';
+        comp = `${empresa!.id}/comprovantes/${novoId()}.${ext}`; const up = await supabase.storage.from('midias').upload(comp, buf, { contentType: ext === 'pdf' ? 'application/pdf' : `image/${ext === 'jpg' ? 'jpeg' : ext}` });
+        if (up.error) throw new Error('Falha ao enviar o comprovante.');
+      }
+      const { error } = await supabase.rpc('registrar_recebimento', { p_parcela: v.parcela, p_valor: v.valor, p_forma: v.forma, p_pago_em: v.data ? new Date(`${v.data}T12:00:00`).toISOString() : new Date().toISOString(), p_desconto: v.desconto ?? 0, p_juros: v.juros ?? 0, p_conta: v.conta ?? null, p_obs: v.obs ?? null, p_comprovante: comp });
+      if (error) throw new Error(msgErro(error.message, 'Não foi possível registrar o recebimento.'));
+    }, onSuccess: inval }),
+    estornar: useMutation({ mutationFn: async (v: { id: string; motivo: string }) => { const { error } = await supabase.rpc('estornar_pagamento', { p_pagamento: v.id, p_motivo: v.motivo }); if (error) throw new Error(msgErro(error.message, 'Não foi possível estornar.')); }, onSuccess: inval }),
+    vencimento: useMutation({ mutationFn: async (v: { id: string; novo: string; motivo: string }) => { const { error } = await supabase.rpc('parcela_alterar_vencimento', { p_parcela: v.id, p_novo: v.novo, p_motivo: v.motivo }); if (error) throw new Error(msgErro(error.message, 'Não foi possível alterar o vencimento.')); }, onSuccess: inval }),
+    parcelar: useMutation({ mutationFn: async (v: { id: string; n: number; primeiro: string }) => { const { error } = await supabase.rpc('parcela_parcelar', { p_parcela: v.id, p_n: v.n, p_primeiro: v.primeiro }); if (error) throw new Error(msgErro(error.message, 'Não foi possível parcelar.')); }, onSuccess: inval }),
+    criarConta: useMutation({ mutationFn: async (v: { nome: string; saldo: number }) => { const { error } = await supabase.from('contas_bancarias').insert({ empresa_id: empresa!.id, nome: v.nome.trim(), saldo_inicial: v.saldo }); if (error) throw new Error(error.code === '23505' ? 'Já existe uma conta com este nome.' : 'Não foi possível salvar a conta.'); }, onSuccess: inval }),
+  };
+}

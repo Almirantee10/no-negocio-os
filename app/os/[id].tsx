@@ -9,6 +9,7 @@ import { whatsappLink } from '../../src/lib/schemas/cliente';
 import { SeletorItens } from '../../src/components/SeletorItens';
 import { AntesDepois } from '../../src/components/FotosFase';
 import { FluxoAtendimento, type Campos } from '../../src/components/FluxoAtendimento';
+import { ROTULO_STATUS_FIN, statusFinDaConta } from '../../src/lib/kanban';
 import { formatDuracao, formatDuracaoCurta, horasEfetivasSeg, kmTotal } from '../../src/lib/fluxo';
 import { Recebimento, FORMAS } from '../../src/components/Recebimento';
 import { AcoesPdf } from '../../src/components/AcoesPdf';
@@ -85,6 +86,7 @@ export default function OsDetalhe() {
       <Cartao>
         <Texto style={{ fontWeight: '700' }}>{os.clientes.nome}</Texto>
         <Texto muted>{ROTULO_STATUS[os.status]} · prioridade {os.prioridade}</Texto>
+        {pode('financeiro.ver') ? <Texto muted testID="status-financeiro">Situação financeira: {ROTULO_STATUS_FIN[statusFinDaConta(conta as any, os.status)] ?? '—'}</Texto> : null}
         {os.equipamentos ? <Texto muted>{os.equipamentos.nome} {os.equipamentos.marca ?? ''} {os.equipamentos.modelo ?? ''}</Texto> : null}
         {os.descricao ? <Texto>{os.descricao}</Texto> : null}
         {os.defeito ? <Texto muted>Defeito informado: {os.defeito}</Texto> : null}

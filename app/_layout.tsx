@@ -15,6 +15,7 @@ function Guarda() {
   const noAuth = seg[0] === '(auth)';
   if (!session) return noAuth && seg[1] !== 'onboarding' ? <Slot /> : <Redirect href="/(auth)/entrar" />;
   if (!empresa) return seg[1] === 'onboarding' ? <Slot /> : <Redirect href="/(auth)/onboarding" />;
+  if (session.user.user_metadata?.precisa_senha === true) return seg[0] === 'definir-senha' ? <Slot /> : <Redirect href="/definir-senha" />;
   if (noAuth) return <Redirect href="/(tabs)" />;
   return <Slot />;
 }

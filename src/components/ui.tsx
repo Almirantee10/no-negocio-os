@@ -69,7 +69,7 @@ export function Cartao({ children, onPress, style, testID }: { testID?: string; 
 export function Chip({ rotulo, ativo, onPress }: { rotulo: string; ativo?: boolean; onPress?: () => void }) {
   const t = useTheme();
   return (
-    <Pressable onPress={onPress} style={{ paddingVertical: 10, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1.5,
+    <Pressable accessibilityRole="button" accessibilityLabel={rotulo} onPress={onPress} style={{ paddingVertical: 10, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1.5,
       borderColor: ativo ? t.primary : t.border, backgroundColor: ativo ? t.primary : 'transparent' }}>
       <Text style={{ color: ativo ? t.onPrimary : t.fg, fontWeight: '600' }}>{rotulo}</Text>
     </Pressable>
