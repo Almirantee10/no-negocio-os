@@ -8,6 +8,7 @@ import { Esqueleto, useMovimentoReduzido } from './Carregamento';
 import { estiloBotao, type VarianteBotao } from '../lib/estiloBotao';
 import { useLayout } from '../lib/useLayout';
 import { Ionicons } from '@expo/vector-icons';
+import { BannerAssinatura } from './AvisoAssinatura';
 
 export function Tela({ children, scroll = true, padding = 16, colunas = false }: { children: React.ReactNode; scroll?: boolean; padding?: number; colunas?: boolean }) {
   const t = useTheme(); const L = useLayout();
@@ -16,7 +17,7 @@ export function Tela({ children, scroll = true, padding = 16, colunas = false }:
   const grade: any = colunas && L.faixa !== 'mobile' && Platform.OS === 'web' ? { display: 'grid', gridTemplateColumns: `repeat(${L.colunas > 2 ? L.colunas - 1 : L.colunas}, minmax(0, 1fr))`, alignItems: 'start' } : null;
   return (
     <Wrap style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={scroll ? { padding: pad, gap: 12, maxWidth: L.larguraMax, width: '100%', alignSelf: 'center', ...(grade ?? {}) } : undefined}>
-      {scroll ? children : <View style={{ flex: 1, padding: pad, gap: 12 }}>{children}</View>}
+      {scroll ? <><BannerAssinatura />{children}</> : <View style={{ flex: 1, padding: pad, gap: 12 }}><BannerAssinatura />{children}</View>}
     </Wrap>
   );
 }

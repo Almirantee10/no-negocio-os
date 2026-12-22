@@ -41,11 +41,13 @@ export const ITENS_NAV: ItemNav[] = [
   { id: 'suporte', nome: 'Suporte', icone: 'help-buoy-outline', rota: '/suporte', categoria: 'Configurações' },
   { id: 'notificacoes', nome: 'Notificações', icone: 'notifications-outline', rota: '/notificacoes', categoria: 'Configurações' },
   { id: 'seguranca', nome: 'Segurança', icone: 'lock-closed-outline', rota: '/seguranca', categoria: 'Configurações' },
+  { id: 'admin', nome: 'Administração da plataforma', icone: 'shield-checkmark-outline', rota: '/admin', categoria: 'Configurações', perm: '__admin__' },
   { id: 'sair', nome: 'Sair', icone: 'log-out-outline', categoria: 'Configurações', acao: 'sair' },
 ];
 
-export type ContextoNav = { pode: (chave: string) => boolean; tipos: string[]; plano?: string | null };
+export type ContextoNav = { pode: (chave: string) => boolean; tipos: string[]; plano?: string | null; admin?: boolean };
 export function itemVisivel(i: ItemNav, c: ContextoNav): boolean {
+  if (i.perm === '__admin__') return !!c.admin; // área exclusiva dos donos da plataforma
   if (i.perm && !c.pode(i.perm)) return false;
   if (i.segmentos?.length && !i.segmentos.some((s) => c.tipos.includes(s))) return false;
   if (i.planos?.length && c.plano && !i.planos.includes(c.plano)) return false;

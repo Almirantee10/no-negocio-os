@@ -8,6 +8,7 @@ import { ShellDesktop } from '../src/components/ShellDesktop';
 import { useLayout } from '../src/lib/useLayout';
 import { useTheme } from '../src/lib/useTheme';
 import { View, Platform } from 'react-native';
+import { ModaisAssinatura } from '../src/components/AvisoAssinatura';
 
 const qc = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 15_000 } } });
 
@@ -34,7 +35,7 @@ function Guarda() {
   if (!empresa) return seg[1] === 'onboarding' ? <Slot /> : <Redirect href="/(auth)/onboarding" />;
   if (session.user.user_metadata?.precisa_senha === true) return seg[0] === 'definir-senha' ? <Slot /> : <Redirect href="/definir-senha" />;
   if (noAuth) return <Redirect href="/(tabs)" />;
-  return desktop ? <ShellDesktop><Slot /></ShellDesktop> : <Slot />;
+  return <>{desktop ? <ShellDesktop><Slot /></ShellDesktop> : <Slot />}<ModaisAssinatura /></>;
 }
 
 export default function Layout() {

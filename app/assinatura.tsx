@@ -1,40 +1,105 @@
-import React from 'react';
-import { useQuery } from '@tanstack/react-query';
+import React, { useState } from 'react';
+import { Linking, View } from 'react-native';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../src/lib/supabase';
 import { useSessao } from '../src/lib/queries/sessao';
+import { useAssinaturaEstado } from '../src/lib/queries/assinatura';
+import { chamarAssinatura } from '../src/lib/assinaturaApi';
+import { FORMAS, ROTULO_FORMA, ROTULO_STATUS, avisoTeste } from '../src/lib/assinatura';
 import { formatBRL } from '../src/lib/money';
-import { Cabecalho, Cartao, Carregando, Erro, Tela, Texto, Titulo } from '../src/components/ui';
+import { Botao, Cabecalho, Campo, Cartao, Carregando, Chip, Erro, Sucesso, Tela, Texto, Titulo } from '../src/components/ui';
 
-const STATUS: Record<string, string> = { trial: 'Período de teste', ativa: 'Ativa', bloqueada: 'Bloqueada', cancelada: 'Cancelada' };
-const dias = (iso: string | null) => (iso ? Math.max(0, Math.ceil((new Date(iso).getTime() - Date.now()) / 86400000)) : null);
+const dBR = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '—');
+const RECURSOS = ['7 dias de teste grátis', 'Ordens de serviço ilimitadas', 'Orçamentos ilimitados', 'Acesso a todas as funcionalidades do segmento', 'Gestão financeira completa', 'Até 4 usuários, incluindo o proprietário',
+  'Personalização de documentos e logotipo', 'Orçamentos e assinaturas digitais', 'Gestão de clientes e equipamentos', 'Estoque e relatórios', 'Acesso pelo celular e computador'];
+const STATUS_PAG: Record<string, string> = { pendente: 'Pendente', confirmado: 'Pago', vencido: 'Vencido', estornado: 'Estornado', cancelado: 'Cancelado' };
 
-// Minha assinatura: plano atual, situação e limites. A cobrança online ainda não está ativa: os planos são só informativos.
+// Minha assinatura: situação, cobrança (Asaas), histórico, forma de pagamento e cancelamento.
 export default function Assinatura() {
-  const { empresa } = useSessao() as any;
-  const q = useQuery({ queryKey: ['assinatura', empresa?.id], enabled: !!empresa, queryFn: async () => {
-    const [a, p] = await Promise.all([supabase.from('assinaturas').select('status,trial_fim,periodo_fim,planos(nome,preco_mensal,max_usuarios,max_os_mes)').eq('empresa_id', empresa.id).maybeSingle(), supabase.from('planos').select('codigo,nome,preco_mensal,max_usuarios,max_os_mes').eq('ativo', true).order('preco_mensal')]);
-    if (a.error || p.error) throw new Error('falha'); return { a: a.data as any, planos: (p.data ?? []) as any[] }; } });
-  if (q.isLoading) return <Tela><Cabecalho titulo="Minha assinatura" /><Carregando /></Tela>;
-  if (q.error || !q.data) return <Tela><Cabecalho titulo="Minha assinatura" /><Erro mensagem="Não foi possível carregar a assinatura." onTentar={() => q.refetch()} /></Tela>;
-  const { a, planos } = q.data; const pl = a?.planos; const restam = a?.status === 'trial' ? dias(a.trial_fim) : null;
+  const { empresa, papel } = useSessao() as any; const qc = useQueryClient(); const est = useAssinaturaEstado();
+  const dono = papel === 'proprietario';
+  const pag = useQuery({ queryKey: ['assin-pagamentos', empresa?.id], enabled: !!empresa, queryFn: async () => {
+    const { data, error } = await supabase.from('assinatura_pagamentos').select('*').eq('empresa_id', empresa.id).order('criado_em', { ascending: false }).limit(50);
+    if (error) throw new Error('falha'); return (data ?? []) as any[]; } });
+  const [forma, setForma] = useState<string>('PIX'); const [cupom, setCupom] = useState(''); const [ocupado, setOcupado] = useState(false);
+  const [erro, setErro] = useState<string | null>(null); const [ok, setOk] = useState<string | null>(null); const [confirmaCancel, setConfirmaCancel] = useState(false);
+  const atualizar = () => { void qc.invalidateQueries({ queryKey: ['assinatura-estado'] }); void qc.invalidateQueries({ queryKey: ['assin-pagamentos'] }); };
+
+  async function executar(fn: () => Promise<string | void>) {
+    setErro(null); setOk(null); setOcupado(true);
+    try { const m = await fn(); if (m) setOk(m); atualizar(); } catch (e: any) { setErro(e.message ?? 'Não foi possível concluir.'); } finally { setOcupado(false); }
+  }
+  const assinar = () => executar(async () => { const r = await chamarAssinatura({ acao: 'criar', forma, cupom: cupom.trim() || undefined }); if (r.url) { void Linking.openURL(r.url); return 'Cobrança gerada. Abrimos a página de pagamento; o acesso é liberado assim que o pagamento for confirmado.'; } return 'Cobrança gerada.'; });
+  const alterar = () => executar(async () => { await chamarAssinatura({ acao: 'alterar_forma', forma }); return 'Forma de pagamento alterada.'; });
+  const cancelar = () => executar(async () => { const r = await chamarAssinatura({ acao: 'cancelar' }); setConfirmaCancel(false); return r.acesso_ate ? `Assinatura cancelada. Você mantém o acesso completo até ${dBR(r.acesso_ate)}.` : 'Assinatura cancelada.'; });
+
+  if (est.isLoading) return <Tela><Cabecalho titulo="Minha assinatura" /><Carregando /></Tela>;
+  if (est.error || !est.data) return <Tela><Cabecalho titulo="Minha assinatura" /><Erro mensagem="Não foi possível carregar a assinatura." onTentar={() => est.refetch()} /></Tela>;
+  const e = est.data; const preco = Number(e.preco_final ?? e.plano?.preco_mensal ?? 0); const contratada = e.status === 'ativa' || (e.status === 'vencida' && !!e.contratada_em);
+  const podeAssinar = dono && !['ativa'].includes(e.status) && !(e.status === 'cancelada' && e.acesso === 'total') && !['cortesia', 'liberada_manual', 'suspensa'].includes(e.status);
+  const teste = avisoTeste(e);
+
   return (
-    <Tela>
+    <Tela colunas>
       <Cabecalho titulo="Minha assinatura" />
-      {a ? <Cartao testID="assinatura-atual">
-        <Texto muted>Plano atual</Texto>
-        <Texto style={{ fontWeight: '800', fontSize: 20 }}>{pl?.nome ?? '—'}</Texto>
-        <Texto>Situação: {STATUS[a.status] ?? a.status}</Texto>
-        {restam != null ? <Texto testID="assinatura-dias">{restam === 0 ? 'O teste termina hoje.' : `Restam ${restam} dia${restam > 1 ? 's' : ''} de teste.`}</Texto> : null}
-        {a.periodo_fim ? <Texto muted>Período até {new Date(a.periodo_fim).toLocaleDateString('pt-BR')}</Texto> : null}
-        {pl ? <Texto muted>Até {pl.max_usuarios} usuário(s) · {pl.max_os_mes ? `${pl.max_os_mes} O.S. por mês` : 'O.S. ilimitadas'}</Texto> : null}
-      </Cartao> : <Texto muted>Nenhuma assinatura encontrada.</Texto>}
-      <Titulo>Planos</Titulo>
-      {planos.map((p) => (
-        <Cartao key={p.codigo}>
-          <Texto style={{ fontWeight: '700' }}>{p.nome} · {Number(p.preco_mensal) ? `${formatBRL(Number(p.preco_mensal))}/mês` : 'Grátis'}</Texto>
-          <Texto muted>Até {p.max_usuarios} usuário(s) · {p.max_os_mes ? `${p.max_os_mes} O.S. por mês` : 'O.S. ilimitadas'}</Texto>
-        </Cartao>))}
-      <Texto muted>A contratação e o pagamento online ainda não estão disponíveis. Para trocar de plano, fale com o suporte.</Texto>
+      <Cartao testID="assinatura-atual">
+        <Texto muted>Plano contratado</Texto>
+        <Texto style={{ fontWeight: '800', fontSize: 20 }}>{e.plano?.nome ?? '—'}</Texto>
+        <Texto>Valor mensal: {formatBRL(preco)}{(e.desconto_pct ?? 0) > 0 ? ` (desconto de ${e.desconto_pct}%)` : ''}</Texto>
+        <Texto testID="assinatura-status">Status: {ROTULO_STATUS[e.status] ?? e.status}</Texto>
+        {teste ? <Texto testID="assinatura-dias">{teste} Termina em {dBR(e.trial_fim)}.</Texto> : null}
+        {e.status === 'teste_expirado' ? <Texto muted>O teste terminou em {dBR(e.trial_fim)}. Seus dados continuam disponíveis para consulta.</Texto> : null}
+        {e.contratada_em ? <Texto muted>Contratada em {dBR(e.contratada_em)}</Texto> : null}
+        {e.proximo_vencimento && ['ativa', 'vencida'].includes(e.status) ? <Texto muted>Próximo vencimento: {dBR(e.proximo_vencimento)}{e.status === 'vencida' && e.acesso === 'total' ? ` (tolerância de ${e.tolerancia_dias} dias)` : ''}</Texto> : null}
+        {e.forma_pagamento ? <Texto muted>Forma de pagamento: {ROTULO_FORMA[e.forma_pagamento] ?? e.forma_pagamento}</Texto> : null}
+        {e.status === 'cancelada' ? <Texto muted>{e.acesso === 'total' ? `Acesso completo até ${dBR(e.periodo_fim)}; depois a conta fica somente para consulta.` : 'Conta em modo somente leitura.'}</Texto> : null}
+        {['cortesia', 'liberada_manual'].includes(e.status) ? <Texto muted>{e.acesso_ate ? `Acesso liberado até ${dBR(e.acesso_ate)}.` : 'Acesso liberado sem data de término.'}</Texto> : null}
+        {e.status === 'suspensa' ? <Texto muted>Conta suspensa. Fale com o suporte.</Texto> : null}
+      </Cartao>
+
+      {podeAssinar ? (
+        <Cartao testID="assinar-card">
+          <Titulo>NO NEGÓCIO O.S. PRO</Titulo>
+          <Texto style={{ fontSize: 32, fontWeight: '800' }} testID="assinar-preco">{formatBRL(preco)} <Texto muted>/ mês</Texto></Texto>
+          {RECURSOS.map((r) => <Texto key={r}>✓ {r}</Texto>)}
+          <Texto muted>Forma de pagamento</Texto>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{FORMAS.map((f) => <Chip key={f.id} rotulo={f.rotulo} ativo={forma === f.id} onPress={() => setForma(f.id)} testID={`forma-${f.id}`} />)}</View>
+          <Campo rotulo="Cupom (opcional)" value={cupom} onChangeText={setCupom} autoCapitalize="characters" testID="assinar-cupom" />
+          {erro ? <Erro mensagem={erro} /> : null}{ok ? <Sucesso mensagem={ok} /> : null}
+          <Botao titulo={e.status === 'em_teste' ? 'Assinar agora' : 'Assinar agora'} onPress={assinar} carregando={ocupado} testID="assinar-agora" />
+          <Texto muted>Cartão com cobrança recorrente, Pix mensal ou boleto mensal. Os dados do cartão são digitados na página segura do Asaas — não passam por este sistema. O acesso é liberado somente após a confirmação do pagamento.</Texto>
+        </Cartao>
+      ) : null}
+      {!podeAssinar && (erro || ok) ? <>{erro ? <Erro mensagem={erro} /> : null}{ok ? <Sucesso mensagem={ok} /> : null}</> : null}
+      {!dono ? <Texto muted>Somente o proprietário da empresa contrata ou altera a assinatura.</Texto> : null}
+
+      {dono && contratada ? (
+        <Cartao>
+          <Titulo>Forma de pagamento</Titulo>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{FORMAS.map((f) => <Chip key={f.id} rotulo={f.rotulo} ativo={forma === f.id} onPress={() => setForma(f.id)} />)}</View>
+          <Botao titulo="Alterar forma de pagamento" variante="secundario" onPress={alterar} carregando={ocupado} testID="alterar-forma" />
+        </Cartao>) : null}
+
+      <Titulo>Histórico de pagamentos</Titulo>
+      {pag.isLoading ? <Carregando /> : pag.error ? <Erro mensagem="Não foi possível carregar os pagamentos." onTentar={() => pag.refetch()} /> :
+        !(pag.data ?? []).length ? <Texto muted>Nenhum pagamento registrado ainda.</Texto> :
+        (pag.data ?? []).map((p) => (
+          <Cartao key={p.id} testID={`pag-${p.status}`}>
+            <Texto style={{ fontWeight: '700' }}>{formatBRL(Number(p.valor))} · {STATUS_PAG[p.status] ?? p.status}</Texto>
+            <Texto muted>{ROTULO_FORMA[p.forma] ?? p.forma ?? '—'} · vencimento {p.vencimento ? p.vencimento.split('-').reverse().join('/') : '—'}{p.pago_em ? ` · pago em ${dBR(p.pago_em)}` : ''}</Texto>
+            {p.fatura_url ? <Botao titulo={p.status === 'pendente' || p.status === 'vencido' ? 'Regularizar pagamento' : 'Ver fatura'} variante="secundario" onPress={() => Linking.openURL(p.fatura_url)} style={{ minHeight: 44 }} /> : null}
+            {p.comprovante_url ? <Botao titulo="Comprovante" variante="secundario" onPress={() => Linking.openURL(p.comprovante_url)} style={{ minHeight: 44 }} /> : null}
+          </Cartao>))}
+
+      {dono && ['em_teste', 'ativa', 'vencida', 'aguardando_pagamento'].includes(e.status) ? (
+        <Cartao>
+          <Titulo>Cancelar assinatura</Titulo>
+          <Texto muted>Você mantém o acesso completo até o fim do período já pago. Depois, a conta fica em modo somente leitura e seus dados continuam disponíveis.</Texto>
+          {confirmaCancel ? <>
+            <Botao titulo="Confirmar cancelamento" variante="perigo" onPress={cancelar} carregando={ocupado} testID="cancelar-confirmar" />
+            <Botao titulo="Voltar" variante="secundario" onPress={() => setConfirmaCancel(false)} />
+          </> : <Botao titulo="Cancelar assinatura" variante="secundario" onPress={() => setConfirmaCancel(true)} testID="cancelar-assinatura" />}
+        </Cartao>) : null}
     </Tela>
   );
 }

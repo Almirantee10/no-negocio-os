@@ -1,0 +1,95 @@
+import { createClient } from 'jsr:@supabase/supabase-js@2';
+
+// Cobrança da assinatura do NO NEGÓCIO O.S. pelo Asaas. A chave fica só aqui (secret ASAAS_API_KEY); o cliente nunca a vê
+// e os dados do cartão são digitados na página de pagamento do Asaas, nunca neste sistema.
+const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'content-type, authorization, apikey, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
+const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
+const FORMAS = ['PIX', 'BOLETO', 'CREDIT_CARD'];
+
+const BASE = () => (Deno.env.get('ASAAS_AMBIENTE') === 'producao' ? 'https://api.asaas.com/v3' : 'https://api-sandbox.asaas.com/v3');
+async function asaas(caminho: string, metodo = 'GET', corpo?: unknown) {
+  const r = await fetch(BASE() + caminho, { method: metodo, headers: { 'Content-Type': 'application/json', access_token: Deno.env.get('ASAAS_API_KEY')!, 'User-Agent': 'no-negocio-os' }, body: corpo ? JSON.stringify(corpo) : undefined });
+  const t = await r.text(); let d: any = null; try { d = t ? JSON.parse(t) : null; } catch { /* resposta sem JSON */ }
+  if (!r.ok) throw new Error(d?.errors?.[0]?.description ?? `Asaas ${r.status}`);
+  return d;
+}
+const hojeISO = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
+  if (req.method !== 'POST') return json({ erro: 'método não permitido' }, 405);
+  const url = Deno.env.get('SUPABASE_URL')!;
+  const quem = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } }, auth: { persistSession: false } });
+  const { data: u } = await quem.auth.getUser(); if (!u?.user) return json({ erro: 'não autenticado' }, 401);
+  let b: { acao?: string; forma?: string; cupom?: string };
+  try { b = await req.json(); } catch { return json({ erro: 'requisição inválida' }, 400); }
+  const db = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+
+  // Só o proprietário contrata, altera ou cancela.
+  const { data: m } = await db.from('membros').select('empresa_id, papel').eq('user_id', u.user.id).eq('ativo', true).eq('papel', 'proprietario').limit(1).maybeSingle();
+  if (!m) return json({ erro: 'Somente o proprietário pode gerenciar a assinatura.' }, 403);
+  const { data: a } = await db.from('assinaturas').select('*, planos(preco_mensal)').eq('empresa_id', m.empresa_id).maybeSingle();
+  const { data: e } = await db.from('empresas').select('nome, doc, email, telefone, whatsapp').eq('id', m.empresa_id).maybeSingle();
+  if (!a || !e) return json({ erro: 'Assinatura não encontrada.' }, 404);
+
+  if (b.acao === 'cancelar') {
+    if (a.status === 'cancelada') return json({ erro: 'A assinatura já está cancelada.' }, 409);
+    if (a.asaas_subscription_id && Deno.env.get('ASAAS_API_KEY')) { try { await asaas(`/subscriptions/${a.asaas_subscription_id}`, 'DELETE'); } catch (x) { return json({ erro: 'Não foi possível cancelar agora. Tente novamente.' }, 502); } }
+    const agora = new Date();
+    let fim = agora;
+    if (a.status === 'ativa' && a.proximo_vencimento && new Date(a.proximo_vencimento) > agora) fim = new Date(a.proximo_vencimento);   // mantém o período já pago
+    else if (['em_teste', 'aguardando_pagamento'].includes(a.status) && a.trial_fim && new Date(a.trial_fim) > agora) fim = new Date(a.trial_fim);
+    await db.from('assinaturas').update({ status: 'cancelada', cancelamento_solicitado_em: agora.toISOString(), periodo_fim: fim.toISOString(), atualizada_em: agora.toISOString() }).eq('id', a.id);
+    await db.rpc('notificar_assinatura', { p_empresa: m.empresa_id, p_titulo: 'Assinatura cancelada', p_corpo: `Você mantém o acesso completo até ${fim.toLocaleDateString('pt-BR')}. Depois disso a conta fica em modo somente leitura.` });
+    return json({ ok: true, acesso_ate: fim.toISOString() });
+  }
+
+  if (!Deno.env.get('ASAAS_API_KEY')) return json({ erro: 'O pagamento online ainda não está configurado. Tente novamente em breve.' }, 503);
+  if (!b.forma || !FORMAS.includes(b.forma)) return json({ erro: 'Escolha a forma de pagamento.' }, 400);
+
+  if (b.acao === 'alterar_forma') {
+    if (!a.asaas_subscription_id) return json({ erro: 'Você ainda não tem uma assinatura contratada.' }, 409);
+    try { await asaas(`/subscriptions/${a.asaas_subscription_id}`, 'PUT', { billingType: b.forma, updatePendingPayments: true }); } catch { return json({ erro: 'Não foi possível alterar a forma de pagamento.' }, 502); }
+    await db.from('assinaturas').update({ forma_pagamento: b.forma, atualizada_em: new Date().toISOString() }).eq('id', a.id);
+    return json({ ok: true });
+  }
+
+  if (b.acao === 'criar') {
+    if (a.status === 'ativa') return json({ erro: 'Sua assinatura já está ativa.' }, 409);
+    const doc = (e.doc ?? '').replace(/\D/g, '');
+    if (doc.length !== 11 && doc.length !== 14) return json({ erro: 'Informe o CPF ou CNPJ da empresa em "Meu negócio" para gerar a cobrança.' }, 422);
+    // Já existe cobrança em aberto para esta forma? Reaproveita (evita duplicar).
+    if (a.asaas_subscription_id && a.forma_pagamento === b.forma) {
+      const { data: aberta } = await db.from('assinatura_pagamentos').select('fatura_url').eq('empresa_id', m.empresa_id).in('status', ['pendente', 'vencido']).order('criado_em', { ascending: false }).limit(1).maybeSingle();
+      if (aberta?.fatura_url) return json({ url: aberta.fatura_url, reaproveitada: true });
+    }
+    let desconto = Number(a.desconto_pct ?? 0); let cupom: string | null = a.cupom ?? null;
+    if (b.cupom) {
+      const cod = b.cupom.trim().toUpperCase();
+      const { data: c } = await db.from('cupons').select('*').eq('codigo', cod).maybeSingle();
+      if (!c || !c.ativo || (c.valido_ate && new Date(c.valido_ate) < new Date()) || (c.max_usos != null && c.usos >= c.max_usos)) return json({ erro: 'Cupom inválido ou expirado.' }, 422);
+      desconto = Math.max(desconto, Number(c.desconto_pct)); cupom = cod;
+      await db.from('cupons').update({ usos: c.usos + 1 }).eq('id', c.id);
+    }
+    const valor = Math.round(Number(a.planos.preco_mensal) * (1 - desconto / 100) * 100) / 100;
+    try {
+      let cliente = a.asaas_customer_id;
+      if (!cliente) {
+        const c = await asaas('/customers', 'POST', { name: e.nome, email: u.user.email, cpfCnpj: doc, mobilePhone: (e.whatsapp ?? e.telefone ?? '').replace(/\D/g, '').replace(/^55/, '') || undefined, externalReference: m.empresa_id });
+        cliente = c.id;
+      }
+      let sub = a.asaas_subscription_id;
+      if (sub) { await asaas(`/subscriptions/${sub}`, 'PUT', { billingType: b.forma, value: valor, updatePendingPayments: true }); }
+      else {
+        const s = await asaas('/subscriptions', 'POST', { customer: cliente, billingType: b.forma, value: valor, nextDueDate: hojeISO(), cycle: 'MONTHLY', description: 'NO NEGÓCIO O.S. PRO - assinatura mensal', externalReference: m.empresa_id });
+        sub = s.id;
+      }
+      const lista = await asaas(`/subscriptions/${sub}/payments`);
+      const p = (lista?.data ?? []).find((x: any) => ['PENDING', 'OVERDUE'].includes(x.status)) ?? lista?.data?.[0];
+      await db.from('assinaturas').update({ asaas_customer_id: cliente, asaas_subscription_id: sub, forma_pagamento: b.forma, desconto_pct: desconto, cupom, status: 'aguardando_pagamento', atualizada_em: new Date().toISOString() }).eq('id', a.id);
+      if (p) await db.from('assinatura_pagamentos').upsert({ empresa_id: m.empresa_id, asaas_payment_id: p.id, asaas_subscription_id: sub, valor: p.value, forma: p.billingType, status: 'pendente', vencimento: p.dueDate, fatura_url: p.invoiceUrl ?? p.bankSlipUrl ?? null }, { onConflict: 'asaas_payment_id' });
+      return json({ url: p?.invoiceUrl ?? p?.bankSlipUrl ?? null });
+    } catch (x) { return json({ erro: 'Não foi possível gerar a cobrança. Confira os dados da empresa e tente novamente.' }, 502); }
+  }
+  return json({ erro: 'ação inválida' }, 400);
+});

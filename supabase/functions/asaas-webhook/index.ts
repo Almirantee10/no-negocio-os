@@ -1,0 +1,60 @@
+import { createClient } from 'jsr:@supabase/supabase-js@2';
+
+// Recebe os avisos do Asaas. O acesso só é liberado aqui, após a confirmação REAL do pagamento — nunca ao gerar boleto ou Pix.
+const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
+function igual(a: string, b: string) { if (a.length !== b.length) return false; let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0; }
+const mesSeguinte = (dueDate: string) => { const d = new Date(dueDate + 'T23:59:59-03:00'); d.setMonth(d.getMonth() + 1); return d.toISOString(); };
+
+Deno.serve(async (req) => {
+  if (req.method !== 'POST') return json({ erro: 'método não permitido' }, 405);
+  const esperado = Deno.env.get('ASAAS_WEBHOOK_TOKEN');
+  const recebido = req.headers.get('asaas-access-token') ?? '';
+  if (!esperado || !igual(recebido, esperado)) return json({ erro: 'não autorizado' }, 401);
+  let ev: any; try { ev = await req.json(); } catch { return json({ erro: 'requisição inválida' }, 400); }
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+
+  // Sem duplicidade: o mesmo evento nunca é processado duas vezes.
+  const idEvento = String(ev.id ?? `${ev.event}:${ev.payment?.id ?? ev.subscription?.id}:${ev.payment?.status ?? ''}`);
+  const { error: dup } = await db.from('webhook_eventos').insert({ id: idEvento, tipo: ev.event, payload: ev });
+  if (dup) return json({ ok: true, duplicado: true });
+
+  const p = ev.payment; const sub = ev.subscription;
+  const subId = p?.subscription ?? sub?.id;
+  let a: any = null;
+  if (subId) a = (await db.from('assinaturas').select('*').eq('asaas_subscription_id', subId).maybeSingle()).data;
+  if (!a && (p?.externalReference || sub?.externalReference)) a = (await db.from('assinaturas').select('*').eq('empresa_id', p?.externalReference ?? sub?.externalReference).maybeSingle()).data;
+  if (!a) return json({ ok: true, ignorado: 'assinatura não encontrada' });   // 200 para o Asaas não ficar reenviando
+  const notificar = (t: string, c: string) => db.rpc('notificar_assinatura', { p_empresa: a.empresa_id, p_titulo: t, p_corpo: c });
+  const agora = new Date().toISOString();
+
+  if (p) {
+    const mapa: Record<string, string> = { PAYMENT_CREATED: 'pendente', PAYMENT_UPDATED: 'pendente', PAYMENT_CONFIRMED: 'confirmado', PAYMENT_RECEIVED: 'confirmado', PAYMENT_OVERDUE: 'vencido', PAYMENT_REFUNDED: 'estornado', PAYMENT_DELETED: 'cancelado' };
+    const st = mapa[ev.event];
+    if (st) {
+      const { data: antes } = await db.from('assinatura_pagamentos').select('status').eq('asaas_payment_id', p.id).maybeSingle();
+      if (!(antes?.status === 'confirmado' && st === 'pendente')) {
+        await db.from('assinatura_pagamentos').upsert({ empresa_id: a.empresa_id, asaas_payment_id: p.id, asaas_subscription_id: subId, valor: p.value, forma: p.billingType, status: st, vencimento: p.dueDate,
+          pago_em: st === 'confirmado' ? (p.paymentDate ? new Date(p.paymentDate + 'T12:00:00-03:00').toISOString() : agora) : null, fatura_url: p.invoiceUrl ?? p.bankSlipUrl ?? null, comprovante_url: p.transactionReceiptUrl ?? null }, { onConflict: 'asaas_payment_id' });
+      }
+      if (st === 'confirmado' && a.status !== 'suspensa') {
+        const primeira = !a.contratada_em; const estava = a.status;
+        await db.from('assinaturas').update({ status: 'ativa', contratada_em: a.contratada_em ?? agora, proximo_vencimento: mesSeguinte(p.dueDate), forma_pagamento: p.billingType, periodo_fim: null, cancelamento_solicitado_em: null, avisos: {}, atualizada_em: agora }).eq('id', a.id);
+        if (primeira) await notificar('Assinatura contratada', 'Obrigado por assinar o NO NEGÓCIO O.S.! Todos os recursos estão liberados.');
+        await notificar('Pagamento confirmado', `Recebemos seu pagamento de R$ ${Number(p.value).toFixed(2).replace('.', ',')}.`);
+        if (['teste_expirado', 'vencida', 'cancelada'].includes(estava) || (estava === 'aguardando_pagamento' && a.trial_fim && new Date(a.trial_fim) < new Date())) await notificar('Acesso reativado', 'Seu acesso completo foi liberado automaticamente.');
+      } else if (st === 'vencido' && a.status === 'ativa') {
+        await db.from('assinaturas').update({ status: 'vencida', atualizada_em: agora }).eq('id', a.id);
+      } else if (st === 'estornado' && a.status === 'ativa') {
+        await db.from('assinaturas').update({ status: 'vencida', proximo_vencimento: new Date(Date.now() - 60 * 86400_000).toISOString(), atualizada_em: agora }).eq('id', a.id);
+        await notificar('Pagamento estornado', 'O pagamento foi estornado e a conta voltou ao modo somente leitura.');
+      }
+    }
+  } else if (ev.event === 'SUBSCRIPTION_DELETED' || ev.event === 'SUBSCRIPTION_INACTIVATED') {
+    if (a.status !== 'cancelada') {
+      const fim = a.status === 'ativa' && a.proximo_vencimento && new Date(a.proximo_vencimento) > new Date() ? a.proximo_vencimento : agora;
+      await db.from('assinaturas').update({ status: 'cancelada', periodo_fim: fim, cancelamento_solicitado_em: agora, atualizada_em: agora }).eq('id', a.id);
+      await notificar('Assinatura cancelada', 'Sua assinatura foi encerrada. Você mantém o acesso até o fim do período já pago.');
+    }
+  }
+  return json({ ok: true });
+});

@@ -27,6 +27,9 @@ Deno.serve(async (req) => {
   }
   if (!pode) return json({ erro: 'Você não tem permissão para gerenciar usuários.' }, 403);
   const dono = eu.papel === 'proprietario';
+  // Conta sem assinatura ativa (modo somente leitura): não cria nem altera usuários.
+  const { data: acesso } = await adm.rpc('assinatura_acesso_servidor', { p_empresa: empresa });
+  if (acesso === 'leitura') return json({ erro: 'LOS80: Sua assinatura não está ativa. Assine o plano para continuar utilizando esta funcionalidade.' }, 403);
 
   const senhaOk = (s: string) => s.length >= 8 && /[A-Za-z]/.test(s) && /\d/.test(s);
 
