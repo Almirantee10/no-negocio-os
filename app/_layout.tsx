@@ -15,7 +15,13 @@ function Guarda() {
   if (seg[0] === 'p') return <Slot />; // portal publico do cliente
   if (carregando) return <Carregando />;
   const noAuth = seg[0] === '(auth)';
-  if (!session) return noAuth && seg[1] !== 'onboarding' ? <Slot /> : <Redirect href="/(auth)/entrar" />;
+  if (!session) {
+    if (seg[0] === 'bem-vindo') return <Slot />;
+    const raiz = seg.length === 0 || (seg[0] === '(tabs)' && (seg.length === 1 || seg[1] === 'index'));
+    if (raiz) return <Redirect href="/bem-vindo" />; // página inicial do site
+    return noAuth && seg[1] !== 'onboarding' ? <Slot /> : <Redirect href="/(auth)/entrar" />;
+  }
+  if (seg[0] === 'bem-vindo') return <Redirect href="/(tabs)" />;
   if (!empresa) return seg[1] === 'onboarding' ? <Slot /> : <Redirect href="/(auth)/onboarding" />;
   if (session.user.user_metadata?.precisa_senha === true) return seg[0] === 'definir-senha' ? <Slot /> : <Redirect href="/definir-senha" />;
   if (noAuth) return <Redirect href="/(tabs)" />;

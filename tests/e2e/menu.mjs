@@ -14,7 +14,7 @@ const sair = (l) => l.filter((x) => x !== 'sair');
 try {
   for (const [w, h, nome] of [[390, 844, 'celular'], [768, 1024, 'tablet'], [1280, 720, 'computador'], [1920, 1080, 'computador largo']]) {
     const desk = w >= 1024; const ctx = await browser.newContext({ viewport: { width: w, height: h } }); const page = await ctx.newPage();
-    await page.goto(BASE); await page.getByLabel('E-mail').fill('e2e.teste@example.com'); await page.getByLabel('Senha').fill('Senha12345'); await page.getByRole('button', { name: 'Entrar' }).click(); await page.getByText('Olá,').waitFor({ timeout: 25000 });
+    await page.goto(BASE + '/entrar'); await page.getByLabel('E-mail').fill('e2e.teste@example.com'); await page.getByLabel('Senha').fill('Senha12345'); await page.getByRole('button', { name: 'Entrar' }).click(); await page.getByText('Olá,').waitFor({ timeout: 25000 });
     // 1. primeiro acesso após login
     await abrirMenu(page, desk); let l = await ids(page, desk);
     const faltam = ESPERADOS.filter((x) => x !== 'sair' && !l.includes(x) && !(x === 'sair'));

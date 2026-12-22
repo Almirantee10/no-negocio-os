@@ -6,7 +6,7 @@ const browser = await chromium.launch(); let falhas = 0;
 try {
   for (const [w, h] of RES) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h } }); const page = await ctx.newPage(); page.on('pageerror', (e) => console.log('PAGEERROR', e.message));
-    await page.goto(BASE); await page.getByLabel('E-mail').fill(USER.email); await page.getByLabel('Senha').fill(USER.senha); await page.getByRole('button', { name: 'Entrar' }).click();
+    await page.goto(BASE + '/entrar'); await page.getByLabel('E-mail').fill(USER.email); await page.getByLabel('Senha').fill(USER.senha); await page.getByRole('button', { name: 'Entrar' }).click();
     await page.getByText('Olá,').waitFor({ timeout: 25000 }); const desk = w >= 1024;
     if (desk) { await page.getByTestId('sidebar').waitFor(); check(await page.getByTestId('cabecalho-desktop').isVisible(), `${w}x${h}: menu lateral e cabeçalho`); check((await page.getByTestId('tab-mais').count()) === 0 || !(await page.getByTestId('tab-mais').isVisible()), `${w}x${h}: sem menu inferior`); }
     else check(await page.getByTestId('tab-mais').isVisible() && (await page.getByTestId('sidebar').count()) === 0, `${w}x${h}: menu inferior do celular/tablet`);

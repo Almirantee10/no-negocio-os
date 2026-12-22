@@ -11,7 +11,7 @@ export async function abrir() {
   return { browser, page };
 }
 export async function entrar(page) {
-  await page.goto(BASE);
+  await page.goto(BASE + '/entrar');
   await page.getByLabel('E-mail').fill(USER.email);
   await page.getByLabel('Senha').fill(USER.senha);
   await page.getByRole('button', { name: 'Entrar' }).click();

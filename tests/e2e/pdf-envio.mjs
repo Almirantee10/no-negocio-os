@@ -27,7 +27,7 @@ try {
   // Compartilhamento nativo com arquivo (Web Share Level 2 — Android/iOS/Chrome/Safari)
   const p2 = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
   await p2.addInitScript(() => { window.__share = null; navigator.canShare = (d) => !!d?.files?.length; navigator.share = async (d) => { const f = d.files[0]; window.__share = { nome: f.name, tipo: f.type, bytes: f.size, texto: d.text }; }; });
-  await p2.goto(BASE); await p2.getByLabel('E-mail').fill('e2e.teste@example.com'); await p2.getByLabel('Senha').fill('Senha12345'); await p2.getByRole('button', { name: 'Entrar' }).click();
+  await p2.goto(BASE + '/entrar'); await p2.getByLabel('E-mail').fill('e2e.teste@example.com'); await p2.getByLabel('Senha').fill('Senha12345'); await p2.getByRole('button', { name: 'Entrar' }).click();
   await p2.getByText('Olá,').waitFor({ timeout: 20000 });
   await p2.goto(BASE + '/os'); await p2.getByTestId('quadro').waitFor({ timeout: 20000 }); await p2.getByText('E2E recebimento completo').first().click();
   await p2.getByTestId('pdf-whats').first().click();

@@ -27,7 +27,7 @@ try {
 
   // técnico entra: vê só a própria O.S., sem financeiro nem equipe
   const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 } }); const p2 = await ctx2.newPage();
-  await p2.goto(BASE); await p2.getByLabel('E-mail').fill('tecnico.e2e@example.com'); await p2.getByLabel('Senha').fill('Senha12345'); await p2.getByRole('button', { name: 'Entrar' }).click();
+  await p2.goto(BASE + '/entrar'); await p2.getByLabel('E-mail').fill('tecnico.e2e@example.com'); await p2.getByLabel('Senha').fill('Senha12345'); await p2.getByRole('button', { name: 'Entrar' }).click();
   await p2.getByText('Olá,').waitFor({ timeout: 20000 });
   check((await p2.getByTestId('alternar-modo').count()) === 0, 'técnico não vê a alternância de gestão');
   await p2.getByTestId('painel-meu-trabalho').waitFor({ timeout: 10000 });

@@ -7,13 +7,14 @@ import { SEGMENTOS, categoriasPorSegmento } from '../../src/lib/segmentos';
 import { ContatosExtras } from '../../src/components/ContatosExtras';
 import type { ContatoExtra } from '../../src/lib/schemas/contatos';
 import { SeletorTipoNegocio } from '../../src/components/SeletorTipoNegocio';
+import { segmentoInicial } from '../../src/lib/solucoes';
 import { validaTipos, type TipoNegocio } from '../../src/lib/tiposNegocio';
 import { Botao, Campo, Chip, Erro, Texto, Tela, Titulo } from '../../src/components/ui';
 
 export default function Onboarding() {
-  const { recarregar, sair } = useSessao();
+  const { recarregar, sair, session } = useSessao(); const inicial = segmentoInicial(session?.user.user_metadata?.tipo_negocio_inicial);
   const [f, setF] = useState<Record<string, string>>({ nome: '', responsavel: '', doc: '', whatsapp: '', email: '', segmento: '', qtd_funcionarios: '', chave_pix: '', garantia_padrao: '90 dias de garantia sobre o serviço executado, conforme o Código de Defesa do Consumidor.' });
-  const [tipos, setTipos] = useState<TipoNegocio[]>([]);
+  const [tipos, setTipos] = useState<TipoNegocio[]>(inicial ? [inicial] : []);
   const [contatos, setContatos] = useState<ContatoExtra[]>([]);
   const [erros, setErros] = useState<Record<string, string>>({}); const [erro, setErro] = useState<string | null>(null); const [carregando, setCarregando] = useState(false);
   const set = (k: string) => (v: string) => setF((o) => ({ ...o, [k]: v }));
@@ -39,7 +40,7 @@ export default function Onboarding() {
       <Campo rotulo="Nome da empresa ou do seu trabalho *" value={f.nome} onChangeText={set('nome')} erro={erros.nome} testID="nome" />
       <Campo rotulo="Nome do responsável *" value={f.responsavel} onChangeText={set('responsavel')} erro={erros.responsavel} testID="responsavel" />
       <Texto style={{ fontWeight: '800', fontSize: 18 }}>Qual é o seu tipo de negócio?</Texto>
-      <Texto muted>Escolha um ou mais. Você pode mudar depois em Meu negócio.</Texto>
+      <Texto muted>{inicial ? 'Já deixamos marcado o que você escolheu no site. Pode alterar ou somar outros tipos.' : 'Escolha um ou mais.'} Você também pode mudar depois em Meu negócio.</Texto>
       <SeletorTipoNegocio valor={tipos} onChange={setTipos} />
       <Texto>Ramo de atuação</Texto>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>

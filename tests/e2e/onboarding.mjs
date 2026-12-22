@@ -1,11 +1,11 @@
 import { abrir, entrar, check, BASE } from './lib.mjs';
 const { browser, page } = await abrir();
 try {
-  await page.goto(BASE);
+  await page.goto(BASE + '/entrar');
   await page.getByText('Criar conta grátis').click();
   await page.getByRole('button', { name: 'Criar conta' }).click();
   check(await page.getByText('Informe um e-mail válido').isVisible(), 'cadastro valida e-mail');
-  await page.goto(BASE); await entrar(page);
+  await page.goto(BASE + '/entrar'); await entrar(page);
   await page.getByText('Vamos configurar sua empresa').waitFor();
   check(true, 'usuario sem empresa cai no onboarding');
   await page.getByRole('button', { name: 'Concluir e começar' }).click();

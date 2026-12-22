@@ -16,7 +16,7 @@ try {
 
   // primeiro acesso do novo usuário (outro contexto)
   const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 } }); const p2 = await ctx2.newPage();
-  await p2.goto(BASE); await p2.getByLabel('E-mail').fill('tec.direto.e2e'); await p2.getByLabel('Senha').fill('Provisoria1'); await p2.getByRole('button', { name: 'Entrar' }).click();
+  await p2.goto(BASE + '/entrar'); await p2.getByLabel('E-mail').fill('tec.direto.e2e'); await p2.getByLabel('Senha').fill('Provisoria1'); await p2.getByRole('button', { name: 'Entrar' }).click();
   await p2.getByTestId('nova-senha').waitFor({ timeout: 20000 }); check(true, 'login com usuário e senha inicial exige trocar a senha');
   await p2.getByTestId('nova-senha').fill('SenhaNova123'); await p2.getByTestId('confirmar-senha').fill('SenhaNova123'); await p2.getByTestId('salvar-senha').click();
   await p2.getByText(/Olá,|Meu trabalho/).first().waitFor({ timeout: 25000 }); check(true, 'após trocar a senha entra no aplicativo');
@@ -29,6 +29,6 @@ try {
   await page.getByRole('button', { name: 'Cancelar' }).last().click();
   await page.getByTestId('ativo-Téc Direto E2E').click(); check(await vis(page, /desativado: o acesso foi bloqueado agora/), 'usuário desativado');
   const ctx3 = await browser.newContext(); const p3 = await ctx3.newPage();
-  await p3.goto(BASE); await p3.getByLabel('E-mail').fill('tec.direto.e2e'); await p3.getByLabel('Senha').fill('Outra12345'); await p3.getByRole('button', { name: 'Entrar' }).click();
+  await p3.goto(BASE + '/entrar'); await p3.getByLabel('E-mail').fill('tec.direto.e2e'); await p3.getByLabel('Senha').fill('Outra12345'); await p3.getByRole('button', { name: 'Entrar' }).click();
   check(await vis(p3, /incorretos|banned|bloqueado|inválid/i, 15000), 'usuário desativado não consegue entrar');
 } catch (e) { console.log('ERRO', e.message.split('\n')[0]); process.exitCode = 1; await page.screenshot({ path: '/tmp/usuarios-erro.png' }); } finally { await browser.close(); }
