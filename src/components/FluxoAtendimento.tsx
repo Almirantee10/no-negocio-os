@@ -27,10 +27,11 @@ import { Diagnostico } from './Diagnostico';
 import { Qualidade } from './Qualidade';
 import { DeslocamentoKm, EditorHoras, EditorPausa, OPCOES_HORAS, fmtHoras } from './HorasKm';
 import { topicosDisponiveis, usaHoras as ctxHoras, usaKm as ctxKm, pendenciasFinalizacao, kmPendente, type TopicoId } from '../lib/topicos';
+import { useLayout } from '../lib/useLayout';
 import { corSobre } from '../lib/cores';
 import { ROTULO_MAO_OBRA, ROTULO_DESLOC } from '../lib/fluxo';
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, ScrollView } from 'react-native';
+import { Platform, Pressable, ScrollView } from 'react-native';
 import { Botao, Campo, Cartao, Chip, Erro, Sucesso, Texto, Titulo } from './ui';
 
 export type Campos = { diagnostico: string; servico: string; relatorio: string; recomendacoes: string; km: string; deslocamento_min: string; garantia_dias: string; condicoes_pagamento: string; defeito: string; pecas_trocadas: string; materiais_usados: string; obs_tecnicas: string; servicos_adicionais: string; obs_iniciais: string };
@@ -275,43 +276,79 @@ export function FluxoAtendimento(p: Props) {
 
   const salvoTxt = p.salvando ? 'Salvando…' : (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'Aguardando sincronização (sem internet)' : p.salvoEm ? `Salvo às ${p.salvoEm.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : 'Salvamento automático ativo';
 
+  const L = useLayout(); const desk = L.desktop && Platform.OS === 'web';
+  const botaoFinal = <Botao titulo={pend.length ? `Finalizar O.S. (${pend.length} pendência${pend.length > 1 ? 's' : ''})` : 'Finalizar O.S.'} onPress={() => setFinalizar(true)} testID="finalizar-os" style={{ minHeight: 56 }} />;
+  const botoesTopicos = topicos.map((tp) => { const ativo = !finalizar && tp.id === topico; const alerta = (tp.id === 'km' && kmPend) || (tp.id === 'horas' && emAndamento);
+    return desk ? (
+      <Pressable key={tp.id} onPress={() => ir(tp.id)} accessibilityRole="button" accessibilityLabel={`Tópico ${tp.rotulo}`} testID={`topico-${tp.id}`}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 12, borderRadius: 10, backgroundColor: ativo ? tema.primary : 'transparent' }}>
+        <Ionicons name={tp.icone as any} size={18} color={ativo ? fgPri : tema.fg} />
+        <Texto style={{ flex: 1, fontWeight: ativo ? '800' : '600', color: ativo ? fgPri : tema.fg }}>{tp.rotulo}</Texto>
+        {alerta ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#f59e0b' }} /> : null}
+      </Pressable>) : (
+      <Pressable key={tp.id} onPress={() => ir(tp.id)} accessibilityRole="button" accessibilityLabel={`Tópico ${tp.rotulo}`} testID={`topico-${tp.id}`}
+        style={{ alignItems: 'center', justifyContent: 'center', minWidth: 76, minHeight: 60, paddingHorizontal: 10, borderRadius: 14, gap: 3, backgroundColor: ativo ? tema.primary : tema.card, borderWidth: 1, borderColor: alerta ? '#f59e0b' : ativo ? tema.primary : tema.border }}>
+        <Ionicons name={tp.icone as any} size={20} color={ativo ? fgPri : tema.fg} />
+        <Texto style={{ fontSize: 12, fontWeight: ativo ? '800' : '600', color: ativo ? fgPri : tema.fg }}>{tp.rotulo}{alerta ? ' •' : ''}</Texto>
+      </Pressable>); });
+  const barras = <>
+    {emAndamento ? <>
+      <BarraTempo os={os} ocupado={m.pausar.isPending || m.retomar.isPending} onPausar={(motivo) => p.run(() => m.pausar.mutateAsync({ id: os.id, motivo }), 'Atendimento pausado.')} onRetomar={() => p.run(() => m.retomar.mutateAsync(os.id), 'Atendimento retomado.')} />
+      {topico !== 'horas' ? <Pressable onPress={() => ir('horas')} testID="ir-horas"><Texto muted style={{ fontSize: 12 }}>Abrir horas trabalhadas</Texto></Pressable> : null}
+    </> : null}
+    {kmPend && topico !== 'km' ? <Pressable onPress={() => ir('km')} testID="km-pendente"><Texto style={{ color: '#b45309', fontWeight: '700', fontSize: 13 }}>● KM pendente: informe o KM final</Texto></Pressable> : null}
+  </>;
+  const painelFinal = <>
+    <Titulo>Finalizar O.S.</Titulo>
+    {pend.length ? <Cartao testID="pendencias"><Texto style={{ fontWeight: '800', color: tema.danger }}>Pendências para finalizar (toque para resolver)</Texto>
+      {pend.map((x) => <Pressable key={x.texto} onPress={() => ir(x.topico)} testID={`pend-${x.topico}`}><Texto style={{ color: tema.danger, paddingVertical: 4 }}>• {x.texto} ›</Texto></Pressable>)}</Cartao> : <Sucesso mensagem="Tudo certo para finalizar." />}
+    {!desk ? <ResumoFinanceiro resumo={resumoFin} /> : null}
+    {pode('desconto.conceder') ? <Campo rotulo="Desconto (R$)" value={desconto} onChangeText={setDesconto} keyboardType="decimal-pad" /> : null}
+    <Texto muted>Ao finalizar, a O.S. é concluída e a conta a receber é gerada (pendente: o recebimento só conta quando o pagamento for registrado).</Texto>
+    <Botao titulo="Visualizar prévia do PDF" variante="secundario" onPress={verPrevia} carregando={previa} testID="previa-pdf" icone="document-text-outline" />
+    {erroPrevia ? <Erro mensagem={erroPrevia} /> : null}
+    <CampoData rotulo="Primeiro vencimento (AAAA-MM-DD)" value={p.venc} onChangeText={p.setVenc} />
+    <Campo rotulo="Número de parcelas" value={p.parcelas} onChangeText={p.setParcelas} keyboardType="number-pad" />
+    <Seletor rotulo="Forma de pagamento" opcoes={formasAtivas(FORMAS, (emp as any)?.formas_pagamento, p.forma).map(([i, n]) => ({ id: i, rotulo: n }))} valor={p.forma} onChange={(v) => p.setForma(v ?? 'pix')} />
+    <Botao titulo="Confirmar e finalizar O.S." onPress={confirmarFinal} carregando={p.finalizando} desabilitado={pend.length > 0} testID="confirmar-finalizar" />
+    <Botao titulo="Voltar ao atendimento" variante="secundario" onPress={() => setFinalizar(false)} />
+  </>;
+
+  if (desk) return (
+    <View style={{ flexDirection: 'row', gap: 16, alignItems: 'flex-start' }} testID="os-desktop">
+      <View style={{ width: 200, gap: 4, position: 'sticky' as any, top: 12 }} testID="topicos">
+        <Texto muted style={{ fontSize: 12, paddingHorizontal: 12 }}>TÓPICOS</Texto>
+        {botoesTopicos}
+        <Texto muted style={{ fontSize: 12, paddingHorizontal: 12, marginTop: 8 }} testID="status-salvamento">{salvoTxt}</Texto>
+      </View>
+      <View style={{ flex: 1, minWidth: 0, gap: 12 }}>
+        {aviso ? <Erro mensagem={aviso} /> : null}
+        {finalizar ? painelFinal : conteudo}
+      </View>
+      <View style={{ width: 320, gap: 12, position: 'sticky' as any, top: 12 }} testID="resumo-lateral">
+        <Cartao>
+          <Texto style={{ fontWeight: '800' }}>Atendimento</Texto>
+          <Texto muted>{os.clientes.nome}</Texto>
+          {eq ? <Texto muted>{eq}</Texto> : null}
+          <Texto muted>Técnico: {tecnico}</Texto>
+          <Texto muted>{ROTULO_STATUS[os.status]} · {os.modalidade === 'hora_corrida' ? 'Hora corrida' : 'Valor fechado'}</Texto>
+          {usaH && efSeg != null ? <Texto style={{ fontWeight: '700' }}>Horas: {formatDuracaoCurta(efSeg)}</Texto> : null}
+          {usaK && kmSoma > 0 ? <Texto style={{ fontWeight: '700' }}>KM: {kmSoma.toLocaleString('pt-BR')}</Texto> : null}
+        </Cartao>
+        {barras}
+        <ResumoFinanceiro resumo={resumoFin} />
+        {!finalizar ? botaoFinal : null}
+      </View>
+    </View>
+  );
+
   return (
     <View style={{ gap: 12 }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }} testID="topicos">
-        {topicos.map((tp) => { const ativo = !finalizar && tp.id === topico; const alerta = (tp.id === 'km' && kmPend) || (tp.id === 'horas' && emAndamento);
-          return (
-            <Pressable key={tp.id} onPress={() => ir(tp.id)} accessibilityRole="button" accessibilityLabel={`Tópico ${tp.rotulo}`} testID={`topico-${tp.id}`}
-              style={{ alignItems: 'center', justifyContent: 'center', minWidth: 76, minHeight: 60, paddingHorizontal: 10, borderRadius: 14, gap: 3, backgroundColor: ativo ? tema.primary : tema.card, borderWidth: 1, borderColor: alerta ? '#f59e0b' : ativo ? tema.primary : tema.border }}>
-              <Ionicons name={tp.icone as any} size={20} color={ativo ? fgPri : tema.fg} />
-              <Texto style={{ fontSize: 12, fontWeight: ativo ? '800' : '600', color: ativo ? fgPri : tema.fg }}>{tp.rotulo}{alerta ? ' •' : ''}</Texto>
-            </Pressable>); })}
-      </ScrollView>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }} testID="topicos">{botoesTopicos}</ScrollView>
       <Texto muted style={{ fontSize: 12 }} testID="status-salvamento">{salvoTxt}</Texto>
       {aviso ? <Erro mensagem={aviso} /> : null}
-      {emAndamento ? <>
-        <BarraTempo os={os} ocupado={m.pausar.isPending || m.retomar.isPending} onPausar={(motivo) => p.run(() => m.pausar.mutateAsync({ id: os.id, motivo }), 'Atendimento pausado.')} onRetomar={() => p.run(() => m.retomar.mutateAsync(os.id), 'Atendimento retomado.')} />
-        {topico !== 'horas' ? <Pressable onPress={() => ir('horas')} testID="ir-horas"><Texto muted style={{ fontSize: 12 }}>Abrir horas trabalhadas</Texto></Pressable> : null}
-      </> : null}
-      {kmPend && topico !== 'km' ? <Pressable onPress={() => ir('km')} testID="km-pendente"><Texto style={{ color: '#b45309', fontWeight: '700', fontSize: 13 }}>● KM pendente: informe o KM final</Texto></Pressable> : null}
-
-      {finalizar ? <>
-        <Titulo>Finalizar O.S.</Titulo>
-        {pend.length ? <Cartao testID="pendencias"><Texto style={{ fontWeight: '800', color: tema.danger }}>Pendências para finalizar (toque para resolver)</Texto>
-          {pend.map((x) => <Pressable key={x.texto} onPress={() => ir(x.topico)} testID={`pend-${x.topico}`}><Texto style={{ color: tema.danger, paddingVertical: 4 }}>• {x.texto} ›</Texto></Pressable>)}</Cartao> : <Sucesso mensagem="Tudo certo para finalizar." />}
-        <ResumoFinanceiro resumo={resumoFin} />
-        {pode('desconto.conceder') ? <Campo rotulo="Desconto (R$)" value={desconto} onChangeText={setDesconto} keyboardType="decimal-pad" /> : null}
-        <Texto muted>Ao finalizar, a O.S. é concluída e a conta a receber é gerada (pendente: o recebimento só conta quando o pagamento for registrado).</Texto>
-        <Botao titulo="Visualizar prévia do PDF" variante="secundario" onPress={verPrevia} carregando={previa} testID="previa-pdf" icone="document-text-outline" />
-        {erroPrevia ? <Erro mensagem={erroPrevia} /> : null}
-        <CampoData rotulo="Primeiro vencimento (AAAA-MM-DD)" value={p.venc} onChangeText={p.setVenc} />
-        <Campo rotulo="Número de parcelas" value={p.parcelas} onChangeText={p.setParcelas} keyboardType="number-pad" />
-        <Seletor rotulo="Forma de pagamento" opcoes={formasAtivas(FORMAS, (emp as any)?.formas_pagamento, p.forma).map(([i, n]) => ({ id: i, rotulo: n }))} valor={p.forma} onChange={(v) => p.setForma(v ?? 'pix')} />
-        <Botao titulo="Confirmar e finalizar O.S." onPress={confirmarFinal} carregando={p.finalizando} desabilitado={pend.length > 0} testID="confirmar-finalizar" />
-        <Botao titulo="Voltar ao atendimento" variante="secundario" onPress={() => setFinalizar(false)} />
-      </> : <>
-        {conteudo}
-        <Botao titulo={pend.length ? `Finalizar O.S. (${pend.length} pendência${pend.length > 1 ? 's' : ''})` : 'Finalizar O.S.'} onPress={() => setFinalizar(true)} testID="finalizar-os" style={{ minHeight: 56 }} />
-      </>}
+      {barras}
+      {finalizar ? painelFinal : <>{conteudo}{botaoFinal}</>}
     </View>
   );
 }

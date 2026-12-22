@@ -68,11 +68,6 @@ export default function Inicio() {
   return (
     <Tela>
       <Titulo>Olá, {empresa?.responsavel}</Titulo>
-      <Texto muted>{empresa?.nome}</Texto>
-      {L.desktop ? null : <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Botao titulo="+ Nova O.S." onPress={() => router.push('/os/nova')} style={{ flex: 1 }} />
-        {pode('cliente.gerenciar') ? <Botao titulo="Novo cliente" variante="secundario" onPress={() => router.push('/clientes/novo')} style={{ flex: 1 }} /> : null}
-      </View>}
       {podeAlternar ? <View style={{ flexDirection: 'row', gap: 8 }} testID="alternar-modo"><Chip rotulo="Meu trabalho" ativo={modo === 'meu'} onPress={() => setModo('meu')} /><Chip rotulo="Gestão do negócio" ativo={modo === 'gestao'} onPress={() => setModo('gestao')} /></View> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{PERIODOS.map(([id, n]) => <Chip key={id} rotulo={n} ativo={per === id} onPress={() => setPer(id)} />)}</View>
       {modo === 'meu' ? <MeuTrabalhoPainel ini={ini} fim={fim} /> : isLoading ? <Carregando /> : error || !d ? <Erro mensagem="Não foi possível carregar o painel." onTentar={() => refetch()} /> : <>
