@@ -1,3 +1,4 @@
+import { ContaDoDocumento } from '../../src/components/ContaDoDocumento';
 import React, { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Linking, Platform } from 'react-native';
@@ -34,6 +35,7 @@ export default function OrcamentoDetalhe() {
   return (
     <Tela>
       <Cabecalho titulo={`Orçamento #${orc.numero}`} />
+      {editavel ? <ContaDoDocumento tabela="orcamentos" id={orc.id} atual={(orc as any).dados_pagamento_id ?? null} /> : null}
       <Cartao>
         <Texto style={{ fontWeight: '700' }}>{orc.clientes.nome}</Texto>
         <Texto muted>{ROTULO[st] ?? st} · versão {orc.versao}{orc.validade ? ` · válido até ${orc.validade}` : ''}</Texto>
