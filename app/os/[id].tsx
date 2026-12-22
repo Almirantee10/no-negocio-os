@@ -1,3 +1,4 @@
+import { RegistroAutoria } from '../../src/components/RegistroAutoria';
 import { ContaDoDocumento } from '../../src/components/ContaDoDocumento';
 import React, { useEffect, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -94,6 +95,7 @@ export default function OsDetalhe() {
         <Texto muted>Início: {fmt(os.iniciado_em)} · Fim: {fmt(os.finalizado_em)}</Texto>
         {os.clientes.whatsapp ? <Botao titulo="WhatsApp do cliente" variante="secundario" onPress={() => Linking.openURL(whatsappLink(os.clientes.whatsapp!))} style={{ minHeight: 44, marginTop: 6 }} /> : null}
       </Cartao>
+      <RegistroAutoria os={os} />
       {!final ? <>
         <ContaDoDocumento tabela="ordens_servico" id={os.id} atual={(os as any).dados_pagamento_id ?? null} />
         {msg ? <Sucesso mensagem={msg} /> : null}{erro ? <Erro mensagem={erro} /> : null}
