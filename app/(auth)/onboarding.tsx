@@ -37,8 +37,8 @@ export default function Onboarding() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {SEGMENTOS.map((s) => <Chip key={s.id} rotulo={s.nome} ativo={f.segmento === s.id} onPress={() => set('segmento')(s.id)} />)}
       </View>
-      <Campo rotulo="CPF ou CNPJ (opcional)" value={f.doc} onChangeText={set('doc')} erro={erros.doc} keyboardType="numbers-and-punctuation" />
-      <Campo rotulo="WhatsApp" value={f.whatsapp} onChangeText={set('whatsapp')} keyboardType="phone-pad" />
+      <Campo mascara="cpfcnpj" rotulo="CPF ou CNPJ (opcional)" value={f.doc} onChangeText={set('doc')} erro={erros.doc} keyboardType="numbers-and-punctuation" />
+      <Campo mascara="telefone" rotulo="WhatsApp" value={f.whatsapp} onChangeText={set('whatsapp')} keyboardType="phone-pad" />
       <ContatosExtras valor={contatos} onChange={setContatos} erros={erros} />
       <Campo rotulo="E-mail comercial" value={f.email} onChangeText={set('email')} erro={erros.email} autoCapitalize="none" />
       <Campo rotulo="Quantidade de funcionários" value={f.qtd_funcionarios} onChangeText={set('qtd_funcionarios')} keyboardType="number-pad" />

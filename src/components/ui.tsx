@@ -1,3 +1,4 @@
+import { aplicarMascara, type Mascara } from '../lib/mascaras';
 import React from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
 import { useTheme } from '../lib/useTheme';
@@ -37,11 +38,11 @@ export function Botao({ titulo, onPress, variante = 'primario', carregando, desa
   );
 }
 
-export function Campo({ rotulo, erro, secureTextEntry, ...rest }: TextInputProps & { rotulo: string; erro?: string }) {
+export function Campo({ rotulo, erro, secureTextEntry, mascara, onChangeText, ...rest }: TextInputProps & { rotulo: string; erro?: string; mascara?: Mascara }) {
   const t = useTheme(); const [ver, setVer] = React.useState(false);
   const input = (
     <TextInput accessibilityLabel={rotulo} placeholderTextColor={t.muted} secureTextEntry={secureTextEntry && !ver}
-      style={{ minHeight: 50, borderRadius: 12, borderWidth: 1.5, borderColor: erro ? t.danger : t.border, backgroundColor: t.card, color: t.fg, paddingHorizontal: 14, paddingRight: secureTextEntry ? 54 : 14, fontSize: 16 }} {...rest} />
+      style={{ minHeight: 50, borderRadius: 12, borderWidth: 1.5, borderColor: erro ? t.danger : t.border, backgroundColor: t.card, color: t.fg, paddingHorizontal: 14, paddingRight: secureTextEntry ? 54 : 14, fontSize: 16 }} onChangeText={mascara && onChangeText ? (v: string) => onChangeText(aplicarMascara(mascara, v)) : onChangeText} {...rest} />
   );
   return (
     <View style={{ gap: 6 }}>

@@ -24,9 +24,9 @@ export function FormCliente({ inicial, aoSalvar }: { inicial?: Partial<Cliente>;
   return (
     <>
       <Campo rotulo="Nome ou razão social *" value={f.nome} onChangeText={set('nome')} erro={erros.nome} testID="cliente-nome" />
-      <Campo rotulo="WhatsApp" value={f.whatsapp} onChangeText={set('whatsapp')} erro={erros.whatsapp} keyboardType="phone-pad" testID="cliente-whatsapp" />
+      <Campo mascara="telefone" rotulo="WhatsApp" value={f.whatsapp} onChangeText={set('whatsapp')} erro={erros.whatsapp} keyboardType="phone-pad" testID="cliente-whatsapp" />
       <ContatosExtras valor={contatos} onChange={setContatos} erros={erros} />
-      <Campo rotulo="CPF ou CNPJ" value={f.doc} onChangeText={set('doc')} erro={erros.doc} keyboardType="numbers-and-punctuation" />
+      <Campo mascara="cpfcnpj" rotulo="CPF ou CNPJ" value={f.doc} onChangeText={set('doc')} erro={erros.doc} keyboardType="numbers-and-punctuation" />
       <Campo rotulo="E-mail" value={f.email} onChangeText={set('email')} erro={erros.email} autoCapitalize="none" />
       <Campo rotulo="Pessoa de contato" value={f.contato} onChangeText={set('contato')} />
       <Campo rotulo="Observações" value={f.obs} onChangeText={set('obs')} multiline />

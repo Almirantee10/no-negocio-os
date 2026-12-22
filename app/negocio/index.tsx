@@ -47,15 +47,15 @@ function Dados() {
       <Campo rotulo="Razão social" value={f.razao_social} onChangeText={set('razao_social')} testID="neg-razao" />
       <Campo rotulo="Nome fantasia" value={f.nome_fantasia} onChangeText={set('nome_fantasia')} />
       <Seletor rotulo="Tipo de cadastro" opcoes={TIPOS} valor={f.tipo_cadastro} onChange={(v) => setF((x) => ({ ...x, tipo_cadastro: v }))} testID="neg-tipo" />
-      <Campo rotulo={f.tipo_cadastro === 'pf' ? 'CPF' : f.tipo_cadastro ? 'CNPJ' : 'CPF ou CNPJ'} value={f.doc} onChangeText={set('doc')} keyboardType="number-pad" testID="neg-doc" />
+      <Campo mascara="cpfcnpj" rotulo={f.tipo_cadastro === 'pf' ? 'CPF' : f.tipo_cadastro ? 'CNPJ' : 'CPF ou CNPJ'} value={f.doc} onChangeText={set('doc')} keyboardType="number-pad" testID="neg-doc" />
       {f.tipo_cadastro && f.tipo_cadastro !== 'pf' ? <Campo rotulo="Inscrição estadual" value={f.inscricao_estadual} onChangeText={set('inscricao_estadual')} /> : null}
-      <Campo rotulo="Telefone" value={f.telefone} onChangeText={set('telefone')} keyboardType="phone-pad" />
-      <Campo rotulo="WhatsApp" value={f.whatsapp} onChangeText={set('whatsapp')} keyboardType="phone-pad" testID="neg-whats" />
+      <Campo mascara="telefone" rotulo="Telefone" value={f.telefone} onChangeText={set('telefone')} keyboardType="phone-pad" />
+      <Campo mascara="telefone" rotulo="WhatsApp" value={f.whatsapp} onChangeText={set('whatsapp')} keyboardType="phone-pad" testID="neg-whats" />
       <Campo rotulo="E-mail" value={f.email} onChangeText={set('email')} autoCapitalize="none" keyboardType="email-address" testID="neg-email" />
       <Campo rotulo="Site" value={f.site} onChangeText={set('site')} autoCapitalize="none" />
       <Campo rotulo="Instagram" value={f.instagram} onChangeText={set('instagram')} autoCapitalize="none" />
       <Texto style={{ fontWeight: '700' }}>Endereço</Texto>
-      <Campo rotulo="CEP" value={f.cep} onChangeText={set('cep')} keyboardType="number-pad" testID="neg-cep" />
+      <Campo mascara="cep" rotulo="CEP" value={f.cep} onChangeText={set('cep')} keyboardType="number-pad" testID="neg-cep" />
       <Campo rotulo="Endereço (rua, avenida…)" value={f.logradouro} onChangeText={set('logradouro')} testID="neg-logradouro" />
       <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Campo rotulo="Número" value={f.numero} onChangeText={set('numero')} /></View><View style={{ flex: 2 }}><Campo rotulo="Complemento" value={f.complemento} onChangeText={set('complemento')} /></View></View>
       <Campo rotulo="Bairro" value={f.bairro} onChangeText={set('bairro')} />
@@ -162,7 +162,7 @@ function Pagamento() {
       {ed ? <Cartao testID="form-conta-pag">
         <Campo rotulo="Nome da conta *" value={ed.apelido} onChangeText={set('apelido')} testID="cp-apelido" />
         <Campo rotulo="Nome do beneficiário" value={ed.beneficiario ?? ''} onChangeText={set('beneficiario')} testID="cp-benef" />
-        <Campo rotulo="CPF ou CNPJ do beneficiário" value={ed.doc ?? ''} onChangeText={set('doc')} keyboardType="number-pad" />
+        <Campo mascara="cpfcnpj" rotulo="CPF ou CNPJ do beneficiário" value={ed.doc ?? ''} onChangeText={set('doc')} keyboardType="number-pad" />
         <Campo rotulo="Banco" value={ed.banco ?? ''} onChangeText={set('banco')} />
         <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Campo rotulo="Código do banco" value={ed.codigo_banco ?? ''} onChangeText={set('codigo_banco')} keyboardType="number-pad" /></View><View style={{ flex: 1 }}><Campo rotulo="Agência" value={ed.agencia ?? ''} onChangeText={set('agencia')} /></View></View>
         <Campo rotulo="Conta" value={ed.conta ?? ''} onChangeText={set('conta')} />

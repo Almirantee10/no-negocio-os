@@ -31,8 +31,8 @@ function Convite({ vagas, onFeito }: { vagas: number; onFeito: (m: string) => vo
       <Texto muted>Ele recebe um e-mail e cria a própria senha. Você nunca compartilha a sua. Vagas livres: {vagas}.</Texto>
       <Campo rotulo="Nome completo *" value={f.nome} onChangeText={set('nome')} testID="conv-nome" />
       <Campo rotulo="E-mail *" value={f.email} onChangeText={set('email')} autoCapitalize="none" keyboardType="email-address" testID="conv-email" />
-      <Campo rotulo="WhatsApp" value={f.whatsapp} onChangeText={set('whatsapp')} keyboardType="phone-pad" />
-      <Campo rotulo="Telefone" value={f.telefone} onChangeText={set('telefone')} keyboardType="phone-pad" />
+      <Campo mascara="telefone" rotulo="WhatsApp" value={f.whatsapp} onChangeText={set('whatsapp')} keyboardType="phone-pad" />
+      <Campo mascara="telefone" rotulo="Telefone" value={f.telefone} onChangeText={set('telefone')} keyboardType="phone-pad" />
       <Campo rotulo="Cargo" value={f.cargo} onChangeText={set('cargo')} />
       <Campo rotulo="Especialidade" value={f.especialidade} onChangeText={set('especialidade')} />
       <Campo rotulo="Data de admissão (opcional, AAAA-MM-DD)" value={f.admissao} onChangeText={set('admissao')} />
@@ -59,8 +59,8 @@ function EditarMembro({ m, onFim }: { m: Membro; onFim: (msg?: string) => void }
   return (
     <View style={{ gap: 8 }}>
       <Campo rotulo="Nome completo" value={f.nome} onChangeText={set('nome')} testID="edit-nome" />
-      <Campo rotulo="WhatsApp" value={f.whatsapp} onChangeText={set('whatsapp')} keyboardType="phone-pad" />
-      <Campo rotulo="Telefone" value={f.telefone} onChangeText={set('telefone')} keyboardType="phone-pad" />
+      <Campo mascara="telefone" rotulo="WhatsApp" value={f.whatsapp} onChangeText={set('whatsapp')} keyboardType="phone-pad" />
+      <Campo mascara="telefone" rotulo="Telefone" value={f.telefone} onChangeText={set('telefone')} keyboardType="phone-pad" />
       <Campo rotulo="Cargo" value={f.cargo} onChangeText={set('cargo')} />
       <Campo rotulo="Especialidade" value={f.especialidade} onChangeText={set('especialidade')} />
       <Campo rotulo="Data de admissão (AAAA-MM-DD)" value={f.admissao} onChangeText={set('admissao')} />
@@ -68,7 +68,7 @@ function EditarMembro({ m, onFim }: { m: Membro; onFim: (msg?: string) => void }
         <Campo rotulo="Custo interno por hora (R$) — usado na rentabilidade" value={custo} onChangeText={setCusto} keyboardType="decimal-pad" testID="edit-custo-hora" />
         <Campo rotulo="Comissão sobre o faturamento (%)" value={comis} onChangeText={setComis} keyboardType="decimal-pad" testID="edit-comissao" />
       </> : <Texto muted>Carregando custo e comissão…</Texto>}
-      {!dono ? <Campo rotulo="CPF (opcional; não aparece nos documentos)" value={f.cpf} onChangeText={set('cpf')} keyboardType="number-pad" /> : null}
+      {!dono ? <Campo mascara="cpfcnpj" rotulo="CPF (opcional; não aparece nos documentos)" value={f.cpf} onChangeText={set('cpf')} keyboardType="number-pad" /> : null}
       {!dono ? <View style={{ gap: 6 }}>
         <Texto style={{ fontWeight: '700' }}>Permissões extras</Texto>
         <Texto muted>Por padrão o técnico vê só as próprias O.S. e agenda. Libere o que for necessário:</Texto>
