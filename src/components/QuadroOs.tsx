@@ -1,3 +1,4 @@
+import { useNomesEquipe } from '../lib/queries/equipe';
 import React, { useMemo, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
@@ -15,7 +16,7 @@ const web = Platform.OS === 'web';
 const dia = (iso: string) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 function Cartao({ o, onMenu, onDrag }: { o: OsKanban; onMenu: () => void; onDrag?: (id: string | null) => void }) {
-  const t = useTheme(); const { session } = useSessao() as any; const atraso = atrasada(o.previsto_em, o.status); const horas = o.modalidade === 'hora_corrida' && o.modo_horas !== 'sem' ? horasEfetivasSeg(o as any, Date.now()) : null;
+  const t = useTheme(); const nomeTec = useNomesEquipe(); const { session } = useSessao() as any; const atraso = atrasada(o.previsto_em, o.status); const horas = o.modalidade === 'hora_corrida' && o.modo_horas !== 'sem' ? horasEfetivasSeg(o as any, Date.now()) : null;
   const Raiz: any = web ? View : Pressable;
   const propsRaiz = web ? { testID: `cartao-${o.numero}`, accessibilityLabel: `O.S. ${o.numero}` } : { testID: `cartao-${o.numero}`, accessibilityRole: 'button', accessibilityLabel: `O.S. ${o.numero}`, onPress: () => router.push(`/os/${o.id}`), onLongPress: onMenu, delayLongPress: 350 };
   const botaoMenu = <Pressable accessibilityRole="button" accessibilityLabel={`Mover O.S. ${o.numero}`} testID={`menu-${o.numero}`} onPress={onMenu} hitSlop={10}><Ionicons name="ellipsis-horizontal" size={20} color={t.muted} /></Pressable>;
@@ -27,7 +28,7 @@ function Cartao({ o, onMenu, onDrag }: { o: OsKanban; onMenu: () => void; onDrag
       </View>
       {o.descricao ? <Text style={{ color: t.fg, fontSize: 12 }} numberOfLines={1}>{o.descricao}</Text> : null}
       {o.tipos_atendimento?.nome ? <Text style={{ color: t.muted, fontSize: 12 }} numberOfLines={1}>{o.tipos_atendimento.nome}{o.equipamentos?.nome ? ` · ${o.equipamentos.nome}` : ''}</Text> : o.equipamentos?.nome ? <Text style={{ color: t.muted, fontSize: 12 }} numberOfLines={1}>{o.equipamentos.nome}</Text> : null}
-      <Text style={{ color: t.muted, fontSize: 12 }}>{o.tecnico_id === session?.user?.id ? 'Técnico: você' : 'Equipe'} · {ROTULO_MODALIDADE[o.modalidade]}{o.prioridade && o.prioridade !== 'normal' ? ` · ${o.prioridade}` : ''}</Text>
+      <Text style={{ color: t.muted, fontSize: 12 }}>{o.tecnico_id === session?.user?.id ? 'Técnico: você' : nomeTec(o.tecnico_id) ? `Técnico: ${nomeTec(o.tecnico_id)}` : 'Sem técnico'} · {ROTULO_MODALIDADE[o.modalidade]}{o.prioridade && o.prioridade !== 'normal' ? ` · ${o.prioridade}` : ''}</Text>
       {o.status_fin ? <Text testID={`fin-${o.numero}`} style={{ color: o.status_fin === 'vencido' ? t.danger : o.status_fin === 'recebido' ? t.primary : t.muted, fontSize: 12, fontWeight: '700' }}>Financeiro: {ROTULO_STATUS_FIN[o.status_fin] ?? o.status_fin}</Text> : null}
       {o.previsto_em ? <Text style={{ color: atraso ? t.danger : t.muted, fontSize: 12, fontWeight: atraso ? '800' : '400' }}>{atraso ? 'ATRASADA · ' : 'Previsto '}{dia(o.previsto_em)}</Text> : null}
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>

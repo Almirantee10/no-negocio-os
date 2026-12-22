@@ -74,3 +74,12 @@ export function useNotificacoes() {
   const lerTodas = useMutation({ mutationFn: async () => { const { error } = await supabase.from('notificacoes').update({ lida: true }).eq('lida', false); if (error) throw error; }, onSuccess: () => qc.invalidateQueries({ queryKey: ['notificacoes'] }) });
   return { ...q, lerTodas };
 }
+
+// Nomes dos membros (qualquer usuário da empresa): mostra o técnico responsável em Kanban, listas e O.S.
+export function useNomesEquipe() {
+  const { empresa } = useSessao();
+  const q = useQuery({ queryKey: ['equipe-nomes', empresa?.id], enabled: !!empresa, staleTime: 5 * 60_000, queryFn: async () => {
+    const { data, error } = await supabase.rpc('equipe_nomes', { p_empresa: empresa!.id }); if (error) throw error; return (data ?? []) as { user_id: string; nome: string; papel: string }[]; } });
+  const mapa = new Map((q.data ?? []).map((m) => [m.user_id, m.nome]));
+  return (id?: string | null) => (id ? mapa.get(id) ?? null : null);
+}

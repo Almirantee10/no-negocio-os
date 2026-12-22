@@ -1,3 +1,4 @@
+import { useNomesEquipe } from '../lib/queries/equipe';
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import * as Location from 'expo-location';
@@ -90,7 +91,7 @@ export function FluxoAtendimento(p: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [horasFinais, vHora, vKm, cobrarHora, cobrarKm, kmSoma, itens.length]);
   const t = totalItens(itens, parseBRL(desconto));
-  const tecnico = os.tecnico_id === session?.user.id ? 'Você' : (empresa?.responsavel ?? '—');
+  const nomeTec = useNomesEquipe(); const tecnico = os.tecnico_id === session?.user.id ? 'Você' : (nomeTec(os.tecnico_id) ?? empresa?.responsavel ?? '—');
   const end = data.endereco ? [data.endereco.logradouro, data.endereco.numero, data.endereco.complemento, data.endereco.bairro, [data.endereco.cidade, data.endereco.uf].filter(Boolean).join('/')].filter(Boolean).join(', ') : null;
   const eq = os.equipamentos ? `${os.equipamentos.nome} ${os.equipamentos.marca ?? ''} ${os.equipamentos.modelo ?? ''}`.trim() : null;
   const pendencias: string[] = [];

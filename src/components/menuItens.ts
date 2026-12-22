@@ -8,7 +8,7 @@ export const GRUPOS: { g: string; itens: Item[] }[] = [
   { g: 'Cadastros', itens: [
     { t: 'Produtos, peças e serviços', i: 'cube-outline', r: '/produtos' },
     { t: 'Tipos de atendimento', i: 'pricetags-outline', r: '/cadastros/tipos', perm: 'config.editar' }, { t: 'Categorias de serviço', i: 'albums-outline', r: '/cadastros/tipos?aba=categorias', perm: 'config.editar' } ] },
-  { g: 'Gestão', itens: [{ t: 'Financeiro', i: 'wallet-outline', r: '/financeiro', perm: 'financeiro.ver' }, { t: 'Minha equipe', i: 'people-circle-outline', r: '/equipe', perm: 'equipe.gerenciar' }] },
+  { g: 'Gestão', itens: [{ t: 'Financeiro', i: 'wallet-outline', r: '/financeiro', perm: 'financeiro.ver' }, { t: 'Minha equipe', i: 'people-circle-outline', r: '/equipe', perm: 'equipe.gerenciar' }, { t: 'Relatórios', i: 'stats-chart-outline', r: '/relatorios', perm: 'relatorios.ver', gestao: true }] },
   { g: 'Configurações', itens: [{ t: 'Meu negócio', i: 'storefront-outline', r: '/negocio', perm: 'config.editar', gestao: true }, { t: 'Sair', i: 'log-out-outline', acao: 'sair' }] },
 ];
 

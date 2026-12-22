@@ -42,8 +42,8 @@ export function useFinMutations() {
       const { error } = await supabase.rpc('registrar_pagamento', { p_parcela: v.parcela, p_valor: v.valor, p_forma: v.forma });
       if (error) throw new Error(error.message.includes('maior que o saldo') ? 'Valor maior que o saldo da parcela.' : 'Não foi possível registrar o recebimento.');
     }, onSuccess: inval }),
-    criarDespesa: useMutation({ mutationFn: async (v: { descricao: string; valor: number; vencimento: string; fornecedor?: string; categoria?: string }) => {
-      const { error } = await supabase.from('contas_pagar').insert({ empresa_id: empresa!.id, descricao: v.descricao, valor: v.valor, vencimento: v.vencimento, fornecedor: v.fornecedor || null, categoria: v.categoria || null });
+    criarDespesa: useMutation({ mutationFn: async (v: { parcelas: { descricao: string; valor: number; vencimento: string }[]; fornecedor?: string; categoria?: string }) => {
+      const { error } = await supabase.from('contas_pagar').insert(v.parcelas.map((x) => ({ empresa_id: empresa!.id, descricao: x.descricao, valor: x.valor, vencimento: x.vencimento, fornecedor: v.fornecedor || null, categoria: v.categoria || null })));
       if (error) throw new Error('Não foi possível salvar a despesa.');
     }, onSuccess: inval }),
     pagarDespesa: useMutation({ mutationFn: async (id: string) => {
