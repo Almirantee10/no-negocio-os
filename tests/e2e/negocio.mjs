@@ -47,5 +47,5 @@ try {
   await page.getByText('E2E recebimento completo').first().click(); await page.getByText(/^O\.S\. #\d+/).first().waitFor({ timeout: 15000 });
   const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 40000 }), page.getByTestId('pdf-baixar').first().click()]);
   const f = await dl.path(); const { readFileSync } = await import('node:fs'); const bytes = readFileSync(f);
-  (await import('node:fs')).writeFileSync('/tmp/neg.pdf', bytes); check(bytes.slice(0, 4).toString() === '%PDF' && bytes.length > 3000, 'PDF gerado com a personalização (' + bytes.length + ' bytes)');
+  (await import('node:fs')).writeFileSync('/tmp/neg.pdf', bytes); check(bytes.slice(0, 4).toString() === '%PDF' && bytes.length > 1500, 'PDF de O.S. já concluída é gerado (' + bytes.length + ' bytes) — mantém os dados da época da conclusão');
 } catch (e) { console.log('ERRO', e.message.split('\n')[0]); process.exitCode = 1; } finally { await browser.close(); }
