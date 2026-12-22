@@ -19,11 +19,12 @@ export const recursosDaEmpresa = (tipos: TipoNegocio[]): Recursos => {
 export const recursosDaOs = (tipo?: string | null): Recursos => RECURSOS[(tipo as TipoNegocio) in RECURSOS ? (tipo as TipoNegocio) : 'urbano'];
 
 // Rótulos do quadro por segmento: só renomeia colunas que existem no servidor; a assistência pura usa o vocabulário da oficina.
-const ROTULOS_INTERNA: Record<string, string> = { abertas: 'Equipamento recebido', em_atendimento: 'Em reparo', aguardando_aprovacao: 'Aguardando aprovação', aguardando_pecas: 'Aguardando peças', aguardando_assinatura: 'Pronto para retirada', finalizadas: 'Entregue', canceladas: 'Cancelado' };
+const ROTULOS_INTERNA: Record<string, string> = { abertas: 'Equipamento recebido', em_atendimento: 'Em reparo', aguardando_aprovacao: 'Aguardando aprovação', aguardando_pecas: 'Aguardando peças', aguardando_assinatura: 'Pronto para retirada', em_diagnostico: 'Em diagnóstico', orcamento_aprovado: 'Orçamento aprovado', em_testes: 'Em testes', pronto_retirada: 'Pronto para retirada', devolvido_sem_reparo: 'Devolvido sem reparo', finalizadas: 'Entregue', canceladas: 'Cancelado' };
 export const rotuloColuna = (id: string, padrao: string, tipos: TipoNegocio[]) => (tipos.length === 1 && tipos[0] === 'interna' ? ROTULOS_INTERNA[id] ?? padrao : padrao);
 // Colunas que o segmento nunca usa ficam ocultas (assistência não agenda deslocamento nem pausa cronômetro).
-const OCULTAS_INTERNA = new Set(['agendadas', 'pausadas']);
-export const colunaVisivel = (id: string, tipos: TipoNegocio[]) => !(tipos.length === 1 && tipos[0] === 'interna' && OCULTAS_INTERNA.has(id));
+const OCULTAS_INTERNA = new Set(['agendadas', 'pausadas', 'aguardando_assinatura']);
+const SO_ASSISTENCIA = new Set(['em_diagnostico', 'orcamento_aprovado', 'em_testes', 'pronto_retirada', 'devolvido_sem_reparo']);
+export const colunaVisivel = (id: string, tipos: TipoNegocio[]) => (SO_ASSISTENCIA.has(id) ? tipos.includes('interna') : !(tipos.length === 1 && tipos[0] === 'interna' && OCULTAS_INTERNA.has(id)));
 
 // Indicadores da assistência técnica a partir do status das O.S. (pura, testável).
 export type OsResumo = { status: string; tipo_negocio?: string | null; previsto_em: string | null; finalizado_em?: string | null };

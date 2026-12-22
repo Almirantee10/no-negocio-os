@@ -198,7 +198,7 @@ export function useExcluirOs() {
 }
 
 // ---- Quadro (Kanban) ----
-export type OsKanban = { id: string; numero: number; descricao: string | null; status: StatusOs; prioridade: string; modalidade: string; previsto_em: string | null; criado_em: string; tipo_id: string | null; tecnico_id: string | null; iniciado_em: string | null; encerrado_em: string | null; pausado_em: string | null; pausa_total_seg: number; horas_manual_seg: number | null; modo_horas: string; clientes: { nome: string } | null; equipamentos: { nome: string } | null; tipos_atendimento: { nome: string } | null; total: number | null; status_fin?: string | null };
+export type OsKanban = { tipo_negocio?: string | null; andamento?: import('../kanban').AndamentoInterna | null; id: string; numero: number; descricao: string | null; status: StatusOs; prioridade: string; modalidade: string; previsto_em: string | null; criado_em: string; tipo_id: string | null; tecnico_id: string | null; iniciado_em: string | null; encerrado_em: string | null; pausado_em: string | null; pausa_total_seg: number; horas_manual_seg: number | null; modo_horas: string; clientes: { nome: string } | null; equipamentos: { nome: string } | null; tipos_atendimento: { nome: string } | null; total: number | null; status_fin?: string | null };
 export function useKanban() {
   const { empresa, pode } = useSessao(); const qc = useQueryClient();
   React.useEffect(() => {
@@ -210,14 +210,28 @@ export function useKanban() {
     queryKey: ['os', 'kanban', empresa?.id], enabled: !!empresa,
     queryFn: async () => {
       const desde = new Date(Date.now() - 30 * 86400000).toISOString();
-      const { data, error } = await supabase.from('ordens_servico').select('id,numero,descricao,status,prioridade,modalidade,previsto_em,criado_em,tipo_id,tecnico_id,iniciado_em,encerrado_em,pausado_em,pausa_total_seg,horas_manual_seg,modo_horas,atualizado_em,clientes(nome),equipamentos(nome),tipos_atendimento(nome)')
+      const { data, error } = await supabase.from('ordens_servico').select('id,numero,descricao,status,prioridade,modalidade,previsto_em,criado_em,tipo_id,tecnico_id,iniciado_em,encerrado_em,pausado_em,pausa_total_seg,horas_manual_seg,modo_horas,atualizado_em,tipo_negocio,clientes(nome),equipamentos(nome),tipos_atendimento(nome)')
         .or(`status.not.in.(concluida,cancelada),atualizado_em.gte.${desde}`).order('numero', { ascending: false }).limit(400);
       if (error) throw error; const rows = (data ?? []) as any[];
       let tot: Record<string, number> = {};
       if (pode('financeiro.ver') && rows.length) { const { data: t } = await supabase.from('os_totais').select('os_id,total').in('os_id', rows.map((r) => r.id)); tot = Object.fromEntries((t ?? []).map((x: any) => [x.os_id, Number(x.total)])); }
       let sf: Record<string, string> = {};
       if (pode('financeiro.ver') && rows.length) { const { data: f } = await supabase.rpc('os_status_fin', { p_ids: rows.map((r) => r.id) }); sf = Object.fromEntries((f ?? []).map((x: any) => [x.os_id, x.status_fin])); }
-      return rows.map((r) => ({ ...r, status_fin: sf[r.id] ?? null, total: pode('financeiro.ver') ? (tot[r.id] ?? 0) : null, pausa_total_seg: Number(r.pausa_total_seg ?? 0) })) as OsKanban[];
+      // Andamento da assistência (diagnóstico, orçamento, testes, retirada) para as colunas automáticas
+      const and: Record<string, any> = {}; const idsI = rows.filter((r) => r.tipo_negocio === 'interna').map((r) => r.id);
+      if (idsI.length) {
+        const [d, oc, q, rt] = await Promise.all([
+          supabase.from('os_diagnostico').select('os_id,resultado,defeito_constatado').in('os_id', idsI),
+          supabase.from('orcamentos').select('os_id,status,aprovado_em').in('os_id', idsI).not('aprovado_em', 'is', null),
+          supabase.from('os_qualidade').select('os_id,aprovado_em').in('os_id', idsI),
+          supabase.from('os_retirada').select('os_id,pronto_em,retirado_em').in('os_id', idsI)]);
+        for (const id of idsI) and[id] = { diagnostico: false, resultado: null, orcamentoAprovado: false, testes: 'nenhum', pronto: false, retirado: false };
+        for (const x of (d.data ?? []) as any[]) { and[x.os_id].diagnostico = !!x.defeito_constatado || !!x.resultado; and[x.os_id].resultado = x.resultado; }
+        for (const x of (oc.data ?? []) as any[]) and[x.os_id].orcamentoAprovado = ['aprovado', 'convertido'].includes(x.status);
+        for (const x of (q.data ?? []) as any[]) and[x.os_id].testes = x.aprovado_em ? 'aprovado' : 'andamento';
+        for (const x of (rt.data ?? []) as any[]) { and[x.os_id].pronto = !!x.pronto_em; and[x.os_id].retirado = !!x.retirado_em; }
+      }
+      return rows.map((r) => ({ ...r, andamento: and[r.id] ?? null, status_fin: sf[r.id] ?? null, total: pode('financeiro.ver') ? (tot[r.id] ?? 0) : null, pausa_total_seg: Number(r.pausa_total_seg ?? 0) })) as OsKanban[];
     },
   });
 }

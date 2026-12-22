@@ -4,7 +4,39 @@ export const COLUNAS = [
   { id: 'aguardando_pecas', rotulo: 'Aguardando peças' }, { id: 'aguardando_aprovacao', rotulo: 'Aguardando aprovação' }, { id: 'aguardando_assinatura', rotulo: 'Aguardando assinatura' },
   { id: 'finalizadas', rotulo: 'Finalizadas' }, { id: 'canceladas', rotulo: 'Canceladas' },
 ] as const;
-export type ColunaId = (typeof COLUNAS)[number]['id'];
+// Colunas da assistência técnica: são calculadas pelo andamento real da O.S. (diagnóstico, orçamento, testes, retirada);
+// o status gravado no banco continua o mesmo e segue valendo para financeiro, agenda e indicadores.
+export const COLUNAS_ASSISTENCIA = [
+  { id: 'em_diagnostico', rotulo: 'Em diagnóstico' }, { id: 'orcamento_aprovado', rotulo: 'Orçamento aprovado' }, { id: 'em_testes', rotulo: 'Em testes' },
+  { id: 'pronto_retirada', rotulo: 'Pronto para retirada' }, { id: 'devolvido_sem_reparo', rotulo: 'Devolvido sem reparo' },
+] as const;
+export const IDS_AUTOMATICAS: string[] = COLUNAS_ASSISTENCIA.map((c) => c.id);
+export type ColunaId = (typeof COLUNAS)[number]['id'] | (typeof COLUNAS_ASSISTENCIA)[number]['id'];
+export const TODAS_COLUNAS = [...COLUNAS, ...COLUNAS_ASSISTENCIA] as { id: ColunaId; rotulo: string }[];
+// Ordem das colunas: empresa só de assistência segue a ordem da bancada; as demais mantêm o quadro padrão (+ colunas da assistência antes de Finalizadas).
+const ORDEM_INTERNA: ColunaId[] = ['abertas', 'em_diagnostico', 'aguardando_aprovacao', 'orcamento_aprovado', 'aguardando_pecas', 'em_atendimento', 'em_testes', 'pronto_retirada', 'devolvido_sem_reparo', 'finalizadas', 'canceladas'];
+export function ordemColunas(soInterna: boolean, temInterna: boolean): { id: ColunaId; rotulo: string }[] {
+  if (soInterna) return ORDEM_INTERNA.map((id) => TODAS_COLUNAS.find((c) => c.id === id)!);
+  if (!temInterna) return [...COLUNAS];
+  const i = COLUNAS.findIndex((c) => c.id === 'finalizadas'); return [...COLUNAS.slice(0, i), ...COLUNAS_ASSISTENCIA, ...COLUNAS.slice(i)] as any;
+}
+// Sinais lidos do andamento da assistência (uma linha por O.S. interna).
+export type AndamentoInterna = { diagnostico: boolean; resultado: string | null; orcamentoAprovado: boolean; testes: 'nenhum' | 'andamento' | 'aprovado'; pronto: boolean; retirado: boolean };
+export function colunaDaOs(o: { status: string; tipo_negocio?: string | null; andamento?: AndamentoInterna | null }): ColunaId {
+  const a = o.andamento; if (o.tipo_negocio !== 'interna' || !a) return colunaDoStatus(o.status);
+  const st = o.status;
+  if (st === 'cancelada') return 'canceladas';
+  if (st === 'concluida') {
+    if (a.resultado === 'sem_reparo') return 'devolvido_sem_reparo'; if (a.retirado) return 'finalizadas'; if (a.pronto) return 'pronto_retirada'; return a.testes === 'nenhum' ? 'finalizadas' : 'em_testes'; // sem checklist nem retirada = O.S. antiga, já entregue
+  }
+  if (st === 'aguardando_pecas') return 'aguardando_pecas';
+  if (st === 'aguardando_aprovacao') return 'aguardando_aprovacao';
+  if (st === 'aguardando_finalizacao' || st === 'aguardando_pagamento' || a.testes === 'andamento') return 'em_testes';
+  if (['em_atendimento', 'em_execucao', 'em_deslocamento', 'pausada'].includes(st)) return 'em_atendimento';
+  if (a.orcamentoAprovado) return 'orcamento_aprovado';
+  if (st === 'aguardando_orcamento' || a.diagnostico) return 'em_diagnostico';
+  return colunaDoStatus(st);
+}
 
 export function colunaDoStatus(status: string): ColunaId {
   switch (status) {
@@ -29,7 +61,7 @@ export function mensagemMover(r: ResultadoMover): { tipo: 'ok' | 'erro' | 'final
   if (r.finalizar) return { tipo: 'finalizar', texto: r.erro ?? 'Conclua as etapas obrigatórias dentro da O.S.' };
   return { tipo: 'erro', texto: r.erro ?? 'Não foi possível mover a O.S.' };
 }
-export type CartaoKanban = { id: string; status: string; previsto_em: string | null; prioridade: string; modalidade: string; numero: number; clientes: { nome: string } | null };
+export type CartaoKanban = { id: string; status: string; tipo_negocio?: string | null; andamento?: AndamentoInterna | null; previsto_em: string | null; prioridade: string; modalidade: string; numero: number; clientes: { nome: string } | null };
 export type FiltrosKanban = { busca: string; prioridade: string | null; modalidade: string | null; tipo: string | null; atrasadas: boolean; minhas: boolean; periodo: 'tudo' | 'hoje' | '7d' | '30d' };
 export function filtrar<T extends CartaoKanban & { tipo_id?: string | null; tecnico_id?: string | null; criado_em?: string }>(l: T[], f: FiltrosKanban, uid: string | undefined, agora = Date.now()): T[] {
   const b = f.busca.trim().toLowerCase(); const n = Number(b.replace('#', ''));

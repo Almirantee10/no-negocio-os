@@ -35,3 +35,32 @@ describe('status financeiro independente do operacional', () => {
     expect(statusFinDaConta({ parcelas: [p(100, 0, '2099-01-01', 'aberta', [{ estorno_de: 'x' }])] }, 'concluida')).toBe('estornado');
   });
 });
+
+import { colunaDaOs, ordemColunas } from '../../src/lib/kanban';
+describe('colunas da assistência técnica (derivadas do andamento)', () => {
+  const a = (x: any = {}) => ({ diagnostico: false, resultado: null, orcamentoAprovado: false, testes: 'nenhum', pronto: false, retirado: false, ...x });
+  const o = (status: string, x: any = {}) => ({ status, tipo_negocio: 'interna', andamento: a(x) });
+  it('percorre a bancada do recebimento à entrega', () => {
+    expect(colunaDaOs(o('aberta'))).toBe('abertas');
+    expect(colunaDaOs(o('aberta', { diagnostico: true }))).toBe('em_diagnostico');
+    expect(colunaDaOs(o('aguardando_orcamento'))).toBe('em_diagnostico');
+    expect(colunaDaOs(o('aguardando_aprovacao', { diagnostico: true }))).toBe('aguardando_aprovacao');
+    expect(colunaDaOs(o('aberta', { diagnostico: true, orcamentoAprovado: true }))).toBe('orcamento_aprovado');
+    expect(colunaDaOs(o('em_execucao', { orcamentoAprovado: true }))).toBe('em_atendimento');
+    expect(colunaDaOs(o('aguardando_pecas'))).toBe('aguardando_pecas');
+    expect(colunaDaOs(o('aguardando_finalizacao', { testes: 'andamento' }))).toBe('em_testes');
+    expect(colunaDaOs(o('concluida', { testes: 'aprovado' }))).toBe('em_testes');
+    expect(colunaDaOs(o('concluida', { testes: 'aprovado', pronto: true }))).toBe('pronto_retirada');
+    expect(colunaDaOs(o('concluida', { testes: 'aprovado', pronto: true, retirado: true }))).toBe('finalizadas');
+  });
+  it('sem reparo vai para Devolvido sem reparo; O.S. antiga concluída continua entregue; cancelada fica cancelada', () => {
+    expect(colunaDaOs(o('concluida', { resultado: 'sem_reparo', pronto: true }))).toBe('devolvido_sem_reparo');
+    expect(colunaDaOs(o('concluida'))).toBe('finalizadas');
+    expect(colunaDaOs(o('cancelada', { testes: 'andamento' }))).toBe('canceladas');
+  });
+  it('O.S. de outros segmentos seguem o status de sempre', () => expect(colunaDaOs({ status: 'em_execucao', tipo_negocio: 'urbano' })).toBe('em_atendimento'));
+  it('ordem do quadro por segmento', () => {
+    expect(ordemColunas(true, true).map((c) => c.id)).toEqual(['abertas', 'em_diagnostico', 'aguardando_aprovacao', 'orcamento_aprovado', 'aguardando_pecas', 'em_atendimento', 'em_testes', 'pronto_retirada', 'devolvido_sem_reparo', 'finalizadas', 'canceladas']);
+    expect(ordemColunas(false, false).map((c) => c.id)).not.toContain('em_testes'); expect(ordemColunas(false, true).map((c) => c.id)).toContain('em_testes');
+  });
+});

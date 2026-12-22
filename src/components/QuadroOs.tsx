@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../lib/useTheme';
 import { useSessao } from '../lib/queries/sessao';
 import { useMoverOs, type OsKanban } from '../lib/queries/os';
-import { COLUNAS, ROTULO_MODALIDADE, ROTULO_STATUS_FIN, atrasada, colunaDoStatus, mensagemMover, type ColunaId } from '../lib/kanban';
+import { IDS_AUTOMATICAS, ROTULO_MODALIDADE, ROTULO_STATUS_FIN, atrasada, colunaDaOs, mensagemMover, ordemColunas, type ColunaId } from '../lib/kanban';
 import { formatDuracaoCurta, horasEfetivasSeg } from '../lib/fluxo';
 import { formatBRL } from '../lib/money';
 import { Erro, Sucesso } from './ui';
@@ -43,11 +43,12 @@ function Cartao({ o, onMenu, onDrag }: { o: OsKanban; onMenu: () => void; onDrag
 }
 
 export function QuadroOs({ itens }: { itens: OsKanban[] }) {
-  const { empresa } = useSessao() as any; const tiposEmp = tiposDaEmpresa(empresa); const COLS = COLUNAS.filter((c) => colunaVisivel(c.id, tiposEmp) || itens.some((o) => colunaDoStatus(o.status) === c.id)).map((c) => ({ ...c, rotulo: rotuloColuna(c.id, c.rotulo, tiposEmp) }));
+  const { empresa } = useSessao() as any; const tiposEmp = tiposDaEmpresa(empresa); const COLS = ordemColunas(tiposEmp.length === 1 && tiposEmp[0] === 'interna', tiposEmp.includes('interna')).filter((c) => colunaVisivel(c.id, tiposEmp) || itens.some((o) => colunaDaOs(o) === c.id)).map((c) => ({ ...c, rotulo: rotuloColuna(c.id, c.rotulo, tiposEmp) }));
   const t = useTheme(); const mover = useMoverOs(); const [menu, setMenu] = useState<OsKanban | null>(null); const [msg, setMsg] = useState<{ tipo: string; texto: string } | null>(null); const [sobre, setSobre] = useState<string | null>(null);
-  const porColuna = useMemo(() => { const m = Object.fromEntries(COLUNAS.map((c) => [c.id, [] as OsKanban[]])) as Record<ColunaId, OsKanban[]>; for (const o of itens) m[colunaDoStatus(o.status)].push(o); return m; }, [itens]);
+  const porColuna = useMemo(() => { const m = Object.fromEntries(COLS.map((c) => [c.id, [] as OsKanban[]])) as Record<ColunaId, OsKanban[]>; for (const o of itens) (m[colunaDaOs(o)] ??= []).push(o); return m; }, [itens, COLS.length]);
   async function mandar(id: string, coluna: ColunaId) {
-    const o = itens.find((x) => x.id === id); if (!o || colunaDoStatus(o.status) === coluna) return; setMenu(null);
+    const o = itens.find((x) => x.id === id); if (!o || colunaDaOs(o) === coluna) return; setMenu(null);
+    if (IDS_AUTOMATICAS.includes(coluna)) { setMsg({ tipo: 'erro', texto: 'Esta coluna avança sozinha conforme o diagnóstico, o orçamento, os testes e a retirada. Abra a O.S. para registrar a próxima etapa.' }); return; }
     try { const r = mensagemMover(await mover.mutateAsync({ id, coluna })); setMsg(r); if (r.tipo === 'finalizar') setTimeout(() => router.push(`/os/${id}`), 900); } catch (e: any) { setMsg({ tipo: 'erro', texto: e.message }); }
   }
   return (
@@ -69,7 +70,7 @@ export function QuadroOs({ itens }: { itens: OsKanban[] }) {
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }} onPress={() => setMenu(null)}>
           <Pressable testID="menu-mover" style={{ backgroundColor: t.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 16, gap: 4, maxHeight: '80%' }} onPress={() => {}}>
             <Text style={{ color: t.fg, fontWeight: '800', fontSize: 16, marginBottom: 6 }}>Mover O.S. #{menu?.numero} para…</Text>
-            <ScrollView>{COLS.map((c) => { const atual = menu ? colunaDoStatus(menu.status) === c.id : false; return (
+            <ScrollView>{COLS.filter((c) => !IDS_AUTOMATICAS.includes(c.id)).map((c) => { const atual = menu ? colunaDaOs(menu) === c.id : false; return (
               <Pressable key={c.id} testID={`mover-${c.id}`} accessibilityRole="button" accessibilityLabel={c.rotulo} disabled={atual} onPress={() => menu && mandar(menu.id, c.id)} style={{ minHeight: 48, justifyContent: 'center', paddingHorizontal: 8, opacity: atual ? 0.4 : 1, borderTopWidth: 1, borderTopColor: t.border }}>
                 <Text style={{ color: t.fg, fontSize: 16, fontWeight: '600' }}>{c.rotulo}{atual ? ' (atual)' : ''}</Text></Pressable>); })}
               <Pressable accessibilityRole="button" onPress={() => menu && (setMenu(null), router.push(`/os/${menu.id}`))} style={{ minHeight: 48, justifyContent: 'center', paddingHorizontal: 8, borderTopWidth: 1, borderTopColor: t.border }}><Text style={{ color: t.primary, fontSize: 16, fontWeight: '700' }}>Abrir O.S.</Text></Pressable>
