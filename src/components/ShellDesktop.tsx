@@ -1,5 +1,5 @@
 import { corSobre } from '../lib/cores';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { router, useGlobalSearchParams, usePathname } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -19,7 +19,14 @@ export function ShellDesktop({ children }: { children: React.ReactNode }) {
   const t = useTheme(); const L = useLayout(); const { empresa, pode, sair, session } = useSessao(); const { grupos } = useMenu(); const pathname = usePathname(); const params = useGlobalSearchParams() as any;
   const [fechados, setFechados] = useState<string[]>(() => { try { return JSON.parse((globalThis as any).localStorage?.getItem('menu_fechados') ?? '[]'); } catch { return []; } });
   const alternaGrupo = (g: string) => setFechados((l) => { const n = l.includes(g) ? l.filter((x) => x !== g) : [...l, g]; try { (globalThis as any).localStorage?.setItem('menu_fechados', JSON.stringify(n)); } catch { /* sem armazenamento */ } return n; });
-  const [recolhido, setRecolhido] = useState(false); const [aberto, setAberto] = useState<null | 'criar' | 'notif' | 'busca'>(null); const [busca, setBusca] = useState('');
+  const [recolhido, setRecolhidoEstado] = useState<boolean>(() => { try { return (globalThis as any).localStorage?.getItem('menu_recolhido') === '1'; } catch { return false; } });
+  const setRecolhido = (v: boolean) => { setRecolhidoEstado(v); try { (globalThis as any).localStorage?.setItem('menu_recolhido', v ? '1' : '0'); } catch { /* sem armazenamento */ } };
+  // Atalho: Ctrl+B (Cmd+B no Mac) recolhe/expande o menu lateral.
+  useEffect(() => {
+    const d = (globalThis as any).document; if (!d?.addEventListener) return;
+    const h = (e: any) => { if ((e.ctrlKey || e.metaKey) && !e.altKey && String(e.key).toLowerCase() === 'b') { e.preventDefault(); setRecolhido(!recolhido); } };
+    d.addEventListener('keydown', h); return () => d.removeEventListener('keydown', h);
+  }, [recolhido]); const [aberto, setAberto] = useState<null | 'criar' | 'notif' | 'busca'>(null); const [busca, setBusca] = useState('');
   const n = useNotificacoes(); const novas = (n.data ?? []).filter((x) => !x.lida);
   const tl = useTemaLocal(); const m = useMarca(); const escuro = t.bg === '#0A0A0A'; void tl; void m;
   const larg = recolhido ? 72 : 272; const ir = (r: string) => { setAberto(null); router.push(r as any); };
@@ -58,8 +65,8 @@ export function ShellDesktop({ children }: { children: React.ReactNode }) {
         </ScrollView>
         <View style={{ paddingHorizontal: 10, gap: 2 }}>
           {item('sair', 'Sair', 'log-out-outline', () => void sair(), false, t.danger)}
-          <Pressable accessibilityRole="button" accessibilityLabel={recolhido ? 'Expandir menu' : 'Recolher menu'} testID="recolher-menu" onPress={() => setRecolhido(!recolhido)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 40, paddingHorizontal: recolhido ? 0 : 12, justifyContent: recolhido ? 'center' : 'flex-start' }}>
-            <Ionicons name={recolhido ? 'chevron-forward' : 'chevron-back'} size={20} color={t.muted} />{recolhido ? null : <Text style={{ color: t.muted, fontWeight: '600' }}>Recolher menu</Text>}
+          <Pressable accessibilityRole="button" accessibilityLabel={recolhido ? 'Expandir menu' : 'Recolher menu'} accessibilityState={{ expanded: !recolhido }} {...({ title: (recolhido ? 'Expandir menu' : 'Recolher menu') + ' (Ctrl+B)' } as any)} testID="recolher-menu" onPress={() => setRecolhido(!recolhido)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 40, paddingHorizontal: recolhido ? 0 : 12, justifyContent: recolhido ? 'center' : 'flex-start' }}>
+            <Ionicons name={recolhido ? 'chevron-forward' : 'chevron-back'} size={20} color={t.muted} />{recolhido ? null : <Text style={{ color: t.muted, fontWeight: '600' }}>Recolher menu  ·  Ctrl+B</Text>}
           </Pressable>
         </View>
       </View>
