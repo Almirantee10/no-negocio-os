@@ -33,7 +33,7 @@ Deno.serve(async (req) => {
     if (st) {
       const { data: antes } = await db.from('assinatura_pagamentos').select('status').eq('asaas_payment_id', p.id).maybeSingle();
       if (!(antes?.status === 'confirmado' && st === 'pendente')) {
-        await db.from('assinatura_pagamentos').upsert({ empresa_id: a.empresa_id, asaas_payment_id: p.id, asaas_subscription_id: subId, valor: p.value, forma: p.billingType, status: st, vencimento: p.dueDate,
+        await db.from('assinatura_pagamentos').upsert({ empresa_id: a.empresa_id, asaas_payment_id: p.id, asaas_subscription_id: subId, valor: p.value, taxa: p.netValue != null ? Math.max(0, Math.round((Number(p.value) - Number(p.netValue)) * 100) / 100) : 0, forma: p.billingType, status: st, vencimento: p.dueDate,
           pago_em: st === 'confirmado' ? (p.paymentDate ? new Date(p.paymentDate + 'T12:00:00-03:00').toISOString() : agora) : null, fatura_url: p.invoiceUrl ?? p.bankSlipUrl ?? null, comprovante_url: p.transactionReceiptUrl ?? null }, { onConflict: 'asaas_payment_id' });
       }
       if (st === 'confirmado' && a.status !== 'suspensa') {

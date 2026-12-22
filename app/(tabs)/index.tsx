@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { router } from 'expo-router';
+import { Entrada } from '../../src/components/Animacao';
 import { Pressable, View } from 'react-native';
 import { useSessao } from '../../src/lib/queries/sessao';
 import { useDashboard, useIndicadoresAssistencia } from '../../src/lib/queries/dashboard';
@@ -15,8 +16,8 @@ import { Recolhivel } from '../../src/components/Recolhivel';
 const PERIODOS = [['hoje', 'Hoje'], ['7d', '7 dias'], ['mes', 'Este mês'], ['ano', 'Este ano']] as const;
 function intervalo(p: string) { const h = ymd(new Date()); if (p === 'hoje') return [h, h]; if (p === '7d') return [somaDias(h, -6), h]; if (p === 'ano') return [`${h.slice(0, 4)}-01-01`, h]; return [`${h.slice(0, 7)}-01`, h]; }
 
-function Kpi({ rotulo, valor, alerta, onPress, id }: { rotulo: string; valor: string; alerta?: boolean; onPress?: () => void; id?: string }) {
-  return <Cartao onPress={onPress} style={{ flexBasis: '47%', flexGrow: 1, minWidth: 150 }}><Texto muted>{rotulo}</Texto><View testID={id}><Texto style={{ fontSize: 22, fontWeight: '800', color: alerta ? '#d33' : undefined }}>{valor}</Texto></View></Cartao>;
+function Kpi({ rotulo, valor, alerta, onPress, id, i = 0 }: { rotulo: string; valor: string; alerta?: boolean; onPress?: () => void; id?: string; i?: number }) {
+  return <Entrada indice={i} style={{ flexBasis: '47%', flexGrow: 1, minWidth: 150 }}><Cartao onPress={onPress}><Texto muted>{rotulo}</Texto><View testID={id}><Texto style={{ fontSize: 22, fontWeight: '800', color: alerta ? '#d33' : undefined }}>{valor}</Texto></View></Cartao></Entrada>;
 }
 function Barras({ dados }: { dados: { rotulo: string; a: number; b: number }[] }) {
   const max = Math.max(1, ...dados.flatMap((d) => [d.a, d.b]));
@@ -38,16 +39,16 @@ function MeuTrabalhoPainel({ ini, fim }: { ini: string; fim: string }) {
   return (
     <View style={{ gap: 10 }} testID="painel-meu-trabalho">
       {m.isLoading ? <Carregando /> : m.error || !m.data ? <Erro mensagem="Não foi possível carregar o seu painel." onTentar={() => m.refetch()} /> : <Grade min={minKpi} gap={10}>
-        <Kpi rotulo="Atendimentos de hoje" valor={String(m.data.hoje)} onPress={() => router.push('/agenda')} id="mt-hoje" />
-        <Kpi rotulo="Próximos atendimentos" valor={String(m.data.proximos)} onPress={() => router.push('/agenda')} />
-        <Kpi rotulo="Minhas O.S. abertas" valor={String(m.data.abertas)} onPress={() => router.push('/os')} id="mt-abertas" />
-        <Kpi rotulo="Em atendimento" valor={String(m.data.em_atendimento)} onPress={() => router.push('/os')} />
-        <Kpi rotulo="Minhas pendências" valor={String(m.data.pendentes)} id="mt-pendentes" />
-        <Kpi rotulo="Atrasadas" valor={String(m.data.atrasadas)} alerta={m.data.atrasadas > 0} />
-        <Kpi rotulo="Finalizadas no período" valor={String(m.data.finalizadas)} id="mt-finalizadas" />
-        {rec.horas ? <Kpi rotulo="Horas trabalhadas" valor={`${String(m.data.horas).replace('.', ',')} h`} /> : null}
-        {rec.km ? <Kpi rotulo="Km registrados" valor={`${String(m.data.km).replace('.', ',')} km`} /> : null}
-        <Kpi rotulo="Meus orçamentos em aberto" valor={String(m.data.orcamentos_meus)} onPress={() => router.push('/orcamentos')} />
+        <Kpi i={0} rotulo="Atendimentos de hoje" valor={String(m.data.hoje)} onPress={() => router.push('/agenda')} id="mt-hoje" />
+        <Kpi i={1} rotulo="Próximos atendimentos" valor={String(m.data.proximos)} onPress={() => router.push('/agenda')} />
+        <Kpi i={2} rotulo="Minhas O.S. abertas" valor={String(m.data.abertas)} onPress={() => router.push('/os')} id="mt-abertas" />
+        <Kpi i={3} rotulo="Em atendimento" valor={String(m.data.em_atendimento)} onPress={() => router.push('/os')} />
+        <Kpi i={4} rotulo="Minhas pendências" valor={String(m.data.pendentes)} id="mt-pendentes" />
+        <Kpi i={5} rotulo="Atrasadas" valor={String(m.data.atrasadas)} alerta={m.data.atrasadas > 0} />
+        <Kpi i={6} rotulo="Finalizadas no período" valor={String(m.data.finalizadas)} id="mt-finalizadas" />
+        {rec.horas ? <Kpi i={7} rotulo="Horas trabalhadas" valor={`${String(m.data.horas).replace('.', ',')} h`} /> : null}
+        {rec.km ? <Kpi i={8} rotulo="Km registrados" valor={`${String(m.data.km).replace('.', ',')} km`} /> : null}
+        <Kpi i={9} rotulo="Meus orçamentos em aberto" valor={String(m.data.orcamentos_meus)} onPress={() => router.push('/orcamentos')} />
       </Grade>}
       <Cartao testID="notificacoes">
         <Texto style={{ fontWeight: '800' }}>Notificações{novas.length ? ` (${novas.length} nova${novas.length > 1 ? 's' : ''})` : ''}</Texto>
@@ -76,36 +77,36 @@ export default function Inicio() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{PERIODOS.map(([id, n]) => <Chip key={id} rotulo={n} ativo={per === id} onPress={() => setPer(id)} />)}</View>
       {modo === 'meu' ? <MeuTrabalhoPainel ini={ini} fim={fim} /> : isLoading ? <Carregando /> : error || !d ? <Erro mensagem="Não foi possível carregar o painel." onTentar={() => refetch()} /> : <>
         <Grade min={minKpi} gap={10}>
-          <Kpi rotulo="Agendadas hoje" valor={String(d.agendadas_hoje)} onPress={() => router.push('/agenda')} />
-          <Kpi rotulo="O.S. abertas" valor={String(d.os_abertas)} onPress={() => router.push('/os')} id="kpi-abertas" />
-          <Kpi rotulo="O.S. atrasadas" valor={String(d.os_atrasadas)} alerta={d.os_atrasadas > 0} onPress={() => router.push('/os')} />
+          <Kpi i={10} rotulo="Agendadas hoje" valor={String(d.agendadas_hoje)} onPress={() => router.push('/agenda')} />
+          <Kpi i={11} rotulo="O.S. abertas" valor={String(d.os_abertas)} onPress={() => router.push('/os')} id="kpi-abertas" />
+          <Kpi i={12} rotulo="O.S. atrasadas" valor={String(d.os_atrasadas)} alerta={d.os_atrasadas > 0} onPress={() => router.push('/os')} />
           {fin ? <>
-            <Kpi rotulo="Faturado (O.S. concluídas)" valor={formatBRL(d.faturado!)} id="kpi-faturado" />
-            <Kpi rotulo="A receber" valor={formatBRL(d.a_receber!)} onPress={() => router.push('/financeiro')} />
-            <Kpi rotulo="Vencido" valor={formatBRL(d.vencido!)} alerta={d.vencido! > 0} onPress={() => router.push('/financeiro')} />
+            <Kpi i={13} rotulo="Faturado (O.S. concluídas)" valor={formatBRL(d.faturado!)} id="kpi-faturado" />
+            <Kpi i={14} rotulo="A receber" valor={formatBRL(d.a_receber!)} onPress={() => router.push('/financeiro')} />
+            <Kpi i={15} rotulo="Vencido" valor={formatBRL(d.vencido!)} alerta={d.vencido! > 0} onPress={() => router.push('/financeiro')} />
           </> : null}
         </Grade>
         <Recolhivel titulo="Mais indicadores" aberto={L.desktop} testID="mais-indicadores">
           <Grade min={minKpi} gap={10}>
-            <Kpi rotulo="Concluídas no período" valor={String(d.os_concluidas)} />
-            {pode('os.ver_todas') ? <Kpi rotulo="Orçamentos pendentes" valor={String(d.orcamentos_pendentes)} onPress={() => router.push('/orcamentos')} /> : null}
+            <Kpi i={16} rotulo="Concluídas no período" valor={String(d.os_concluidas)} />
+            {pode('os.ver_todas') ? <Kpi i={17} rotulo="Orçamentos pendentes" valor={String(d.orcamentos_pendentes)} onPress={() => router.push('/orcamentos')} /> : null}
             {fin ? <>
-              <Kpi rotulo="Recebido (dinheiro que entrou)" valor={formatBRL(d.recebido!)} id="kpi-recebido" />
-              <Kpi rotulo="Ticket médio" valor={formatBRL(d.ticket_medio!)} />
-              <Kpi rotulo="Lucro estimado (caixa)" valor={formatBRL(d.lucro_estimado!)} />
+              <Kpi i={18} rotulo="Recebido (dinheiro que entrou)" valor={formatBRL(d.recebido!)} id="kpi-recebido" />
+              <Kpi i={19} rotulo="Ticket médio" valor={formatBRL(d.ticket_medio!)} />
+              <Kpi i={20} rotulo="Lucro estimado (caixa)" valor={formatBRL(d.lucro_estimado!)} />
             </> : null}
           </Grade>
         </Recolhivel>
         {ia.data ? <Cartao testID="painel-assistencia">
           <Texto style={{ fontWeight: '800' }}>Assistência técnica</Texto>
           <Grade min={minKpi} gap={10}>
-            <Kpi rotulo="Equipamentos recebidos" valor={String(ia.data.recebidos)} onPress={() => router.push('/os')} id="ia-recebidos" />
-            <Kpi rotulo="Aguardando aprovação" valor={String(ia.data.aguardando_aprovacao)} />
-            <Kpi rotulo="Aguardando peças" valor={String(ia.data.aguardando_pecas)} />
-            <Kpi rotulo="Em reparo" valor={String(ia.data.em_reparo)} />
-            <Kpi rotulo="Prontos para retirada" valor={String(ia.data.prontos)} id="ia-prontos" />
-            <Kpi rotulo="Entregues no período" valor={String(ia.data.entregues)} />
-            <Kpi rotulo="Prazos vencidos" valor={String(ia.data.atrasados)} alerta={ia.data.atrasados > 0} />
+            <Kpi i={21} rotulo="Equipamentos recebidos" valor={String(ia.data.recebidos)} onPress={() => router.push('/os')} id="ia-recebidos" />
+            <Kpi i={22} rotulo="Aguardando aprovação" valor={String(ia.data.aguardando_aprovacao)} />
+            <Kpi i={23} rotulo="Aguardando peças" valor={String(ia.data.aguardando_pecas)} />
+            <Kpi i={24} rotulo="Em reparo" valor={String(ia.data.em_reparo)} />
+            <Kpi i={25} rotulo="Prontos para retirada" valor={String(ia.data.prontos)} id="ia-prontos" />
+            <Kpi i={26} rotulo="Entregues no período" valor={String(ia.data.entregues)} />
+            <Kpi i={27} rotulo="Prazos vencidos" valor={String(ia.data.atrasados)} alerta={ia.data.atrasados > 0} />
           </Grade>
         </Cartao> : null}
         {fin ? <Recolhivel titulo="Gráficos e análises" aberto={L.desktop} testID="graficos-dashboard">

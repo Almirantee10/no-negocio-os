@@ -70,7 +70,7 @@ export function Campo({ rotulo, erro, secureTextEntry, mascara, onChangeText, ..
 export function Cartao({ children, onPress, style, testID }: { testID?: string; children: React.ReactNode; onPress?: () => void; style?: ViewStyle }) {
   const t = useTheme();
   const base: ViewStyle = { backgroundColor: t.card, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: t.border, gap: 4 };
-  return onPress ? <Pressable testID={testID} onPress={onPress} style={[base, style]}>{children}</Pressable> : <View testID={testID} style={[base, style]}>{children}</View>;
+  return onPress ? <Pressable testID={testID} onPress={onPress} style={({ pressed }: any) => [base, style, { opacity: pressed ? 0.9 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] }, Platform.OS === 'web' ? ({ transitionProperty: 'transform, opacity', transitionDuration: '120ms', transitionTimingFunction: 'ease-out' } as any) : null]}>{children}</Pressable> : <View testID={testID} style={[base, style]}>{children}</View>;
 }
 
 export function Chip({ rotulo, ativo, onPress, testID }: { rotulo: string; ativo?: boolean; onPress?: () => void; testID?: string }) {
@@ -100,10 +100,10 @@ export function EstadoVazio({ titulo, texto, acao }: { titulo: string; texto?: s
 // Confirmação discreta: no navegador aparece como aviso flutuante e some sozinha (5 s); no celular fica na tela, sem bloquear nada.
 export function Sucesso({ mensagem }: { mensagem: string }) {
   const t = useTheme(); const reduzido = useMovimentoReduzido(); const [visivel, setVisivel] = React.useState(true); const op = React.useRef(new Animated.Value(reduzido ? 1 : 0)).current;
-  React.useEffect(() => { setVisivel(true); if (!reduzido) Animated.timing(op, { toValue: 1, duration: 180, useNativeDriver: true }).start(); if (Platform.OS !== 'web') return; const h = setTimeout(() => setVisivel(false), 5000); return () => clearTimeout(h); }, [mensagem, reduzido, op]);
+  React.useEffect(() => { setVisivel(true); if (!reduzido) Animated.timing(op, { toValue: 1, duration: 160, useNativeDriver: true }).start(); if (Platform.OS !== 'web') return; const h = setTimeout(() => setVisivel(false), 5000); return () => clearTimeout(h); }, [mensagem, reduzido, op]);
   if (!visivel) return null;
   const flutuante = Platform.OS === 'web' ? ({ position: 'fixed', left: 16, right: 16, bottom: 24, maxWidth: 480, alignSelf: 'center', zIndex: 50, pointerEvents: 'none', boxShadow: '0 4px 14px rgba(0,0,0,0.25)' } as any) : null;
-  return <Animated.View accessibilityRole="alert" style={[{ padding: 12, borderRadius: 12, backgroundColor: t.primary, opacity: op }, flutuante]}><Text style={{ color: t.onPrimary, fontWeight: '700' }}>{mensagem}</Text></Animated.View>;
+  return <Animated.View accessibilityRole="alert" style={[{ padding: 12, borderRadius: 12, backgroundColor: t.primary, opacity: op, transform: [{ scale: op.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) }] }, flutuante]}><Text style={{ color: t.onPrimary, fontWeight: '700' }}>{mensagem}</Text></Animated.View>;
 }
 
 import { router } from 'expo-router';

@@ -35,6 +35,7 @@ function Guarda() {
   if (!empresa) return seg[1] === 'onboarding' ? <Slot /> : <Redirect href="/(auth)/onboarding" />;
   if (session.user.user_metadata?.precisa_senha === true) return seg[0] === 'definir-senha' ? <Slot /> : <Redirect href="/definir-senha" />;
   if (noAuth) return <Redirect href="/(tabs)" />;
+  if (seg[0] === 'admin') return <Slot />; // painel da plataforma: ambiente próprio, com menu próprio
   return <>{desktop ? <ShellDesktop><Slot /></ShellDesktop> : <Slot />}<ModaisAssinatura /></>;
 }
 

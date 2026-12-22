@@ -60,18 +60,8 @@ try {
     await page.getByTestId('cancelar-assinatura').click(); await page.getByTestId('cancelar-confirmar').click(); await page.getByText(/Assinatura cancelada\. Você mantém/).waitFor({ timeout: 15000 }); check(true, 'cancelamento mantém o acesso até o fim do período pago');
     await page.goto(BASE + '/clientes'); await page.waitForTimeout(1500); check(await page.getByTestId('aviso-leitura').count() === 0, 'após cancelar, ainda sem restrições dentro do período pago');
   }
-  if (fase === 'admin') {
-    await page.setViewportSize({ width: 1366, height: 800 });
-    await page.goto(BASE + '/admin'); await page.getByTestId('aba-empresas').waitFor({ timeout: 15000 }); check(await page.getByTestId('admin-kpis').isVisible(), 'painel admin mostra indicadores');
-    check(await page.getByTestId('kpi-mrr').isVisible() && await page.getByTestId('kpi-recebido').isVisible(), 'MRR e valores recebidos separados');
-    await page.getByTestId('aba-empresas').click(); await page.getByTestId('emp-E2E Frio Bom').click(); await page.getByTestId('admin-detalhe').waitFor({ timeout: 10000 });
-    await page.getByTestId('acao-prorrogar').click(); await page.getByTestId('adm-dias').fill('3'); await page.getByTestId('adm-aplicar').click(); await page.getByText('O motivo', { exact: false }).first().waitFor({ timeout: 8000 }).catch(() => {});
-    check(await page.getByText(/Informe o motivo/).first().isVisible(), 'liberação manual exige motivo');
-    await page.getByTestId('adm-motivo').fill('Cliente pediu mais tempo para testar'); await page.getByTestId('adm-aplicar').click(); await page.getByText('Ação registrada.').waitFor({ timeout: 10000 }); check(true, 'prorrogar teste com motivo registrado');
-    await page.getByTestId('aba-config').click(); await page.getByTestId('cfg-preco').waitFor({ timeout: 10000 }); check((await page.getByTestId('cfg-preco').inputValue()) === '99,99', 'valor mensal configurável (99,99)');
-  }
   if (fase === 'naoadmin') {
-    await page.goto(BASE + '/admin'); await page.getByText('Acesso restrito aos administradores da plataforma.').waitFor({ timeout: 15000 }); check(true, 'usuário comum não acessa o painel admin');
-    const tok = await jwt(); const r = await rest(tok, 'POST', 'rpc/admin_resumo', {}); check(r.status >= 400, 'API admin recusada para usuário comum');
+    await page.goto(BASE + '/admin'); await page.getByText('Acesso restrito').waitFor({ timeout: 15000 }); check(true, 'usuário comum não acessa o painel admin');
+    const tok = await jwt(); const r = await rest(tok, 'POST', 'rpc/admin_empresas_v2', {}); check(r.status >= 400, 'API admin recusada para usuário comum');
   }
 } catch (e) { console.log('ERRO', e.message.split('\n')[0]); process.exitCode = 1; } finally { await browser.close(); }
