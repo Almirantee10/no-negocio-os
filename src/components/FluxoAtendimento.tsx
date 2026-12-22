@@ -8,9 +8,10 @@ import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import * as Location from 'expo-location';
 import type { useOs } from '../lib/queries/os';
-import { useOsMutations } from '../lib/queries/os';
+import { useOsMutations, useTemposEquipe } from '../lib/queries/os';
 import { useSessao } from '../lib/queries/sessao';
 import { ROTULO_STATUS, proximosStatus, type StatusOs } from '../lib/os';
+import { segTempoTec, type TempoEquipe } from '../lib/fluxo';
 import { ETAPAS, aplicarCobrancaAuto, bloqueioAvanco, decorridoSeg, horasEfetivasSeg, valorMaoObra, kmTotal, formatDuracao, formatDuracaoCurta, situacaoEtapas, tempoTrabalhadoSeg, type EntradaFluxo } from '../lib/fluxo';
 import { ResumoFinanceiro } from './ResumoFinanceiro';
 import { resumoFinanceiro } from '../lib/resumoFinanceiro';
@@ -29,11 +30,11 @@ import { usaHorasKm } from '../lib/tiposNegocio';
 import { RecebimentoInterno } from './RecebimentoInterno';
 import { Diagnostico } from './Diagnostico';
 import { Qualidade } from './Qualidade';
-import { DeslocamentoKm, EditorHoras, EditorPausa, OPCOES_HORAS, fmtHoras } from './HorasKm';
+import { CampoUnitario, DeslocamentoKm, EditorHoras, EditorPausa, OPCOES_HORAS, fmtHoras } from './HorasKm';
 import { topicosDisponiveis, usaHoras as ctxHoras, usaKm as ctxKm, pendenciasFinalizacao, kmPendente, type TopicoId } from '../lib/topicos';
 import { useLayout } from '../lib/useLayout';
 import { corSobre } from '../lib/cores';
-import { ROTULO_MAO_OBRA, ROTULO_DESLOC } from '../lib/fluxo';
+import { ehLinhaAuto } from '../lib/fluxo';
 import { Ionicons } from '@expo/vector-icons';
 import { Platform, Pressable, ScrollView } from 'react-native';
 import { Botao, Campo, Cartao, Chip, Erro, Sucesso, Texto, Titulo } from './ui';
@@ -56,6 +57,34 @@ async function pegarLocal(): Promise<{ lat: number; lng: number } | null> {
     const pos = await Promise.race([Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }), new Promise<null>((r) => setTimeout(() => r(null), 8000))]);
     return pos ? { lat: pos.coords.latitude, lng: pos.coords.longitude } : null;
   } catch { return null; }
+}
+
+// Técnicos adicionais: cada um com o seu cronômetro na mesma O.S.; as horas encerradas de todos entram no resumo e na cobrança.
+function EquipeTempos({ os, tempos, nome, euId, valorHora, mut }: { os: Dados['os']; tempos: import('../lib/queries/os').TempoTec[]; nome: (id?: string | null) => string | null; euId?: string; valorHora: number | null; mut: ReturnType<typeof useOsMutations> }) {
+  const rodando = tempos.some((t) => !t.encerrado_em && !t.pausado_em); const agora = useAgora(rodando); const [erro, setErro] = useState<string | null>(null);
+  const meu = tempos.find((t) => t.tecnico_id === euId && !t.encerrado_em); const sou = os.tecnico_id === euId; const aberta = os.status !== 'concluida' && os.status !== 'cancelada';
+  if (!tempos.length && (sou || !aberta)) return null;
+  const rodar = async (f: () => Promise<any>) => { setErro(null); try { await f(); } catch (e: any) { setErro(e.message ?? 'Não foi possível concluir.'); } };
+  return (
+    <Cartao testID="equipe-tempos">
+      <Texto style={{ fontWeight: '800' }}>Equipe neste atendimento</Texto>
+      <Texto muted style={{ fontSize: 13 }}>Cada técnico tem o próprio cronômetro. As horas encerradas de todos são somadas na O.S.</Texto>
+      {tempos.map((t) => { const seg = segTempoTec(t, agora); const eu = t.tecnico_id === euId;
+        return (<View key={t.id} testID={`equipe-${t.tecnico_id}`} style={{ gap: 6, paddingVertical: 6 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+            <Texto style={{ fontWeight: '700', flex: 1 }}>{eu ? 'Você' : (nome(t.tecnico_id) ?? 'Técnico')}</Texto>
+            <Texto style={{ fontWeight: '800' }}>{formatDuracao(seg)}</Texto>
+          </View>
+          <Texto muted style={{ fontSize: 12 }}>{t.encerrado_em ? 'Encerrado' : t.pausado_em ? 'Pausado' : 'Em andamento'}{(t.valor_hora ?? valorHora) ? ` · R$ ${String(t.valor_hora ?? valorHora).replace('.', ',')}/h` : ''}</Texto>
+          {eu && !t.encerrado_em ? <View style={{ flexDirection: 'row', gap: 8 }}>
+            {t.pausado_em ? <Botao titulo="Retomar" onPress={() => void rodar(() => mut.tecRetomar.mutateAsync(os.id))} style={{ flex: 1 }} testID="tec-retomar" /> : <Botao titulo="Pausar" variante="secundario" onPress={() => void rodar(() => mut.tecPausar.mutateAsync(os.id))} style={{ flex: 1 }} testID="tec-pausar" />}
+            <Botao titulo="Encerrar" variante="secundario" onPress={() => void rodar(() => mut.tecEncerrar.mutateAsync(os.id))} style={{ flex: 1 }} testID="tec-encerrar" />
+          </View> : null}
+        </View>); })}
+      {!sou && !meu && aberta && os.modalidade === 'hora_corrida' ? <Botao titulo="Iniciar meu cronômetro nesta O.S." onPress={() => void rodar(() => mut.tecIniciar.mutateAsync(os.id))} carregando={mut.tecIniciar.isPending} testID="tec-iniciar" /> : null}
+      {erro ? <Erro mensagem={erro} /> : null}
+    </Cartao>
+  );
 }
 
 function BarraTempo({ os, onPausar, onRetomar, ocupado, valorHora }: { os: Dados['os']; onPausar: (motivo: string) => void; onRetomar: () => void; ocupado: boolean; valorHora?: number | null }) {
@@ -99,25 +128,28 @@ export function FluxoAtendimento(p: Props) {
   const tempoSeg = tempoTrabalhadoSeg(os, Date.now());
   const efSeg = horasEfetivasSeg(os, Date.now()); const horasFinais = (os.encerrado_em || os.modo_horas === 'manual_total') ? efSeg : ((os.horas_anteriores_seg ?? 0) > 0 ? os.horas_anteriores_seg! : null);
   const kmSoma = kmTotal(data.deslocamentos); const emp: any = empresa;
+  const nomeTec = useNomesEquipe(); const temposQ = useTemposEquipe(os.id); const tempos = temposQ.data ?? [];
+  const agrupado = new Map<string, { seg: number; vh: number | null }>(); for (const tp of tempos) if (tp.encerrado_em) { const a = agrupado.get(tp.tecnico_id) ?? { seg: 0, vh: tp.valor_hora }; a.seg += tp.trabalhado_seg ?? 0; agrupado.set(tp.tecnico_id, a); }
+  const equipe: TempoEquipe[] = [...agrupado.entries()].map(([id, a]) => ({ nome: (nomeTec(id) ?? 'Técnico'), seg: a.seg, valorHora: a.vh != null ? Number(a.vh) : null }));
   const cobrarHora = os.cobrar_hora ?? (os.orcamento_id ? false : (emp?.cobranca_hora_auto ?? true)); const cobrarKm = os.cobrar_km ?? (os.orcamento_id ? false : (emp?.cobranca_km_auto ?? true));
   const vHora = os.valor_hora ?? emp?.valor_hora_padrao ?? null; const vKm = os.valor_km ?? emp?.valor_km_padrao ?? null;
   const podeEditarHoras = pode('config.editar') || (pode('os.editar') && (emp?.permite_editar_horas ?? true));
   useEffect(() => {
     if (os.status === 'concluida' || os.status === 'cancelada') return;
-    const novos = aplicarCobrancaAuto(itens, { horasSeg: horasFinais, valorHora: vHora != null ? Number(vHora) : null, cobrarHora, km: kmSoma, valorKm: vKm != null ? Number(vKm) : null, cobrarKm }, (i) => ({ ...i, custo_unit: 0 } as Item));
+    const novos = aplicarCobrancaAuto(itens, { horasSeg: horasFinais, valorHora: vHora != null ? Number(vHora) : null, cobrarHora, km: kmSoma, valorKm: vKm != null ? Number(vKm) : null, cobrarKm, equipe }, (i) => ({ ...i, custo_unit: 0 } as Item));
     const sig = (l: Item[]) => JSON.stringify(l.map((i) => [i.descricao, i.qtd, i.valor_unit]));
     if (sig(novos) !== sig(itens)) setItens(novos);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [horasFinais, vHora, vKm, cobrarHora, cobrarKm, kmSoma, itens.length]);
+  }, [horasFinais, vHora, vKm, cobrarHora, cobrarKm, kmSoma, itens.length, JSON.stringify(equipe)]);
   const tema = useTheme();
   const t = totalItens(itens, parseBRL(desconto));
   // Enquanto o cronômetro corre, o resumo mostra o valor acumulado como ESTIMATIVA (só na tela); a linha gravada é consolidada ao encerrar.
   const rodando = !!os.iniciado_em && !os.encerrado_em && os.modo_horas === 'automatico'; const agoraEst = useAgora(rodando && !os.pausado_em);
   const estSeg = rodando ? horasEfetivasSeg(os, agoraEst) : null;
-  const itensResumo = rodando && cobrarHora && estSeg ? aplicarCobrancaAuto(itens, { horasSeg: estSeg, valorHora: vHora != null ? Number(vHora) : null, cobrarHora, km: kmSoma, valorKm: vKm != null ? Number(vKm) : null, cobrarKm }, (i) => ({ ...i, custo_unit: 0 } as Item)) : itens;
-  const resumoFin = resumoFinanceiro(itensResumo, parseBRL(desconto), { tipoNegocio: os.tipo_negocio, modalidade: os.modalidade }); const [previa, setPrevia] = useState(false); const [erroPrevia, setErroPrevia] = useState<string | null>(null);
+  const itensResumo = rodando && cobrarHora && estSeg ? aplicarCobrancaAuto(itens, { horasSeg: estSeg, valorHora: vHora != null ? Number(vHora) : null, cobrarHora, km: kmSoma, valorKm: vKm != null ? Number(vKm) : null, cobrarKm, equipe }, (i) => ({ ...i, custo_unit: 0 } as Item)) : itens;
+  const resumoFin = resumoFinanceiro(itensResumo, parseBRL(desconto), { tipoNegocio: os.tipo_negocio, modalidade: os.modalidade, valorHora: vHora != null ? Number(vHora) : null, valorKm: vKm != null ? Number(vKm) : null }); const [previa, setPrevia] = useState(false); const [erroPrevia, setErroPrevia] = useState<string | null>(null);
   async function verPrevia() { setErroPrevia(null); setPrevia(true); try { const { url } = await gerarPdf('os', os.id); await Linking.openURL(url); } catch (e: any) { setErroPrevia(e.message ?? 'Não foi possível gerar a prévia.'); } finally { setPrevia(false); } }
-  const nomeTec = useNomesEquipe(); const tecnico = os.tecnico_id === session?.user.id ? 'Você' : (nomeTec(os.tecnico_id) ?? empresa?.responsavel ?? '—');
+  const tecnico = os.tecnico_id === session?.user.id ? 'Você' : (nomeTec(os.tecnico_id) ?? empresa?.responsavel ?? '—');
   const end = data.endereco ? [data.endereco.logradouro, data.endereco.numero, data.endereco.complemento, data.endereco.bairro, [data.endereco.cidade, data.endereco.uf].filter(Boolean).join('/')].filter(Boolean).join(', ') : null;
   const eq = os.equipamentos ? `${os.equipamentos.nome} ${os.equipamentos.marca ?? ''} ${os.equipamentos.modelo ?? ''}`.trim() : null;
   const pend = pendenciasFinalizacao({ tipoNegocio: os.tipo_negocio, usaHoras: usaH, usaKm: usaK, modoHoras: os.modo_horas, iniciado: !!os.iniciado_em, encerrado: !!os.encerrado_em, deslocamentos: data.deslocamentos, diagnostico: campos.diagnostico, servico: campos.servico,
@@ -164,7 +196,7 @@ export function FluxoAtendimento(p: Props) {
   eventos.sort((x, y) => new Date(x.em).getTime() - new Date(y.em).getTime());
   const linhaDoTempo = eventos.length ? <Cartao testID="linha-do-tempo"><Texto style={{ fontWeight: '800' }}>Linha do tempo do atendimento</Texto>{eventos.map((e, i) => <Texto key={i} muted>{fmt(e.em)} · {e.t}</Texto>)}</Cartao> : null;
   const emAndamento = usaH && os.usa_fluxo && os.modo_horas === 'automatico' && !!os.iniciado_em && !os.encerrado_em;
-  const sub = (tp: string[], semAuto = false) => itens.filter((i) => tp.includes(i.tipo) && !(semAuto && (i.descricao === ROTULO_MAO_OBRA || i.descricao === ROTULO_DESLOC))).reduce((a, i) => a + i.qtd * i.valor_unit, 0);
+  const sub = (tp: string[], semAuto = false) => itens.filter((i) => tp.includes(i.tipo) && !(semAuto && ehLinhaAuto(i.descricao))).reduce((a, i) => a + i.qtd * i.valor_unit, 0);
   const fgPri = corSobre(tema.primary);
   const interna = os.tipo_negocio === 'interna'; const editavelOs = os.status !== 'concluida' && os.status !== 'cancelada';
   const apont = data.apontamentos ?? [];
@@ -217,6 +249,8 @@ export function FluxoAtendimento(p: Props) {
         <DeslocamentoKm os={os} deslocamentos={data.deslocamentos} empresaId={empresa!.id} />
       </>;
       case 'horas': return <>
+        {os.modalidade === 'hora_corrida' && os.tipo_negocio !== 'interna' && os.status !== 'concluida' && os.status !== 'cancelada' ? <CampoUnitario rotulo="Valor da hora técnica (R$)" salvo={vHora != null ? Number(vHora) : null} testID="valor-hora-topico" onSalvar={(x) => m.configKm.mutate({ id: os.id, valor_hora: x })} /> : null}
+        {os.modalidade === 'hora_corrida' && os.tipo_negocio !== 'interna' ? <EquipeTempos os={os} tempos={tempos} nome={nomeTec} euId={session?.user.id} valorHora={vHora != null ? Number(vHora) : null} mut={m} /> : null}
         {!os.usa_fluxo ? <>
           <Seletor rotulo="Controle de horas" titulo="Controle de horas" opcoes={OPCOES_HORAS} valor={modoLocal} onChange={(v) => v && setModoLocal(v as typeof os.modo_horas)} testID="sel-modo-horas-inicial" />
           {modoLocal === 'automatico' ? <>

@@ -132,6 +132,10 @@ export function useOsMutations() {
         const { error } = await supabase.rpc('os_novo_apontamento', { p_os: id, p_lat: lat ?? null, p_lng: lng ?? null }); if (error) throw new Error(error.message.replace(/^.*?: /, '') || 'Não foi possível iniciar um novo apontamento.');
       }, onSuccess: inval }),
     pausar: useMutation({ mutationFn: async (a: string | { id: string; motivo?: string }) => { const x = typeof a === 'string' ? { id: a } : a; const { error } = await supabase.rpc('os_pausar', { p_os: x.id, p_motivo: x.motivo ?? null }); if (error) throw new Error('Não foi possível pausar o atendimento.'); }, onSuccess: inval }),
+    tecIniciar: useMutation({ mutationFn: async (id: string) => { const { error } = await supabase.rpc('os_tec_iniciar', { p_os: id }); if (error) throw new Error(error.message.replace(/^.*?: /, '') || 'Não foi possível iniciar o seu apontamento.'); }, onSuccess: inval }),
+    tecPausar: useMutation({ mutationFn: async (id: string) => { const { error } = await supabase.rpc('os_tec_pausar', { p_os: id }); if (error) throw new Error('Não foi possível pausar.'); }, onSuccess: inval }),
+    tecRetomar: useMutation({ mutationFn: async (id: string) => { const { error } = await supabase.rpc('os_tec_retomar', { p_os: id }); if (error) throw new Error(error.message.replace(/^.*?: /, '') || 'Não foi possível retomar.'); }, onSuccess: inval }),
+    tecEncerrar: useMutation({ mutationFn: async (id: string) => { const { error } = await supabase.rpc('os_tec_encerrar', { p_os: id }); if (error) throw new Error(error.message.replace(/^.*?: /, '') || 'Não foi possível encerrar.'); }, onSuccess: inval }),
     retomar: useMutation({ mutationFn: async (id: string) => { const { error } = await supabase.rpc('os_retomar', { p_os: id }); if (error) throw new Error('Não foi possível retomar o atendimento.'); }, onSuccess: inval }),
     encerrar: useMutation({
       mutationFn: async (id: string) => { const { data, error } = await supabase.rpc('os_encerrar', { p_os: id }); if (error) throw new Error(error.message.replace(/^.*?: /, '') || 'Não foi possível encerrar o atendimento.'); return data as { encerrado_em: string; pausa_seg: number; trabalhado_seg: number }; },
@@ -149,7 +153,10 @@ export function useOsMutations() {
     configKm: useMutation({
       mutationFn: async (a: { id: string; modo_km?: string; valor_hora?: number | null; valor_km?: number | null; cobrar_hora?: boolean | null; cobrar_km?: boolean | null }) => {
         const { id, ...resto } = a; const { error } = await supabase.from('ordens_servico').update(resto).eq('id', id); if (error) throw new Error('Não foi possível salvar.');
-      }, onSuccess: inval }),
+      },
+      // Atualização otimista: o valor digitado aparece de imediato ao trocar de tópico, sem esperar a releitura do servidor.
+      onMutate: (a) => { const { id, ...resto } = a; qc.setQueryData(['os', id], (d: any) => (d ? { ...d, os: { ...d.os, ...resto } } : d)); },
+      onSuccess: inval }),
     salvarDesl: useMutation({
       mutationFn: async (a: { id?: string; empresa_id: string; os_id: string; veiculo: string | null; km_ini: number | null; km_fim: number | null; km_total: number }) => {
         const { id, ...row } = a; const r = id ? await supabase.from('os_deslocamentos').update(row).eq('id', id) : await supabase.from('os_deslocamentos').insert(row);
@@ -254,4 +261,13 @@ export function usePreferencia<T>(chave: string, padrao: T) {
     queryFn: async () => { const { data } = await supabase.from('preferencias_usuario').select('valor').eq('chave', chave).maybeSingle(); return (data?.valor ?? null) as T | null; } });
   const salvar = async (valor: T) => { await qc.cancelQueries({ queryKey: ['pref', chave, session?.user?.id] }); qc.setQueryData(['pref', chave, session?.user?.id], valor); await supabase.from('preferencias_usuario').upsert({ user_id: session.user.id, chave, valor }, { onConflict: 'user_id,chave' }); };
   return [q.data ?? padrao, salvar, q.isLoading] as const;
+}
+
+// Cronômetros dos técnicos adicionais da O.S. (o responsável usa o cronômetro da própria O.S.).
+export type TempoTec = { id: string; os_id: string; tecnico_id: string; iniciado_em: string; pausado_em: string | null; pausa_total_seg: number; encerrado_em: string | null; valor_hora: number | null; trabalhado_seg: number | null };
+export function useTemposEquipe(osId: string) {
+  return useQuery({ queryKey: ['os', 'tempos', osId], refetchInterval: 20_000, queryFn: async () => {
+    const { data, error } = await supabase.from('os_tempos_tecnico').select('id,os_id,tecnico_id,iniciado_em,pausado_em,pausa_total_seg,encerrado_em,valor_hora,trabalhado_seg').eq('os_id', osId).order('iniciado_em');
+    if (error) throw error; return (data ?? []) as TempoTec[];
+  } });
 }

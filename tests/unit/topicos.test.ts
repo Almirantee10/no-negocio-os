@@ -34,3 +34,28 @@ describe('horas com vários apontamentos', () => {
     expect(horasEfetivasSeg({ ...base }, 0)).toBe(3000);
   });
 });
+
+import { aplicarCobrancaAuto, ehMaoObra, rotuloMaoObraTec, segTempoTec } from '../../src/lib/fluxo';
+import { resumoFinanceiro } from '../../src/lib/resumoFinanceiro';
+describe('equipe de técnicos e resumo de hora corrida', () => {
+  const novo = (i: any) => i;
+  it('cria uma linha de mão de obra por técnico e reconhece todas como automáticas', () => {
+    const r = aplicarCobrancaAuto([] as any[], { horasSeg: 3600, valorHora: 100, cobrarHora: true, km: 0, valorKm: null, cobrarKm: false, equipe: [{ nome: 'Ana', seg: 1800, valorHora: 80 }, { nome: 'Bia', seg: 7200, valorHora: null }] }, novo);
+    expect(r.map((i: any) => [i.descricao, i.qtd, i.valor_unit])).toEqual([['Mão de obra (horas trabalhadas)', 1, 100], [rotuloMaoObraTec('Ana'), 0.5, 80], [rotuloMaoObraTec('Bia'), 2, 100]]);
+    expect(r.every((i: any) => ehMaoObra(i.descricao))).toBe(true);
+    // reaplicar substitui, não duplica
+    expect(aplicarCobrancaAuto(r, { horasSeg: 3600, valorHora: 100, cobrarHora: true, km: 0, valorKm: null, cobrarKm: false, equipe: [] }, novo)).toHaveLength(1);
+  });
+  it('resumo soma as horas da equipe e mostra horas/KM com o valor unitário mesmo sem registros', () => {
+    const itens: any[] = [{ tipo: 'servico', descricao: rotuloMaoObraTec('Ana'), qtd: 1, valor_unit: 80 }, { tipo: 'servico', descricao: 'Mão de obra (horas trabalhadas)', qtd: 2, valor_unit: 100 }];
+    const r = resumoFinanceiro(itens, 0, { modalidade: 'hora_corrida', tipoNegocio: 'urbano' });
+    expect(r.linhas.find((l) => l.id === 'horas')?.valor).toBe(280); expect(r.total).toBe(280);
+    const v = resumoFinanceiro([], 0, { modalidade: 'hora_corrida', tipoNegocio: 'urbano', valorHora: 120, valorKm: 2.5 });
+    expect(v.linhas.find((l) => l.id === 'horas')?.detalhe).toBe('0 h × R$ 120,00'); expect(v.linhas.find((l) => l.id === 'km')?.detalhe).toBe('0 km × R$ 2,50'); expect(v.total).toBe(0);
+  });
+  it('tempo do técnico adicional vem dos horários gravados menos as pausas', () => {
+    const t = { iniciado_em: '2026-01-01T10:00:00Z', pausado_em: null, pausa_total_seg: 600, encerrado_em: null };
+    expect(segTempoTec(t, new Date('2026-01-01T11:00:00Z').getTime())).toBe(3000);
+    expect(segTempoTec({ ...t, encerrado_em: '2026-01-01T11:00:00Z', trabalhado_seg: 3000 }, 0)).toBe(3000);
+  });
+});

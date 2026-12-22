@@ -90,11 +90,21 @@ export const valorDeslocamento = (km: number, valorKm: number) => arred2(km * va
 export const ROTULO_MAO_OBRA = 'Mão de obra (horas trabalhadas)';
 export const ROTULO_DESLOC = 'Deslocamento (km percorridos)';
 type ItemAuto = { tipo: string; descricao: string; qtd: number; valor_unit: number; custo_unit?: number; produto_id?: string | null };
+// Cada técnico adicional da equipe tem a sua própria linha de mão de obra: "Mão de obra (horas trabalhadas) · Nome".
+export const rotuloMaoObraTec = (nome: string) => `${ROTULO_MAO_OBRA} · ${nome}`;
+export const ehMaoObra = (d: string) => d === ROTULO_MAO_OBRA || d.startsWith(ROTULO_MAO_OBRA + ' · ');
+export const ehLinhaAuto = (d: string) => ehMaoObra(d) || d === ROTULO_DESLOC;
+export type TempoEquipe = { nome: string; seg: number; valorHora: number | null };
 // Substitui/remove as linhas automáticas de mão de obra e deslocamento mantendo as demais intactas.
-export function aplicarCobrancaAuto<T extends ItemAuto>(itens: T[], o: { horasSeg: number | null; valorHora: number | null; cobrarHora: boolean; km: number; valorKm: number | null; cobrarKm: boolean }, novo: (i: ItemAuto) => T): T[] {
-  const base = itens.filter((i) => i.descricao !== ROTULO_MAO_OBRA && i.descricao !== ROTULO_DESLOC);
+export function aplicarCobrancaAuto<T extends ItemAuto>(itens: T[], o: { horasSeg: number | null; valorHora: number | null; cobrarHora: boolean; km: number; valorKm: number | null; cobrarKm: boolean; equipe?: TempoEquipe[] }, novo: (i: ItemAuto) => T): T[] {
+  const base = itens.filter((i) => !ehLinhaAuto(i.descricao));
   const extra: T[] = [];
   if (o.cobrarHora && o.horasSeg && o.valorHora) extra.push(novo({ tipo: 'servico', descricao: ROTULO_MAO_OBRA, qtd: horasDecimais(o.horasSeg), valor_unit: o.valorHora, custo_unit: 0 }));
+  if (o.cobrarHora) for (const e of o.equipe ?? []) { const vh = e.valorHora ?? o.valorHora; if (e.seg > 0 && vh) extra.push(novo({ tipo: 'servico', descricao: rotuloMaoObraTec(e.nome), qtd: horasDecimais(e.seg), valor_unit: vh, custo_unit: 0 })); }
   if (o.cobrarKm && o.km > 0 && o.valorKm) extra.push(novo({ tipo: 'deslocamento', descricao: ROTULO_DESLOC, qtd: o.km, valor_unit: o.valorKm, custo_unit: 0 }));
   return [...base, ...extra];
 }
+
+// Tempo trabalhado de um técnico adicional (mesmo cálculo do cronômetro principal: horários gravados menos pausas).
+export const segTempoTec = (t: { iniciado_em: string; pausado_em: string | null; pausa_total_seg: number; encerrado_em: string | null; trabalhado_seg?: number | null }, agora: number): number =>
+  t.encerrado_em && t.trabalhado_seg != null ? t.trabalhado_seg : tempoTrabalhadoSeg({ iniciado_em: t.iniciado_em, encerrado_em: t.encerrado_em, pausado_em: t.pausado_em, pausa_total_seg: t.pausa_total_seg }, agora);

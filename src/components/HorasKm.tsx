@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useOsMutations, type Deslocamento, type Os, type Pausa } from '../lib/queries/os';
 import { useSessao } from '../lib/queries/sessao';
@@ -7,6 +7,18 @@ import { formatDuracaoCurta, horasDecimais, kmPercurso, type ModoHoras, type Mod
 import { formatBRL, parseBRL } from '../lib/money';
 import { Botao, Campo, Cartao, Chip, Erro, Texto } from './ui';
 import { Seletor } from './Seletor';
+
+
+// Valor unitário (hora técnica / km): salva sozinho enquanto digita (e ao sair do campo ou da tela), então trocar de tópico não perde o valor.
+export function CampoUnitario({ rotulo, salvo, onSalvar, testID }: { rotulo: string; salvo: number | null; onSalvar: (v: number | null) => void; testID: string }) {
+  const fmt = (n: number | null) => (n != null ? String(n).replace('.', ',') : '');
+  const [v, setV] = useState(fmt(salvo)); const sujo = useRef(false); const t = useRef<any>(null); const atual = useRef(v); const cb = useRef(onSalvar); cb.current = onSalvar;
+  useEffect(() => { if (!sujo.current) { setV(fmt(salvo)); atual.current = fmt(salvo); } }, [salvo]);
+  const enviar = () => { clearTimeout(t.current); if (!sujo.current) return; sujo.current = false; const x = atual.current.trim(); cb.current(x ? parseBRL(x) : null); };
+  useEffect(() => () => enviar(), []); // ao sair da tela
+  return <Campo rotulo={rotulo} value={v} keyboardType="decimal-pad" testID={testID}
+    onChangeText={(x) => { setV(x); atual.current = x; sujo.current = true; clearTimeout(t.current); t.current = setTimeout(enviar, 600); }} onBlur={enviar} onEndEditing={enviar} />;
+}
 
 export const OPCOES_HORAS: { id: ModoHoras; rotulo: string; sub: string }[] = [
   { id: 'automatico', rotulo: 'Controle automático', sub: 'Iniciar, pausar, retomar e finalizar com cronômetro' },
@@ -161,8 +173,8 @@ export function DeslocamentoKm({ os, deslocamentos, empresaId, travado }: { os: 
         <Text style={{ color: t.fg, fontWeight: '800', fontSize: 16 }}>Cobrança automática</Text>
         {os.orcamento_id ? <Texto muted>Esta O.S. veio de um orçamento: os valores aprovados só mudam se você ligar a cobrança abaixo.</Texto> : null}
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <View style={{ flex: 1 }}><Campo rotulo="Valor da hora técnica (R$)" defaultValue={vh != null ? String(vh).replace('.', ',') : ''} keyboardType="decimal-pad" testID="valor-hora" onEndEditing={(e) => m.configKm.mutate({ id: os.id, valor_hora: e.nativeEvent.text.trim() ? parseBRL(e.nativeEvent.text) : null })} /></View>
-          <View style={{ flex: 1 }}><Campo rotulo="Valor por km (R$)" defaultValue={vkm != null ? String(vkm).replace('.', ',') : ''} keyboardType="decimal-pad" testID="valor-km" onEndEditing={(e) => m.configKm.mutate({ id: os.id, valor_km: e.nativeEvent.text.trim() ? parseBRL(e.nativeEvent.text) : null })} /></View>
+          <View style={{ flex: 1 }}><CampoUnitario rotulo="Valor da hora técnica (R$)" salvo={vh != null ? Number(vh) : null} testID="valor-hora" onSalvar={(x) => m.configKm.mutate({ id: os.id, valor_hora: x })} /></View>
+          <View style={{ flex: 1 }}><CampoUnitario rotulo="Valor por km (R$)" salvo={vkm != null ? Number(vkm) : null} testID="valor-km" onSalvar={(x) => m.configKm.mutate({ id: os.id, valor_km: x })} /></View>
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           <Chip rotulo={cobrarHoraEf ? '✔ Cobrar por hora trabalhada' : 'Não cobrar por hora'} ativo={cobrarHoraEf} onPress={travado ? undefined : () => m.configKm.mutate({ id: os.id, cobrar_hora: !cobrarHoraEf })} />

@@ -2,3 +2,9 @@
 - Causa do problema relatado: `empresas.cobranca_hora_auto` e `cobranca_km_auto` tinham padrão `false`, então horas e KM da Hora corrida só entravam no resumo se o usuário ligasse a cobrança em cada O.S.
 - Migration `cobranca_horas_km_automatica_padrao`: padrão passa a `true`, empresas existentes atualizadas e O.S. de hora corrida abertas com `cobrar_hora=false` (sem orçamento) voltam a seguir o padrão da empresa.
 - App: cobrança automática por padrão; estimativa em tempo real no resumo enquanto o cronômetro corre; relógio circular; cronômetro flutuante global (`CronometroFlutuante`); um cronômetro ativo por técnico.
+
+## 0053 — Vários técnicos por O.S. (migration `os_tempos_tecnico`)
+- Tabela `os_tempos_tecnico`: cronômetro próprio de cada técnico adicional (o responsável continua no cronômetro da O.S.). RLS só leitura; escrita pelas funções `os_tec_iniciar/pausar/retomar/encerrar` (exigem acesso de edição à O.S.).
+- Regra: um técnico não mantém dois cronômetros ativos (não pausados) em O.S. diferentes (`core.tecnico_tem_cronometro_ativo` + gatilho `t_os_um_cronometro` no cronômetro principal).
+- Cobrança: uma linha "Mão de obra (horas trabalhadas) · Nome" por técnico, com o valor da hora gravado ao encerrar.
+- Valores unitários (hora/km): campo salva sozinho ao digitar e ao sair; atualização otimista do cache.

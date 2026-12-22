@@ -21,7 +21,7 @@ const CHAVE_POS = 'cron_flutuante_pos'; const CHAVE_MIN = 'cron_flutuante_min';
 const lerLS = (k: string) => { try { return Platform.OS === 'web' ? (globalThis as any).localStorage?.getItem(k) ?? null : null; } catch { return null; } };
 const gravarLS = (k: string, v: string) => { try { if (Platform.OS === 'web') (globalThis as any).localStorage?.setItem(k, v); } catch { /* sem armazenamento */ } };
 
-type Ativo = { id: string; numero: number; iniciado_em: string; encerrado_em: null; pausado_em: string | null; pausa_total_seg: number; horas_anteriores_seg: number | null; modo_horas: any; horas_manual_seg: number | null; valor_hora: number | null; clientes: { nome: string } | null };
+type Ativo = { fonte?: 'os' | 'tec'; id: string; numero: number; iniciado_em: string; encerrado_em: null; pausado_em: string | null; pausa_total_seg: number; horas_anteriores_seg: number | null; modo_horas: any; horas_manual_seg: number | null; valor_hora: number | null; clientes: { nome: string } | null };
 
 export function useTimerAtivo() {
   const { session, empresa } = useSessao();
@@ -30,8 +30,12 @@ export function useTimerAtivo() {
       const { data, error } = await supabase.from('ordens_servico').select('id,numero,iniciado_em,encerrado_em,pausado_em,pausa_total_seg,horas_anteriores_seg,modo_horas,horas_manual_seg,valor_hora,tipo_negocio,modalidade,clientes(nome)')
         .eq('tecnico_id', session!.user.id).not('iniciado_em', 'is', null).is('encerrado_em', null).eq('modo_horas', 'automatico').not('status', 'in', '(concluida,cancelada)').order('iniciado_em', { ascending: false }).limit(1);
       if (error) throw error;
-      const o = (data ?? [])[0] as any; if (!o || o.tipo_negocio === 'interna' || o.modalidade !== 'hora_corrida') return null;
-      return o as Ativo;
+      const o = (data ?? [])[0] as any;
+      if (o && o.tipo_negocio !== 'interna' && o.modalidade === 'hora_corrida') return { ...o, fonte: 'os' } as Ativo;
+      // técnico adicional: cronômetro próprio em outra O.S.
+      const r = await supabase.from('os_tempos_tecnico').select('os_id,iniciado_em,pausado_em,pausa_total_seg,valor_hora,ordens_servico(numero,valor_hora,clientes(nome))').eq('tecnico_id', session!.user.id).is('encerrado_em', null).order('iniciado_em', { ascending: false }).limit(1);
+      if (r.error) throw r.error; const t = (r.data ?? [])[0] as any; if (!t) return null;
+      return { fonte: 'tec', id: t.os_id, numero: t.ordens_servico?.numero, iniciado_em: t.iniciado_em, encerrado_em: null, pausado_em: t.pausado_em, pausa_total_seg: t.pausa_total_seg, horas_anteriores_seg: 0, modo_horas: 'automatico', horas_manual_seg: null, valor_hora: t.valor_hora ?? t.ordens_servico?.valor_hora ?? null, clientes: t.ordens_servico?.clientes ?? null } as Ativo;
     } });
 }
 
@@ -51,8 +55,8 @@ export function CartaoCronometro() {
       <RelogioCircular seg={total} estado={pausado ? 'pausado' : 'andamento'} tamanho={170} escuro />
       {vh ? <Texto style={{ color: MENU.texto, fontWeight: '700' }}>Acumulado (estimativa): {formatBRL(valorMaoObra(total, Number(vh)))}</Texto> : null}
       <View style={{ flexDirection: 'row', gap: 8, width: '100%' }}>
-        {pausado ? <Btn id="card-retomar" t="Retomar" forte onPress={() => void agir(() => m.retomar.mutateAsync(o.id))} /> : <Btn id="card-pausar" t="Pausar" onPress={() => void agir(() => m.pausar.mutateAsync({ id: o.id }))} />}
-        <Btn id="card-encerrar" t="Encerrar" onPress={() => void agir(() => m.encerrar.mutateAsync(o.id))} />
+        {pausado ? <Btn id="card-retomar" t="Retomar" forte onPress={() => void agir(() => (o.fonte === 'tec' ? m.tecRetomar : m.retomar).mutateAsync(o.id))} /> : <Btn id="card-pausar" t="Pausar" onPress={() => void agir(() => (o.fonte === 'tec' ? m.tecPausar.mutateAsync(o.id) : m.pausar.mutateAsync({ id: o.id })))} />}
+        <Btn id="card-encerrar" t="Encerrar" onPress={() => void agir(() => (o.fonte === 'tec' ? m.tecEncerrar : m.encerrar).mutateAsync(o.id))} />
       </View>
       <View style={{ flexDirection: 'row', width: '100%' }}><Btn id="card-abrir" t="Abrir O.S." forte onPress={() => router.push(`/os/${o.id}` as any)} /></View>
       {erro ? <Texto style={{ color: '#F87171', fontSize: 12 }}>{erro}</Texto> : null}
@@ -107,8 +111,8 @@ export function CronometroFlutuante() {
           <RelogioCircular seg={total} estado={pausado ? 'pausado' : 'andamento'} tamanho={150} escuro />
           {acumulado != null ? <Texto style={{ color: MENU.texto, fontWeight: '700' }} testID="cron-valor">Acumulado (estimativa): {formatBRL(acumulado)}</Texto> : null}
           <View style={{ flexDirection: 'row', gap: 8, width: '100%' }}>
-            {pausado ? <Btn id="cron-retomar" t="Retomar" forte onPress={() => void agir(() => m.retomar.mutateAsync(o.id))} /> : <Btn id="cron-pausar" t="Pausar" onPress={() => void agir(() => m.pausar.mutateAsync({ id: o.id }))} />}
-            <Btn id="cron-encerrar" t="Encerrar" onPress={() => void agir(() => m.encerrar.mutateAsync(o.id))} />
+            {pausado ? <Btn id="cron-retomar" t="Retomar" forte onPress={() => void agir(() => (o.fonte === 'tec' ? m.tecRetomar : m.retomar).mutateAsync(o.id))} /> : <Btn id="cron-pausar" t="Pausar" onPress={() => void agir(() => (o.fonte === 'tec' ? m.tecPausar.mutateAsync(o.id) : m.pausar.mutateAsync({ id: o.id })))} />}
+            <Btn id="cron-encerrar" t="Encerrar" onPress={() => void agir(() => (o.fonte === 'tec' ? m.tecEncerrar : m.encerrar).mutateAsync(o.id))} />
           </View>
           <Btn id="cron-voltar" t="Voltar à O.S." forte onPress={() => router.push(`/os/${o.id}` as any)} />
           {erro ? <Texto style={{ color: '#F87171', fontSize: 12 }}>{erro}</Texto> : null}

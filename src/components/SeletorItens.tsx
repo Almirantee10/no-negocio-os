@@ -3,14 +3,14 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 import { useCatalogo, type Produto } from '../lib/queries/catalogo';
 import { formatBRL, parseBRL, type Item } from '../lib/money';
-import { ROTULO_MAO_OBRA, ROTULO_DESLOC } from '../lib/fluxo';
+import { ehLinhaAuto } from '../lib/fluxo';
 import { Botao, Campo, Cartao, Chip, Texto } from './ui';
 
 const TIPOS: { id: Item['tipo']; nome: string }[] = [{ id: 'servico', nome: 'Serviço' }, { id: 'peca', nome: 'Peça' }, { id: 'material', nome: 'Material' }, { id: 'deslocamento', nome: 'Deslocamento' }, { id: 'despesa', nome: 'Despesa' }];
 
 export type GrupoItens = 'servicos' | 'pecas' | 'despesas';
 const GRUPO_TIPOS: Record<GrupoItens, Item['tipo'][]> = { servicos: ['servico'], pecas: ['peca', 'material'], despesas: ['despesa'] };
-const AUTO = (i: Item) => i.descricao === ROTULO_MAO_OBRA || i.descricao === ROTULO_DESLOC;
+const AUTO = (i: Item) => ehLinhaAuto(i.descricao);
 export function SeletorItens({ itens, onChange, grupo }: { itens: Item[]; onChange: (i: Item[]) => void; grupo?: GrupoItens }) {
   const visivel = (it: Item) => !grupo || (GRUPO_TIPOS[grupo].includes(it.tipo) && !AUTO(it));
   const tipoPadrao: Item['tipo'] = grupo ? GRUPO_TIPOS[grupo][0] : 'servico';
