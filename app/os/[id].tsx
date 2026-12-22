@@ -10,6 +10,7 @@ import { formatBRL, parseBRL, totalItens, type Item } from '../../src/lib/money'
 import { whatsappLink } from '../../src/lib/schemas/cliente';
 import { SeletorItens } from '../../src/components/SeletorItens';
 import { AntesDepois } from '../../src/components/FotosFase';
+import { Qualidade } from '../../src/components/Qualidade';
 import { Retirada } from '../../src/components/Retirada';
 import { FluxoAtendimento, type Campos } from '../../src/components/FluxoAtendimento';
 import { ROTULO_STATUS_FIN, statusFinDaConta } from '../../src/lib/kanban';
@@ -125,6 +126,7 @@ export default function OsDetalhe() {
         <Texto muted>{os.assinatura_cliente_path ? '✔ Assinatura do cliente registrada' : 'Sem assinatura do cliente'} · {os.assinatura_tecnico_path ? '✔ Assinatura do técnico registrada' : 'Sem assinatura do técnico'}</Texto>
       </>}
 
+      {os.status === 'concluida' && (os as any).tipo_negocio === 'interna' ? <Qualidade osId={os.id} /> : null}
       {os.status === 'concluida' && (os as any).tipo_negocio === 'interna' ? <Retirada os={os as any} saldo={conta ? (conta as any).parcelas.filter((x: any) => x.status !== 'cancelada').reduce((a: number, x: any) => a + Math.max(Number(x.valor) - Number(x.pago), 0), 0) : 0} /> : null}
       {final && conta ? <><Titulo>Recebimento</Titulo><Recebimento conta={conta} pode={pode('financeiro.editar')} /></> : null}
       {final ? <Botao titulo="Voltar para ordens de serviço" variante="secundario" onPress={() => router.push('/os')} testID="voltar-os" /> : null}

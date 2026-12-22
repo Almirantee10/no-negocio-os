@@ -4,9 +4,16 @@ const { browser, page } = await abrir();
 try {
   await entrar(page); await page.getByText('Olá,').waitFor({ timeout: 20000 });
   await page.goto(BASE + '/os/' + process.env.OS_ID); await page.getByTestId('retirada').waitFor({ timeout: 20000 });
-  check(await page.getByTestId('marcar-pronto').isVisible(), 'O.S. concluída da assistência oferece "pronto para retirada"');
+  check(await page.getByTestId('retirada-bloqueada').isVisible() && await page.getByTestId('marcar-pronto').count() === 0, 'sem checklist de qualidade aprovado não libera o aparelho');
+  await page.getByTestId('qualidade').waitFor(); const n = await page.locator('[data-testid^="q-item-"]').count(); check(n >= 3, `checklist de qualidade tem ${n} testes`);
+  await page.getByTestId('q-aprovar').click(); check(await page.getByText(/Faltam \d+ teste/).isVisible(), 'não aprova com testes pendentes');
+  for (let i = 0; i < n; i++) await page.getByTestId(`q-${i}-ok`).click();
+  await page.getByTestId('q-0-falha').click(); await page.getByTestId('q-aprovar').click(); check(await page.getByText(/falharam/).isVisible(), 'não aprova com teste que falhou');
+  await page.getByTestId('q-0-ok').click(); await page.getByTestId('q-aprovar').click(); await page.getByTestId('qualidade-aprovado').waitFor({ timeout: 10000 }); check(true, 'checklist aprovado');
+  await page.reload(); await page.getByTestId('qualidade-aprovado').waitFor({ timeout: 15000 }); check(true, 'aprovação persiste após recarregar');
+  check(await page.getByTestId('marcar-pronto').isVisible(), 'após aprovar, oferece "pronto para retirada"');
   check(await page.getByTestId('abrir-retirada').count() === 0, 'não permite retirar antes de marcar como pronto');
-  await page.getByTestId('marcar-pronto').click(); await page.getByTestId('retirada-pronto').waitFor({ timeout: 10000 }); check(true, 'marcado como pronto');
+  await page.getByTestId('marcar-pronto').click(); await page.getByTestId('retirada-pronto').waitFor({ timeout: 10000 }); check(true, 'marcado como pronto'); await page.getByText('O aparelho já foi liberado para retirada').waitFor({ timeout: 8000 }); check(await page.getByTestId('q-aprovar').count() === 0, 'checklist trava depois de liberar');
   check(await page.getByTestId('retirada-whats').count() === 1, 'botão de WhatsApp para avisar o cliente');
   await page.reload(); await page.getByTestId('retirada-pronto').waitFor({ timeout: 15000 }); check(true, 'pronto persiste após recarregar');
   await page.getByTestId('abrir-retirada').click(); await page.getByTestId('confirmar-retirada').click(); check(await page.getByText('Informe quem está retirando').isVisible(), 'exige nome de quem retira');

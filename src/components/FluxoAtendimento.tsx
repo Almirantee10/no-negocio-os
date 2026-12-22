@@ -24,6 +24,7 @@ import { Seletor } from './Seletor';
 import { usaHorasKm } from '../lib/tiposNegocio';
 import { RecebimentoInterno } from './RecebimentoInterno';
 import { Diagnostico } from './Diagnostico';
+import { Qualidade } from './Qualidade';
 import { DeslocamentoKm, EditorHoras, EditorPausa, OPCOES_HORAS, fmtHoras } from './HorasKm';
 import { Stepper } from './Stepper';
 import { Botao, Campo, Cartao, Chip, Erro, Sucesso, Texto, Titulo } from './ui';
@@ -309,6 +310,7 @@ export function FluxoAtendimento(p: Props) {
         <Titulo>9. Finalização</Titulo>
         {pendencias.length ? <Cartao testID="pendencias"><Texto style={{ fontWeight: '800', color: tema.danger }}>Pendências obrigatórias</Texto>{pendencias.map((x) => <Texto key={x} style={{ color: tema.danger }}>• {x}</Texto>)}</Cartao> : <Sucesso mensagem="Tudo certo para finalizar." />}
         <ResumoFinanceiro resumo={resumoFin} />
+        {os.tipo_negocio === 'interna' ? <Qualidade osId={os.id} /> : null}
         {pode('desconto.conceder') ? <Campo rotulo="Desconto (R$)" value={desconto} onChangeText={setDesconto} keyboardType="decimal-pad" testID="final-desconto" /> : null}
         <Texto muted>Confira os valores. Para alterar serviços, peças, horas ou km, use "Editar valores". Ao finalizar, a O.S. é concluída e a conta a receber é gerada (como pendente: o recebimento só conta quando o pagamento for registrado).</Texto>
         <Botao titulo="Editar valores" variante="secundario" onPress={() => ir(4)} testID="editar-valores" icone="create-outline" />

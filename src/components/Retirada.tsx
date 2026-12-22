@@ -18,9 +18,9 @@ export function Retirada({ os, saldo }: { os: { id: string; numero: number; clie
   const q = useQuery({ queryKey: ['retirada', os.id], queryFn: async () => { const { data, error } = await supabase.from('os_retirada').select('pronto_em,retirado_em,retirado_por_nome,retirado_documento,estado_conferido,obs,assinatura_path').eq('os_id', os.id).maybeSingle(); if (error) throw error; return data as any; } });
   const [nome, setNome] = useState(''); const [doc, setDoc] = useState(''); const [obs, setObs] = useState(''); const [conf, setConf] = useState(false); const [svg, setSvg] = useState<string | null>(null);
   const [aberto, setAberto] = useState(false); const [erro, setErro] = useState<string | null>(null); const [ok, setOk] = useState<string | null>(null);
-  const inval = () => qc.invalidateQueries({ queryKey: ['retirada', os.id] });
+  const inval = () => { void qc.invalidateQueries({ queryKey: ['retirada-pronto', os.id] }); return qc.invalidateQueries({ queryKey: ['retirada', os.id] }); };
   const msg = mensagemPronto({ cliente: os.clientes.nome, empresa: empresa?.nome, numero: os.numero, saldo, valorFmt: formatBRL(saldo) });
-  const avisar = useMutation({ mutationFn: async () => { const { error } = await supabase.from('os_retirada').upsert({ os_id: os.id, empresa_id: empresa.id, pronto_em: new Date().toISOString() }, { onConflict: 'os_id', ignoreDuplicates: false }); if (error) throw new Error('Não foi possível registrar. Tente novamente.'); },
+  const avisar = useMutation({ mutationFn: async () => { const { error } = await supabase.from('os_retirada').upsert({ os_id: os.id, empresa_id: empresa.id, pronto_em: new Date().toISOString() }, { onConflict: 'os_id', ignoreDuplicates: false }); if (error) throw new Error(error.message.includes('qualidade') ? 'Aprove o checklist de qualidade antes de liberar o aparelho.' : 'Não foi possível registrar. Tente novamente.'); },
     onSuccess: () => { setOk('Aparelho marcado como pronto para retirada.'); void inval(); }, onError: (e: any) => setErro(e.message) });
   const retirar = useMutation({ mutationFn: async () => {
     const v = validarRetirada({ nome, conferido: conf }); if (v) throw new Error(v);
@@ -29,7 +29,10 @@ export function Retirada({ os, saldo }: { os: { id: string; numero: number; clie
     const { error } = await supabase.from('os_retirada').update({ retirado_em: new Date().toISOString(), retirado_por_nome: nome.trim(), retirado_documento: doc.trim() || null, estado_conferido: conf, obs: obs.trim() || null, assinatura_path: path }).eq('os_id', os.id);
     if (error) throw new Error('Não foi possível registrar a retirada. Tente novamente.'); },
     onSuccess: () => { setOk('Retirada registrada.'); setAberto(false); void inval(); }, onError: (e: any) => setErro(e.message) });
-  if (q.isLoading) return null; const r = q.data;
+  const ql = useQuery({ queryKey: ['qualidade-ok', os.id], queryFn: async () => { const { data, error } = await supabase.from('os_qualidade').select('aprovado_em').eq('os_id', os.id).maybeSingle(); if (error) throw error; return data as any; } });
+  const dg = useQuery({ queryKey: ['diagnostico-res', os.id], queryFn: async () => { const { data } = await supabase.from('os_diagnostico').select('resultado').eq('os_id', os.id).maybeSingle(); return data as any; } });
+  if (q.isLoading || ql.isLoading || dg.isLoading) return null; const r = q.data;
+  const liberado = !!ql.data?.aprovado_em || dg.data?.resultado === 'sem_reparo';
   return (
     <Cartao testID="retirada">
       <Titulo>Entrega e retirada</Titulo>
@@ -41,7 +44,8 @@ export function Retirada({ os, saldo }: { os: { id: string; numero: number; clie
         <AcoesPdf tipo="retirada" id={os.id} rotulo={`Termo de retirada - O.S. #${os.numero}`} whatsapp={os.clientes.whatsapp} cliente={os.clientes.nome} numero={os.numero} empresa={empresa?.nome} />
       </> : !r?.pronto_em ? <>
         <Texto muted>O serviço foi concluído. Avise o cliente que o aparelho está pronto.</Texto>
-        {editar ? <Botao titulo="Marcar como pronto para retirada" onPress={() => { setErro(null); setOk(null); avisar.mutate(); }} carregando={avisar.isPending} testID="marcar-pronto" /> : null}
+        {!liberado ? <Texto testID="retirada-bloqueada" muted>Aprove o checklist de qualidade para liberar o aparelho.</Texto> : null}
+        {editar && liberado ? <Botao titulo="Marcar como pronto para retirada" onPress={() => { setErro(null); setOk(null); avisar.mutate(); }} carregando={avisar.isPending} testID="marcar-pronto" /> : null}
       </> : <>
         <Texto testID="retirada-pronto" style={{ fontWeight: '700' }}>Pronto para retirada desde {fmt(r.pronto_em)}</Texto>
         {saldo > 0 ? <Texto muted>Saldo a receber: {formatBRL(saldo)}</Texto> : null}

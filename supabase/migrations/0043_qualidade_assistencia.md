@@ -1,0 +1,1 @@
+Migração 0043 (aplicada via MCP): tabela `os_qualidade` (checklist de qualidade, só assistência interna, trava após 'pronto') e regra: 'pronto para retirada' exige checklist aprovado (exceto devolução sem reparo).
