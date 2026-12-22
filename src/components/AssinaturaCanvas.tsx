@@ -3,6 +3,7 @@ import { Modal, PanResponder, Platform, SafeAreaView, View, useWindowDimensions 
 import Svg, { Path } from 'react-native-svg';
 import { svgDoTraco } from '../lib/os';
 import { Botao, Texto } from './ui';
+import { assinando } from '../lib/assinando';
 
 // Área de desenho com proporção fixa 2:1. Os traços são guardados normalizados (0..1),
 // então girar o aparelho ou redimensionar a janela não distorce nem perde a assinatura.
@@ -23,6 +24,7 @@ function travarPagina(ativo: boolean) {
 
 export function AssinaturaCanvas({ titulo, onSalvar, carregando, assinada }: { titulo: string; onSalvar: (svg: string) => void; carregando?: boolean; assinada?: boolean }) {
   const [aberto, setAberto] = useState(false);
+  useEffect(() => { if (!aberto) return; assinando(true); return () => assinando(false); }, [aberto]);
   const [tracos, setTracos] = useState<Ponto[][]>([]); const [erro, setErro] = useState<string | null>(null);
   const { width, height } = useWindowDimensions();
   const atual = useRef<Ponto[]>([]); const caixa = useRef({ w: 1, h: 1 });

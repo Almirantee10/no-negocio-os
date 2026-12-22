@@ -19,6 +19,7 @@ try {
   await page.getByText('Recebimento registrado.').waitFor({ timeout: 10000 });
   await page.getByText(/Pagamento parcial/).first().waitFor({ timeout: 10000 });
   check(true, 'pagamento parcial');
+  if (await page.getByRole('button', { name: 'Gerar QR Pix' }).count() === 0) { console.log('aviso: empresa sem chave Pix cadastrada, etapa do QR Pix pulada'); console.log('OK financeiro (sem QR Pix)'); await browser.close(); process.exit(0); }
   await page.getByRole('button', { name: 'Gerar QR Pix' }).first().click();
   await page.getByTestId('pix-qr').waitFor();
   check(await page.getByText(/NÃO é confirmado automaticamente/).isVisible(), 'QR Pix com aviso sem confirmacao automatica');

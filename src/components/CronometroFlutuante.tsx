@@ -9,6 +9,7 @@ import { useSessao } from '../lib/queries/sessao';
 import { useOsMutations } from '../lib/queries/os';
 import { formatDuracao, horasEfetivasSeg, tempoTrabalhadoSeg, valorMaoObra } from '../lib/fluxo';
 import { formatBRL } from '../lib/money';
+import { useAssinando } from '../lib/assinando';
 import { MENU } from '../lib/menuCores';
 import { RelogioCircular } from './RelogioCircular';
 import { Texto } from './ui';
@@ -62,6 +63,7 @@ export function CartaoCronometro() {
 export function CronometroFlutuante() {
   const { empresa, session } = useSessao(); const q = useTimerAtivo(); const qc = useQueryClient(); const router = useRouter(); const path = usePathname();
   const ins = useSafeAreaInsets(); const { width: W, height: H } = useWindowDimensions(); const m = useOsMutations();
+  const coletando = useAssinando();
   const [min, setMin] = useState<boolean>(() => lerLS(CHAVE_MIN) !== '0'); const [agora, setAgora] = useState(Date.now()); const [erro, setErro] = useState<string | null>(null);
   const o = q.data; const pausado = !!o?.pausado_em; const desktop = Platform.OS === 'web' && W >= 900;
   useEffect(() => { if (!o || pausado) return; const h = setInterval(() => setAgora(Date.now()), 1000); return () => clearInterval(h); }, [o?.id, pausado]);
@@ -80,7 +82,7 @@ export function CronometroFlutuante() {
   if (!session || !empresa || !o) return null;
   const naPropriaOs = path === `/os/${o.id}`; // na própria O.S. o cronômetro já aparece no atendimento
   const noInicio = path === '/' || path === '/index';
-  if (naPropriaOs || noInicio || path.startsWith('/admin') || path.startsWith('/p/') || path.startsWith('/a/')) return null;
+  if (coletando || naPropriaOs || noInicio || path.startsWith('/admin') || path.startsWith('/p/') || path.startsWith('/a/')) return null;
   const seg = tempoTrabalhadoSeg(o as any, agora); const total = horasEfetivasSeg(o as any, agora) ?? seg; const vh = o.valor_hora ?? (empresa as any).valor_hora_padrao ?? null;
   const acumulado = vh ? valorMaoObra(total, Number(vh)) : null;
   const alterna = (v: boolean) => { setMin(v); gravarLS(CHAVE_MIN, v ? '1' : '0'); };
