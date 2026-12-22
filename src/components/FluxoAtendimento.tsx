@@ -16,6 +16,7 @@ import { AcoesPdf } from './AcoesPdf';
 import { AntesDepois, FotosFase } from './FotosFase';
 import { Seletor } from './Seletor';
 import { usaHorasKm } from '../lib/tiposNegocio';
+import { RecebimentoInterno } from './RecebimentoInterno';
 import { DeslocamentoKm, EditorHoras, EditorPausa, OPCOES_HORAS, fmtHoras } from './HorasKm';
 import { Stepper } from './Stepper';
 import { Botao, Campo, Cartao, Chip, Erro, Sucesso, Texto, Titulo } from './ui';
@@ -163,6 +164,7 @@ export function FluxoAtendimento(p: Props) {
           <Texto>Solicitação: {os.descricao ?? '—'}</Texto>
           {os.defeito ? <Texto muted>Defeito informado: {os.defeito}</Texto> : null}
         </Cartao>
+        {os.tipo_negocio === 'interna' ? <RecebimentoInterno os={os as any} empresaNome={emp?.nome ?? ''} equipamento={eq ?? 'equipamento'} editavel={os.status !== 'concluida' && os.status !== 'cancelada'} /> : null}
         <Campo rotulo="Observações iniciais" value={campos.obs_iniciais} onChangeText={(v) => editar({ obs_iniciais: v })} multiline testID="obs-iniciais" />
         {nav}
       </> : null}
@@ -200,7 +202,7 @@ export function FluxoAtendimento(p: Props) {
         {!['aguardando_finalizacao'].includes(os.status) ? <><Seletor rotulo="Outras situações" titulo="Alterar status" placeholder="Alterar status da O.S." valor={null} opcoes={proximosStatus(os.status).filter((s) => !['concluida', 'aguardando_finalizacao', 'em_atendimento', 'pausada'].includes(s)).map((s) => ({ id: s, rotulo: ROTULO_STATUS[s] }))} onChange={(s) => { if (s) p.run(() => m.status.mutateAsync({ id: os.id, para: s as StatusOs }), `Status: ${ROTULO_STATUS[s as StatusOs]}`); }} testID="sel-status" /></> : null}
       </> : null}
 
-      {etapa === 3 ? <><Titulo>3. Fotos antes do serviço</Titulo><Texto muted>Registre as condições iniciais do equipamento.{entrada.fotos_obrigatorias ? ' (Obrigatório nesta empresa.)' : ''}</Texto><FotosFase osId={os.id} fase="antes" midias={midias} editavel />{nav}</> : null}
+      {etapa === 3 ? <><Titulo>{os.tipo_negocio === 'interna' ? '3. Fotos de recebimento' : '3. Fotos antes do serviço'}</Titulo><Texto muted>{os.tipo_negocio === 'interna' ? 'Registre o estado do aparelho na entrada; cada foto guarda data e hora.' : 'Registre as condições iniciais do equipamento.'}{entrada.fotos_obrigatorias ? ' (Obrigatório nesta empresa.)' : ''}</Texto><FotosFase osId={os.id} fase="antes" midias={midias} editavel />{nav}</> : null}
 
       {etapa === 4 ? <>
         <Titulo>4. Diagnóstico e execução</Titulo>
