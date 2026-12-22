@@ -6,6 +6,7 @@ import { useSessao } from '../lib/queries/sessao';
 import { formatBRL } from '../lib/money';
 import { whatsappLink } from '../lib/schemas/cliente';
 import { mensagemPronto, validarRetirada } from '../lib/retirada';
+import { AcoesPdf } from './AcoesPdf';
 import { AssinaturaCanvas } from './AssinaturaCanvas';
 import { Botao, Campo, Cartao, Chip, Erro, Sucesso, Texto, Titulo } from './ui';
 
@@ -37,6 +38,7 @@ export function Retirada({ os, saldo }: { os: { id: string; numero: number; clie
         {r.retirado_documento ? <Texto muted>Documento: {r.retirado_documento}</Texto> : null}
         <Texto muted>Cliente conferiu o aparelho{r.assinatura_path ? ' · assinatura registrada' : ''}</Texto>
         {r.obs ? <Texto muted>{r.obs}</Texto> : null}
+        <AcoesPdf tipo="retirada" id={os.id} rotulo={`Termo de retirada - O.S. #${os.numero}`} whatsapp={os.clientes.whatsapp} cliente={os.clientes.nome} numero={os.numero} empresa={empresa?.nome} />
       </> : !r?.pronto_em ? <>
         <Texto muted>O serviço foi concluído. Avise o cliente que o aparelho está pronto.</Texto>
         {editar ? <Botao titulo="Marcar como pronto para retirada" onPress={() => { setErro(null); setOk(null); avisar.mutate(); }} carregando={avisar.isPending} testID="marcar-pronto" /> : null}

@@ -113,7 +113,7 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ erro: 'método não permitido' }, 405);
   const auth = req.headers.get('Authorization'); if (!auth) return json({ erro: 'não autenticado' }, 401);
   let b: { tipo?: string; id?: string }; try { b = await req.json(); } catch { return json({ erro: 'requisição inválida' }, 400); }
-  if (!['os', 'orcamento', 'recibo'].includes(b.tipo ?? '') || !/^[0-9a-f-]{36}$/i.test(b.id ?? '')) return json({ erro: 'requisição inválida' }, 400);
+  if (!['os', 'orcamento', 'recibo', 'retirada'].includes(b.tipo ?? '') || !/^[0-9a-f-]{36}$/i.test(b.id ?? '')) return json({ erro: 'requisição inválida' }, 400);
 
   const url = Deno.env.get('SUPABASE_URL')!;
   const user = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
@@ -213,6 +213,36 @@ Deno.serve(async (req) => {
     const t = totais(itens ?? [], o.desconto); if (Number(o.desconto) > 0) doc.linha(`Desconto: -${brl(o.desconto)}`); doc.linha(`TOTAL: ${brl(t.total)}`, { b: true, s: 13 });
     doc.esp(); for (const [r, v] of [['Prazo de execução', o.prazo_execucao], ['Condições de pagamento', o.condicoes_pagamento], ['Garantia', o.garantia], ['Observações', o.obs]] as const) if (v) doc.linha(`${r}: ${v}`);
     rod = { emp, pag, total: t.total, cond: o.condicoes_pagamento, txid: `ORC${o.numero}` };
+  } else if (b.tipo === 'retirada') {
+    // Termo de retirada: id = id da O.S. (assistência interna). Só existe depois que a retirada foi registrada.
+    const { data: o } = await user.from('ordens_servico').select('id,empresa_id,numero,descricao,servico,garantia_dias,criado_em,documento_empresa,tipo_negocio,clientes(nome,doc), equipamentos(nome,marca,modelo)').eq('id', b.id).maybeSingle();
+    if (!o) return json({ erro: 'sem acesso' }, 403);
+    const { data: r } = await user.from('os_retirada').select('pronto_em,retirado_em,retirado_por_nome,retirado_documento,estado_conferido,obs,assinatura_path').eq('os_id', o.id).maybeSingle();
+    if (!r?.retirado_em) return json({ erro: 'a retirada ainda não foi registrada' }, 409);
+    const { data: emp0 } = await user.from('empresas').select('*').eq('id', o.empresa_id).single();
+    const emp = o.documento_empresa?.empresa ?? emp0;
+    const { data: dg } = await user.from('os_diagnostico').select('defeito_constatado,solucao_proposta').eq('os_id', o.id).maybeSingle();
+    const { data: itens } = await user.from('os_itens').select('tipo,descricao,qtd,valor_unit').eq('os_id', o.id).order('criado_em');
+    empresaId = o.empresa_id; nome = `termo-retirada-os-${o.numero}`;
+    doc.cabecalho(emp, 'Termo de Retirada', `O.S. #${o.numero}`, await logoPara(emp));
+    const eq: any = (o as any).equipamentos; const cl: any = (o as any).clientes;
+    doc.linha(`Cliente: ${cl?.nome ?? ''}`, { b: true }); if (cl?.doc) doc.linha(`Documento: ${cl.doc}`);
+    if (eq) doc.linha(`Aparelho: ${eq.nome} ${eq.marca ?? ''} ${eq.modelo ?? ''}`);
+    doc.linha(`Entrada: ${dh(o.criado_em)}  ·  Pronto em: ${dh(r.pronto_em)}  ·  Retirado em: ${dh(r.retirado_em)}`); doc.esp();
+    for (const [rot, v] of [['Solicitação', o.descricao], ['Defeito constatado', dg?.defeito_constatado], ['Serviço realizado', o.servico || dg?.solucao_proposta]] as const) if (v) doc.linha(`${rot}: ${v}`);
+    doc.esp(4); doc.regua(); doc.tabela(itens ?? []);
+    const t = totais(itens ?? [], 0); doc.linha(`Valor do serviço: ${brl(t.total)}`, { b: true });
+    if (o.garantia_dias) doc.linha(`Garantia: ${o.garantia_dias} dias. ${emp.garantia_padrao ?? ''}`);
+    doc.esp(10);
+    doc.linha(`Declaro que retirei o aparelho acima descrito em ${dh(r.retirado_em)}, que conferi o seu estado e recebi tudo o que foi entregue à assistência.`, { s: 11 }); doc.esp(4);
+    doc.linha(`Retirado por: ${r.retirado_por_nome}${r.retirado_documento ? `  ·  Documento: ${r.retirado_documento}` : ''}`, { b: true });
+    if (r.obs) doc.linha(`Observações: ${r.obs}`);
+    doc.esp(8); doc.garantir(120);
+    const baixarR = async (path?: string | null) => { if (!path || !path.startsWith(`${o.empresa_id}/`)) return null; const { data: f } = await admin.storage.from('midias').download(path); return f ? new Uint8Array(await f.arrayBuffer()) : null; };
+    const svgR = r.assinatura_path ? await baixarR(r.assinatura_path) : null;
+    doc.assinatura(svgR ? new TextDecoder().decode(svgR) : null, `Retirado por: ${r.retirado_por_nome}`, dh(r.retirado_em));
+    doc.linha('Este documento é um termo de retirada e NÃO é nota fiscal.', { b: true });
+    rod = { emp: { ...emp, doc_mostrar: { ...(emp.doc_mostrar ?? {}), pagamento: false } }, pag: null, total: undefined, cond: null };
   } else {
     const { data: pg } = await user.from('pagamentos').select('id,valor,forma,pago_em,empresa_id,parcelas(numero,valor,contas_receber(descricao,clientes(nome,doc),ordens_servico(numero)))').eq('id', b.id).maybeSingle();
     if (!pg) return json({ erro: 'sem acesso' }, 403);

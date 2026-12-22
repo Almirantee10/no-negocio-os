@@ -1,8 +1,9 @@
-export type TipoPdf = 'os' | 'orcamento' | 'recibo';
+export type TipoPdf = 'os' | 'orcamento' | 'recibo' | 'retirada';
 const DOC: Record<TipoPdf, { artigo: string; nome: string; complemento: string }> = {
   os: { artigo: 'a', nome: 'ordem de serviço', complemento: ', referente ao atendimento realizado' },
   orcamento: { artigo: 'o', nome: 'orçamento', complemento: ', conforme combinado' },
   recibo: { artigo: 'o', nome: 'recibo', complemento: ', referente ao pagamento recebido' },
+  retirada: { artigo: 'o', nome: 'termo de retirada', complemento: ', referente ao aparelho retirado' },
 };
 // Mensagem padrão do envio do documento (cliente, número e empresa preenchidos automaticamente).
 export function mensagemDocumento(tipo: TipoPdf, cliente: string | null | undefined, numero: string | number | null | undefined, empresa: string | null | undefined): string {
