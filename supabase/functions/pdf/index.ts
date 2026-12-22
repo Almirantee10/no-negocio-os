@@ -212,6 +212,16 @@ Deno.serve(async (req) => {
     doc.regua(); doc.tabela(itens ?? []);
     const t = totais(itens ?? [], o.desconto); if (Number(o.desconto) > 0) doc.linha(`Desconto: -${brl(o.desconto)}`); doc.linha(`TOTAL: ${brl(t.total)}`, { b: true, s: 13 });
     doc.esp(); for (const [r, v] of [['Prazo de execução', o.prazo_execucao], ['Condições de pagamento', o.condicoes_pagamento], ['Garantia', o.garantia], ['Observações', o.obs]] as const) if (v) doc.linha(`${r}: ${v}`);
+    if (o.aprovado_em) {
+      const FORMA: Record<string, string> = { presencial: 'presencial, com assinatura', whatsapp: 'por WhatsApp', telefone: 'por telefone', portal: 'pelo link enviado ao cliente' };
+      doc.esp(8); doc.garantir(150); doc.regua(); doc.linha('Aprovação do cliente', { b: true, s: 12 });
+      doc.linha(`Aprovado${o.decidido_por_nome ? ` por ${o.decidido_por_nome}` : ''} em ${dh(o.aprovado_em)}${o.aprovacao_forma ? ` (${FORMA[o.aprovacao_forma] ?? o.aprovacao_forma})` : ''}, versão ${o.aprovado_versao ?? o.versao}.`);
+      if (o.aprovacao_obs) doc.linha(`Registro: ${o.aprovacao_obs}`);
+      if (o.aprovacao_assinatura_path && String(o.aprovacao_assinatura_path).startsWith(`${o.empresa_id}/`)) {
+        const { data: f } = await admin.storage.from('midias').download(o.aprovacao_assinatura_path);
+        doc.assinatura(f ? new TextDecoder().decode(new Uint8Array(await f.arrayBuffer())) : null, `Cliente: ${o.decidido_por_nome ?? o.clientes?.nome ?? ''}`, dh(o.aprovado_em));
+      }
+    }
     rod = { emp, pag, total: t.total, cond: o.condicoes_pagamento, txid: `ORC${o.numero}` };
   } else if (b.tipo === 'entrada') {
     // Recibo de entrada: id = id da O.S. (assistência interna). Comprovante de recebimento do aparelho para análise.

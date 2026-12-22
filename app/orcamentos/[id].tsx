@@ -9,6 +9,8 @@ import { whatsappLink } from '../../src/lib/schemas/cliente';
 import { formatBRL } from '../../src/lib/money';
 import { FormOrcamento } from '../../src/components/FormOrcamento';
 import { AcoesPdf } from '../../src/components/AcoesPdf';
+import { AprovacaoOrcamento } from '../../src/components/AprovacaoOrcamento';
+import { ROTULO_FORMA } from '../../src/lib/aprovacao';
 import { MenuAcoes } from '../../src/components/MenuAcoes';
 import { BotaoExcluir } from '../../src/components/BotaoExcluir';
 import { Botao, Cabecalho, Cartao, Carregando, Erro, Sucesso, Tela, Texto, Titulo } from '../../src/components/ui';
@@ -40,7 +42,8 @@ export default function OrcamentoDetalhe() {
       <Cartao>
         <Texto style={{ fontWeight: '700' }}>{orc.clientes.nome}</Texto>
         <Texto muted>{ROTULO[st] ?? st} · versão {orc.versao}{orc.validade ? ` · válido até ${orc.validade}` : ''}</Texto>
-        {orc.aprovado_em ? <Texto muted>Aprovado em {new Date(orc.aprovado_em).toLocaleString('pt-BR')} (versão {orc.aprovado_versao})</Texto> : null}
+        {orc.aprovado_em ? <Texto muted>Aprovado em {new Date(orc.aprovado_em).toLocaleString('pt-BR')} (versão {orc.aprovado_versao}){(orc as any).aprovacao_forma ? ` · ${ROTULO_FORMA[(orc as any).aprovacao_forma]}` : ''}{(orc as any).decidido_por_nome ? ` · por ${(orc as any).decidido_por_nome}` : ''}</Texto> : null}
+        {(orc as any).aprovacao_obs ? <Texto muted>{(orc as any).aprovacao_obs}</Texto> : null}
         {orc.descricao ? <Texto>{orc.descricao}</Texto> : null}
       </Cartao>
       <Titulo>Itens</Titulo>
@@ -54,7 +57,7 @@ export default function OrcamentoDetalhe() {
         <Botao titulo="Enviar ao cliente" onPress={enviar} carregando={acao.token.isPending} />
         <Botao titulo="Editar orçamento" variante="secundario" onPress={() => setEditando(true)} />
         {pode('orcamento.aprovar') ? <>
-          <Botao titulo="Marcar como aprovado" variante="secundario" onPress={() => run(() => acao.status.mutateAsync({ id: orc.id, status: 'aprovado' }), 'Orçamento aprovado.')} />
+          <AprovacaoOrcamento orcId={orc.id} cliente={orc.clientes.nome} onFeito={(m) => { setErro(null); setMsg(m); }} />
           <Botao titulo="Marcar como recusado" variante="secundario" onPress={() => run(() => acao.status.mutateAsync({ id: orc.id, status: 'recusado' }), 'Orçamento recusado.')} /></> : null}
       </> : null}
       {orc.status === 'aprovado' && !orc.os_id ? <Botao titulo="Converter em O.S." onPress={() => run(async () => { const os = await acao.converter.mutateAsync(orc.id); router.replace(`/os/${os}`); })} carregando={acao.converter.isPending} /> : null}
