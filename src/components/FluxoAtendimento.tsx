@@ -1,3 +1,7 @@
+import { useRouter } from 'expo-router';
+import { supabase } from '../lib/supabase';
+import { RelogioCircular } from './RelogioCircular';
+import { MENU } from '../lib/menuCores';
 import { CampoData } from './CampoData';
 import { useNomesEquipe } from '../lib/queries/equipe';
 import React, { useEffect, useState } from 'react';
@@ -54,16 +58,22 @@ async function pegarLocal(): Promise<{ lat: number; lng: number } | null> {
   } catch { return null; }
 }
 
-function BarraTempo({ os, onPausar, onRetomar, ocupado }: { os: Dados['os']; onPausar: (motivo: string) => void; onRetomar: () => void; ocupado: boolean }) {
+function BarraTempo({ os, onPausar, onRetomar, ocupado, valorHora }: { os: Dados['os']; onPausar: (motivo: string) => void; onRetomar: () => void; ocupado: boolean; valorHora?: number | null }) {
   const agora = useAgora(!os.encerrado_em && !os.pausado_em);
   const seg = tempoTrabalhadoSeg(os, agora); const pausado = !!os.pausado_em;
+  const pausaSeg = (os.pausa_total_seg ?? 0) + (pausado ? Math.max(0, Math.floor((agora - new Date(os.pausado_em!).getTime()) / 1000)) : 0);
   const [motivando, setMotivando] = useState(false); const [motivo, setMotivo] = useState('');
   return (
     <Cartao testID="barra-tempo">
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-        <View><Texto muted>{pausado ? 'Atendimento pausado' : 'Tempo trabalhado'}</Texto><Texto style={{ fontSize: 28, fontWeight: '800' }} testID="cronometro">{formatDuracao(seg)}</Texto></View>
-        {pausado ? <Botao titulo="Retomar atendimento" variante="secundario" onPress={onRetomar} carregando={ocupado} />
-          : !motivando ? <Botao titulo="Pausar atendimento" variante="secundario" onPress={() => setMotivando(true)} carregando={ocupado} /> : null}
+      <View style={{ alignItems: 'center', gap: 10 }}>
+        <RelogioCircular seg={seg} estado={pausado ? 'pausado' : 'andamento'} tamanho={160} />
+        <View style={{ alignItems: 'center', gap: 2 }}>
+          {valorHora ? <Texto muted style={{ fontSize: 13 }}>Hora técnica: {formatBRL(valorHora)}</Texto> : null}
+          {valorHora ? <Texto style={{ fontWeight: '700' }} testID="valor-acumulado">Acumulado: {formatBRL(valorMaoObra(seg, valorHora))}</Texto> : null}
+          <Texto muted style={{ fontSize: 13 }}>Pausas: {formatDuracao(pausaSeg)}</Texto>
+        </View>
+        {pausado ? <Botao titulo="Retomar" onPress={onRetomar} carregando={ocupado} testID="retomar" />
+          : !motivando ? <Botao titulo="Pausar" variante="secundario" onPress={() => setMotivando(true)} carregando={ocupado} testID="pausar" /> : null}
       </View>
       {motivando && !pausado ? <View style={{ gap: 6 }}>
         <Campo rotulo="Motivo da pausa (opcional)" value={motivo} onChangeText={setMotivo} testID="motivo-pausa" />
@@ -75,7 +85,7 @@ function BarraTempo({ os, onPausar, onRetomar, ocupado }: { os: Dados['os']; onP
 
 export function FluxoAtendimento(p: Props) {
   const { data, campos, editar, itens, setItens, desconto, setDesconto } = p; const { os, midias, pausas, ajustes } = data;
-  const m = useOsMutations(); const { empresa, pode, session } = useSessao();
+  const m = useOsMutations(); const { empresa, pode, session } = useSessao(); const router = useRouter();
   const [topico, setTopico] = useState<TopicoId>('geral'); const [finalizar, setFinalizar] = useState(false); const [faseFoto, setFaseFoto] = useState<'antes' | 'outro' | 'depois'>('antes'); const kmAuto = React.useRef(false);
   const [aviso, setAviso] = useState<string | null>(null); const [usarLoc, setUsarLoc] = useState(true);
   const [ajusteCampo, setAjusteCampo] = useState<'iniciado_em' | 'encerrado_em' | null>(null); const [ajusteVal, setAjusteVal] = useState(''); const [ajusteJust, setAjusteJust] = useState('');
@@ -89,7 +99,7 @@ export function FluxoAtendimento(p: Props) {
   const tempoSeg = tempoTrabalhadoSeg(os, Date.now());
   const efSeg = horasEfetivasSeg(os, Date.now()); const horasFinais = (os.encerrado_em || os.modo_horas === 'manual_total') ? efSeg : ((os.horas_anteriores_seg ?? 0) > 0 ? os.horas_anteriores_seg! : null);
   const kmSoma = kmTotal(data.deslocamentos); const emp: any = empresa;
-  const cobrarHora = os.cobrar_hora ?? (os.orcamento_id ? false : !!emp?.cobranca_hora_auto); const cobrarKm = os.cobrar_km ?? (os.orcamento_id ? false : !!emp?.cobranca_km_auto);
+  const cobrarHora = os.cobrar_hora ?? (os.orcamento_id ? false : (emp?.cobranca_hora_auto ?? true)); const cobrarKm = os.cobrar_km ?? (os.orcamento_id ? false : (emp?.cobranca_km_auto ?? true));
   const vHora = os.valor_hora ?? emp?.valor_hora_padrao ?? null; const vKm = os.valor_km ?? emp?.valor_km_padrao ?? null;
   const podeEditarHoras = pode('config.editar') || (pode('os.editar') && (emp?.permite_editar_horas ?? true));
   useEffect(() => {
@@ -101,7 +111,11 @@ export function FluxoAtendimento(p: Props) {
   }, [horasFinais, vHora, vKm, cobrarHora, cobrarKm, kmSoma, itens.length]);
   const tema = useTheme();
   const t = totalItens(itens, parseBRL(desconto));
-  const resumoFin = resumoFinanceiro(itens, parseBRL(desconto), { tipoNegocio: os.tipo_negocio, modalidade: os.modalidade }); const [previa, setPrevia] = useState(false); const [erroPrevia, setErroPrevia] = useState<string | null>(null);
+  // Enquanto o cronômetro corre, o resumo mostra o valor acumulado como ESTIMATIVA (só na tela); a linha gravada é consolidada ao encerrar.
+  const rodando = !!os.iniciado_em && !os.encerrado_em && os.modo_horas === 'automatico'; const agoraEst = useAgora(rodando && !os.pausado_em);
+  const estSeg = rodando ? horasEfetivasSeg(os, agoraEst) : null;
+  const itensResumo = rodando && cobrarHora && estSeg ? aplicarCobrancaAuto(itens, { horasSeg: estSeg, valorHora: vHora != null ? Number(vHora) : null, cobrarHora, km: kmSoma, valorKm: vKm != null ? Number(vKm) : null, cobrarKm }, (i) => ({ ...i, custo_unit: 0 } as Item)) : itens;
+  const resumoFin = resumoFinanceiro(itensResumo, parseBRL(desconto), { tipoNegocio: os.tipo_negocio, modalidade: os.modalidade }); const [previa, setPrevia] = useState(false); const [erroPrevia, setErroPrevia] = useState<string | null>(null);
   async function verPrevia() { setErroPrevia(null); setPrevia(true); try { const { url } = await gerarPdf('os', os.id); await Linking.openURL(url); } catch (e: any) { setErroPrevia(e.message ?? 'Não foi possível gerar a prévia.'); } finally { setPrevia(false); } }
   const nomeTec = useNomesEquipe(); const tecnico = os.tecnico_id === session?.user.id ? 'Você' : (nomeTec(os.tecnico_id) ?? empresa?.responsavel ?? '—');
   const end = data.endereco ? [data.endereco.logradouro, data.endereco.numero, data.endereco.complemento, data.endereco.bairro, [data.endereco.cidade, data.endereco.uf].filter(Boolean).join('/')].filter(Boolean).join(', ') : null;
@@ -112,7 +126,12 @@ export function FluxoAtendimento(p: Props) {
   useEffect(() => { if (topico === 'km' && !kmAuto.current && os.modo_km === 'sem' && !data.deslocamentos.length && os.status !== 'concluida') { kmAuto.current = true; m.configKm.mutate({ id: os.id, modo_km: 'inicial_final' }); } }, [topico, os.modo_km]);
   async function confirmarFinal() { if (!os.usa_fluxo) { try { await m.definirHoras.mutateAsync({ id: os.id, modo: 'sem' }); } catch (e: any) { return setAviso(e.message); } } p.onFinalizar(); }
 
+  const [outroAtivo, setOutroAtivo] = useState<{ id: string; numero: number; pausado: boolean } | null>(null);
   async function iniciar() {
+    // Regra padrão: o mesmo técnico não mantém dois cronômetros ativos em O.S. diferentes.
+    const { data: outros } = await supabase.from('ordens_servico').select('id,numero,pausado_em').eq('tecnico_id', session!.user.id).neq('id', os.id).not('iniciado_em', 'is', null).is('encerrado_em', null).is('pausado_em', null).eq('modo_horas', 'automatico').not('status', 'in', '(concluida,cancelada)').limit(1);
+    if (outros && outros.length) { setOutroAtivo({ id: outros[0].id, numero: outros[0].numero, pausado: !!outros[0].pausado_em }); return; }
+    setOutroAtivo(null);
     await p.run(async () => {
       const loc = usarLoc ? await pegarLocal() : null;
       await m.iniciar.mutateAsync({ id: os.id, lat: loc?.lat, lng: loc?.lng }); 
@@ -203,6 +222,10 @@ export function FluxoAtendimento(p: Props) {
           {modoLocal === 'automatico' ? <>
             <Texto muted>Ao iniciar, registramos a data e a hora e o contador começa. Ele continua correndo mesmo com o app fechado ou o celular bloqueado, porque o tempo é calculado pelos horários registrados.</Texto>
             <Chip rotulo={usarLoc ? '✔ Registrar minha localização (o aparelho pede autorização)' : 'Não registrar localização'} ativo={usarLoc} onPress={() => setUsarLoc(!usarLoc)} />
+            {outroAtivo ? <Cartao testID="outro-ativo"><Texto style={{ fontWeight: '800', color: tema.danger }}>Você já tem um apontamento em andamento na O.S. {outroAtivo.numero}.</Texto>
+              <Botao titulo={`Voltar à O.S. ${outroAtivo.numero}`} variante="secundario" onPress={() => router.push(`/os/${outroAtivo.id}` as any)} testID="outro-ativo-voltar" />
+              <Botao titulo="Pausar o outro apontamento" variante="secundario" onPress={async () => { await m.pausar.mutateAsync({ id: outroAtivo.id }); setOutroAtivo(null); }} testID="outro-ativo-pausar" />
+            </Cartao> : null}
             <Botao titulo="Iniciar atendimento" onPress={iniciar} carregando={m.iniciar.isPending} style={{ minHeight: 64 }} testID="iniciar-atendimento" />
           </> : <EditorHoras key={modoLocal} os={os} pausas={pausas} modoInicial={modoLocal} onFeito={() => {}} />}
         </> : <>
@@ -257,7 +280,7 @@ export function FluxoAtendimento(p: Props) {
       </>;
       case 'despesas': return <><SeletorItens itens={itens} onChange={setItens} grupo="despesas" /><Cartao><Texto muted>Despesas adicionais {formatBRL(sub(['despesa']))}</Texto></Cartao></>;
       case 'financeiro': return <>
-        <ResumoFinanceiro resumo={resumoFin} />
+        <ResumoFinanceiro resumo={resumoFin} estimativa={rodando && !!estSeg} />
         {pode('desconto.conceder') ? <Campo rotulo="Desconto (R$)" value={desconto} onChangeText={setDesconto} keyboardType="decimal-pad" testID="final-desconto" /> : null}
         {pode('financeiro.ver') ? <Texto muted>Custo interno {formatBRL(t.custo)} · Margem estimada {formatBRL(t.margem)}</Texto> : null}
         <Texto muted>Os valores são atualizados na hora. Você pode consultar sem finalizar a O.S.</Texto>
@@ -281,9 +304,9 @@ export function FluxoAtendimento(p: Props) {
   const botoesTopicos = topicos.map((tp) => { const ativo = !finalizar && tp.id === topico; const alerta = (tp.id === 'km' && kmPend) || (tp.id === 'horas' && emAndamento);
     return desk ? (
       <Pressable key={tp.id} onPress={() => ir(tp.id)} accessibilityRole="button" accessibilityLabel={`Tópico ${tp.rotulo}`} testID={`topico-${tp.id}`}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 12, borderRadius: 10, backgroundColor: ativo ? tema.primary : 'transparent' }}>
-        <Ionicons name={tp.icone as any} size={18} color={ativo ? fgPri : tema.fg} />
-        <Texto style={{ flex: 1, fontWeight: ativo ? '800' : '600', color: ativo ? fgPri : tema.fg }}>{tp.rotulo}</Texto>
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 12, borderRadius: 10, backgroundColor: ativo ? MENU.sel : 'transparent' }}>
+        <Ionicons name={tp.icone as any} size={18} color={ativo ? MENU.verde : MENU.texto} />
+        <Texto style={{ flex: 1, fontWeight: ativo ? '800' : '600', color: ativo ? MENU.verde : MENU.texto }}>{tp.rotulo}</Texto>
         {alerta ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#f59e0b' }} /> : null}
       </Pressable>) : (
       <Pressable key={tp.id} onPress={() => ir(tp.id)} accessibilityRole="button" accessibilityLabel={`Tópico ${tp.rotulo}`} testID={`topico-${tp.id}`}
@@ -293,16 +316,16 @@ export function FluxoAtendimento(p: Props) {
       </Pressable>); });
   const barras = <>
     {emAndamento ? <>
-      <BarraTempo os={os} ocupado={m.pausar.isPending || m.retomar.isPending} onPausar={(motivo) => p.run(() => m.pausar.mutateAsync({ id: os.id, motivo }), 'Atendimento pausado.')} onRetomar={() => p.run(() => m.retomar.mutateAsync(os.id), 'Atendimento retomado.')} />
-      {topico !== 'horas' ? <Pressable onPress={() => ir('horas')} testID="ir-horas"><Texto muted style={{ fontSize: 12 }}>Abrir horas trabalhadas</Texto></Pressable> : null}
+      <BarraTempo os={os} valorHora={cobrarHora && vHora != null ? Number(vHora) : null} ocupado={m.pausar.isPending || m.retomar.isPending} onPausar={(motivo) => p.run(() => m.pausar.mutateAsync({ id: os.id, motivo }), 'Atendimento pausado.')} onRetomar={() => p.run(() => m.retomar.mutateAsync(os.id), 'Atendimento retomado.')} />
+      {topico !== 'horas' ? <Pressable onPress={() => ir('horas')} testID="ir-horas"><Texto muted style={{ fontSize: 12, ...(desk ? { color: MENU.suave } : {}) }}>Abrir horas trabalhadas</Texto></Pressable> : null}
     </> : null}
-    {kmPend && topico !== 'km' ? <Pressable onPress={() => ir('km')} testID="km-pendente"><Texto style={{ color: '#b45309', fontWeight: '700', fontSize: 13 }}>● KM pendente: informe o KM final</Texto></Pressable> : null}
+    {kmPend && topico !== 'km' ? <Pressable onPress={() => ir('km')} testID="km-pendente"><Texto style={{ color: desk ? '#FBBF24' : '#b45309', fontWeight: '700', fontSize: 13 }}>● KM pendente: informe o KM final</Texto></Pressable> : null}
   </>;
   const painelFinal = <>
     <Titulo>Finalizar O.S.</Titulo>
     {pend.length ? <Cartao testID="pendencias"><Texto style={{ fontWeight: '800', color: tema.danger }}>Pendências para finalizar (toque para resolver)</Texto>
       {pend.map((x) => <Pressable key={x.texto} onPress={() => ir(x.topico)} testID={`pend-${x.topico}`}><Texto style={{ color: tema.danger, paddingVertical: 4 }}>• {x.texto} ›</Texto></Pressable>)}</Cartao> : <Sucesso mensagem="Tudo certo para finalizar." />}
-    {!desk ? <ResumoFinanceiro resumo={resumoFin} /> : null}
+    {!desk ? <ResumoFinanceiro resumo={resumoFin} estimativa={rodando && !!estSeg} /> : null}
     {pode('desconto.conceder') ? <Campo rotulo="Desconto (R$)" value={desconto} onChangeText={setDesconto} keyboardType="decimal-pad" /> : null}
     <Texto muted>Ao finalizar, a O.S. é concluída e a conta a receber é gerada (pendente: o recebimento só conta quando o pagamento for registrado).</Texto>
     <Botao titulo="Visualizar prévia do PDF" variante="secundario" onPress={verPrevia} carregando={previa} testID="previa-pdf" icone="document-text-outline" />
@@ -316,16 +339,16 @@ export function FluxoAtendimento(p: Props) {
 
   if (desk) return (
     <View style={{ flexDirection: 'row', gap: 16, alignItems: 'flex-start' }} testID="os-desktop">
-      <View style={{ width: 200, gap: 4, position: 'sticky' as any, top: 12 }} testID="topicos">
-        <Texto muted style={{ fontSize: 12, paddingHorizontal: 12 }}>TÓPICOS</Texto>
+      <View style={{ width: 200, gap: 4, position: 'sticky' as any, top: 12, backgroundColor: MENU.fundo, borderRadius: 14, padding: 10 }} testID="topicos">
+        <Texto style={{ fontSize: 12, paddingHorizontal: 12, color: MENU.suave, fontWeight: '800', letterSpacing: 0.8 }}>TÓPICOS</Texto>
         {botoesTopicos}
-        <Texto muted style={{ fontSize: 12, paddingHorizontal: 12, marginTop: 8 }} testID="status-salvamento">{salvoTxt}</Texto>
+        <Texto style={{ fontSize: 12, paddingHorizontal: 12, marginTop: 8, color: MENU.suave }} testID="status-salvamento">{salvoTxt}</Texto>
       </View>
       <View style={{ flex: 1, minWidth: 0, gap: 12 }}>
         {aviso ? <Erro mensagem={aviso} /> : null}
         {finalizar ? painelFinal : conteudo}
       </View>
-      <View style={{ width: 320, gap: 12, position: 'sticky' as any, top: 12 }} testID="resumo-lateral">
+      <View style={{ width: 320, gap: 12, position: 'sticky' as any, top: 12, backgroundColor: MENU.fundo, borderRadius: 14, padding: 12 }} testID="resumo-lateral">
         <Cartao>
           <Texto style={{ fontWeight: '800' }}>Atendimento</Texto>
           <Texto muted>{os.clientes.nome}</Texto>
@@ -336,7 +359,7 @@ export function FluxoAtendimento(p: Props) {
           {usaK && kmSoma > 0 ? <Texto style={{ fontWeight: '700' }}>KM: {kmSoma.toLocaleString('pt-BR')}</Texto> : null}
         </Cartao>
         {barras}
-        <ResumoFinanceiro resumo={resumoFin} />
+        <ResumoFinanceiro resumo={resumoFin} estimativa={rodando && !!estSeg} />
         {!finalizar ? botaoFinal : null}
       </View>
     </View>

@@ -82,7 +82,7 @@ export function useTiposECategorias() {
 
 export function useOsMutations() {
   const { empresa, session } = useSessao(); const qc = useQueryClient();
-  const inval = () => { void qc.invalidateQueries({ queryKey: ['os'] }); void qc.invalidateQueries({ queryKey: ['dashboard'] }); void qc.invalidateQueries({ queryKey: ['financeiro'] }); };
+  const inval = () => { void qc.invalidateQueries({ queryKey: ['os'] }); void qc.invalidateQueries({ queryKey: ['timer-ativo'] }); void qc.invalidateQueries({ queryKey: ['dashboard'] }); void qc.invalidateQueries({ queryKey: ['financeiro'] }); };
   return {
     criar: useMutation({
       mutationFn: async (v: Partial<Os> & { cliente_id: string }) => {

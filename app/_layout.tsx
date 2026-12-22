@@ -8,6 +8,7 @@ import { ShellDesktop } from '../src/components/ShellDesktop';
 import { useLayout } from '../src/lib/useLayout';
 import { useTheme } from '../src/lib/useTheme';
 import { View, Platform } from 'react-native';
+import { CronometroFlutuante } from '../src/components/CronometroFlutuante';
 import { ModaisAssinatura } from '../src/components/AvisoAssinatura';
 
 const qc = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 15_000 } } });
@@ -36,7 +37,7 @@ function Guarda() {
   if (session.user.user_metadata?.precisa_senha === true) return seg[0] === 'definir-senha' ? <Slot /> : <Redirect href="/definir-senha" />;
   if (noAuth) return <Redirect href="/(tabs)" />;
   if (seg[0] === 'admin') return <Slot />; // painel da plataforma: ambiente próprio, com menu próprio
-  return <>{desktop ? <ShellDesktop><Slot /></ShellDesktop> : <Slot />}<ModaisAssinatura /></>;
+  return <>{desktop ? <ShellDesktop><Slot /></ShellDesktop> : <Slot />}<CronometroFlutuante /><ModaisAssinatura /></>;
 }
 
 export default function Layout() {

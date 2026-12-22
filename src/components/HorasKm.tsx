@@ -132,8 +132,8 @@ export function DeslocamentoKm({ os, deslocamentos, empresaId, travado }: { os: 
       setEdit(null);
     } catch (e: any) { setErro(e.message); }
   }
-  const cobrarHoraEf = os.cobrar_hora ?? (os.orcamento_id ? false : !!empresa?.cobranca_hora_auto);
-  const cobrarKmEf = os.cobrar_km ?? (os.orcamento_id ? false : !!empresa?.cobranca_km_auto);
+  const cobrarHoraEf = os.cobrar_hora ?? (os.orcamento_id ? false : (empresa?.cobranca_hora_auto ?? true));
+  const cobrarKmEf = os.cobrar_km ?? (os.orcamento_id ? false : (empresa?.cobranca_km_auto ?? true));
   return (
     <Cartao testID="deslocamento-km">
       <Text style={{ color: t.fg, fontWeight: '800', fontSize: 16 }}>Deslocamento e quilometragem</Text>
