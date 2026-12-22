@@ -15,6 +15,7 @@ import { ROTULO_STATUS_FIN, statusFinDaConta } from '../../src/lib/kanban';
 import { formatDuracao, formatDuracaoCurta, horasEfetivasSeg, kmTotal } from '../../src/lib/fluxo';
 import { Recebimento, FORMAS } from '../../src/components/Recebimento';
 import { AcoesPdf } from '../../src/components/AcoesPdf';
+import { Recolhivel } from '../../src/components/Recolhivel';
 import { MenuAcoes } from '../../src/components/MenuAcoes';
 import { BotaoExcluir } from '../../src/components/BotaoExcluir';
 import { Botao, Cabecalho, Campo, Cartao, Carregando, Chip, Erro, Sucesso, Tela, Texto, Titulo } from '../../src/components/ui';
@@ -129,8 +130,9 @@ export default function OsDetalhe() {
 
       {pode('os.ver_todas') && pode('os.editar') && excluindo ? <BotaoExcluir inicial semBotao onCancelar={() => setExcluindo(false)} rotulo="Excluir O.S." aviso={`Excluir a O.S. #${os.numero}? Itens, fotos, assinaturas, agenda e conta a receber (sem recebimentos) serão apagados. Isso não pode ser desfeito.`} onExcluir={async () => { await excluirOs.mutateAsync(os.id); router.replace('/os'); }} /> : null}
 
-      <Titulo>Histórico</Titulo>
-      {historico.map((h) => <Texto key={h.id} muted>{fmt(h.em)} · {ROTULO_STATUS[h.para_status as StatusOs]}{h.nota ? ` — ${h.nota}` : ''}</Texto>)}
+      <Recolhivel titulo={`Histórico (${historico.length})`} testID="historico-os">
+        {historico.map((h) => <Texto key={h.id} muted>{fmt(h.em)} · {ROTULO_STATUS[h.para_status as StatusOs]}{h.nota ? ` — ${h.nota}` : ''}</Texto>)}
+      </Recolhivel>
     </Tela>
   );
 }

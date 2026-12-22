@@ -106,6 +106,12 @@ export function Sucesso({ mensagem }: { mensagem: string }) {
 }
 
 import { router } from 'expo-router';
+// Título de seção para agrupar campos relacionados nos formulários.
+export function Secao({ titulo }: { titulo: string }) {
+  const t = useTheme();
+  return <Text accessibilityRole="header" style={[{ color: t.muted, fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', marginTop: 6 }, Platform.OS === 'web' ? ({ gridColumn: '1 / -1' } as any) : null]}>{titulo}</Text>;
+}
+
 export function Cabecalho({ titulo, voltar = true, direita }: { titulo: string; voltar?: boolean; direita?: React.ReactNode }) {
   const t = useTheme();
   return (
