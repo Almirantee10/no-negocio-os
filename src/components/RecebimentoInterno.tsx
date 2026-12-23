@@ -11,22 +11,30 @@ import { Seletor } from './Seletor';
 import { AssinaturaCanvas } from './AssinaturaCanvas';
 import { EtiquetaAparelho } from './EtiquetaAparelho';
 import { AcoesPdf } from './AcoesPdf';
+import { consumirPreRec } from '../lib/preRecebimento';
 
 type OsRec = { id: string; status: string; clientes: { nome: string; whatsapp: string | null } };
 // Recebimento do equipamento (assistência interna): protocolo, acessórios, checklist de entrada. Nunca guarda senha de aparelho.
 export function RecebimentoInterno({ os, empresaNome, equipamento, editavel }: { os: OsRec; empresaNome: string; equipamento: string; editavel: boolean }) {
   useSemearCadastros(); const [modalAc, setModalAc] = useState(false); const t = useTheme(); const rec = useRecebimento(os.id); const assinar = useAssinaturaEntrada(os.id); const modelos = useModelos(); const { tipos: tiposCad } = useTiposAtivos(); const acCad = useCadastro('acessorios'); const tiposTodos = useCadastro('tipos_equipamento'); const [acSel, setAcSel] = useState<AcessorioRec[]>([]); const vinc = useVinculos(); const [semAc, setSemAc] = useState(false); const catsQ = useCadastro('categorias_equipamento'); const marcasQ = useCadastro('marcas_equipamento'); const modelosQ = useCadastro('modelos_equipamento'); const [catSel, setCatSel] = useState<string | null>(null); const [marca, setMarca] = useState<string | null>(null); const [modelo, setModelo] = useState<string | null>(null); const { salvar } = useRecebimentoMut();
+  const [conf, setConf] = useState<null | (() => void)>(null);
   const [tipo, setTipo] = useState<string | null>(null); const [acess, setAcess] = useState(''); const [bloq, setBloq] = useState(false); const [obsB, setObsB] = useState(''); const [geral, setGeral] = useState('');
   const [itens, setItens] = useState<ItemChecklist[]>([]); const [erro, setErro] = useState<string | null>(null); const [ok, setOk] = useState<string | null>(null); const [pronto, setPronto] = useState(false);
   useEffect(() => {
-    if (rec.isLoading || pronto) return;
+    if (rec.isLoading || pronto || modelos.isLoading) return;
     if (rec.data) { setTipo(rec.data.tipo_equipamento); setSemAc(rec.data.acessorios === 'Nenhum acessório recebido'); setAcess(rec.data.acessorios_itens?.length || rec.data.acessorios === 'Nenhum acessório recebido' ? '' : (rec.data.acessorios ?? '')); setAcSel((rec.data.acessorios_itens ?? []) as AcessorioRec[]); setMarca(rec.data.marca ?? null); setModelo(rec.data.modelo ?? null); setBloq(rec.data.bloqueio_tela); setObsB(rec.data.obs_bloqueio ?? ''); setGeral(rec.data.estado_geral ?? ''); setItens(rec.data.itens); setPronto(true); }
-    else setPronto(true);
-  }, [rec.isLoading, rec.data, pronto]);
+    else {
+      const pre = consumirPreRec(os.id);
+      if (pre && modelos.data) { setCatSel(pre.cat); setTipo(pre.tipo); setItens(itensDoModelo(modelos.data.mapa[pre.tipo] ?? [])); setMarca(pre.marca); setModelo(pre.modelo); if (pre.acessorios.length) setAcSel(pre.acessorios as AcessorioRec[]); }
+      setPronto(true);
+    }
+  }, [rec.isLoading, rec.data, pronto, modelos.data]);
   if (rec.isLoading || modelos.isLoading) return <Carregando />;
   if (rec.error) return <Erro mensagem="Não foi possível carregar o recebimento." onTentar={() => rec.refetch()} />;
 
-  const escolherTipo = (v: string | null) => { if (!v) return; setTipo(v); if (!rec.data) setItens(itensDoModelo(modelos.data?.mapa[v] ?? [])); };
+  const preenchido = !rec.data && (acSel.length > 0 || itens.some((i) => i.estado !== 'nao_testado' || !!i.obs));
+  const pedir = (fn: () => void) => { if (preenchido) setConf(() => fn); else fn(); };
+  const escolherTipo = (v: string | null) => { if (!v || v === tipo) return; pedir(() => { setTipo(v); setAcSel([]); setSemAc(false); if (!rec.data) setItens(itensDoModelo(modelos.data?.mapa[v] ?? [])); }); };
   const mudaItem = (i: number, p: Partial<ItemChecklist>) => setItens((l) => l.map((x, k) => (k === i ? { ...x, ...p } : x)));
   const avarias = itens.filter((i) => i.estado === 'avaria').map((i) => `${i.item}${i.obs ? `: ${i.obs}` : ''}`);
   async function gravar() {
@@ -46,7 +54,8 @@ export function RecebimentoInterno({ os, empresaNome, equipamento, editavel }: {
         const marcasDaCat = (marcasQ.data ?? []).filter((x) => x.ativo && x.categoria_id === cat); const marcaId = marcasDaCat.find((x) => x.nome === marca)?.id ?? null;
         const modelosDaMarca = (modelosQ.data ?? []).filter((x) => x.ativo && x.marca_id === marcaId);
         return (<>
-          {catsComTipos.length ? <Seletor rotulo="Categoria" titulo="Categoria" opcoes={catsComTipos.map((c) => ({ id: c.id, rotulo: c.nome }))} valor={cat} onChange={(v) => { setCatSel(v); if (v !== catDoTipo && !rec.data) { setTipo(null); setItens([]); } setMarca(null); setModelo(null); }} testID="rec-categoria" /> : null}
+          {catsComTipos.length ? <Seletor rotulo="Categoria" titulo="Categoria" opcoes={catsComTipos.map((c) => ({ id: c.id, rotulo: c.nome }))} valor={cat} onChange={(v) => { if (v === cat) return; pedir(() => { setCatSel(v); if (v !== catDoTipo && !rec.data) { setTipo(null); setItens([]); setAcSel([]); } setMarca(null); setModelo(null); }); }} testID="rec-categoria" /> : null}
+          {conf ? <Cartao testID="rec-confirma-troca"><Texto>Trocar a seleção vai substituir acessórios e checklist já preenchidos. Continuar?</Texto><View style={{ flexDirection: 'row', gap: 8 }}><Botao titulo="Cancelar" variante="secundario" onPress={() => setConf(null)} style={{ flex: 1 }} /><Botao titulo="Trocar" onPress={() => { conf(); setConf(null); }} testID="rec-confirma-ok" style={{ flex: 1 }} /></View></Cartao> : null}
           <Seletor rotulo="Tipo de equipamento *" titulo="Tipo de equipamento" opcoes={tiposCad.filter((x) => !catsComTipos.length || x.categoria_id === cat).map((x) => ({ id: x.nome, rotulo: x.nome }))} valor={tipo} onChange={escolherTipo} testID="rec-tipo" />
           {tipo && marcasDaCat.length ? <Seletor rotulo="Marca (opcional)" titulo="Marca" opcoes={marcasDaCat.map((x) => ({ id: x.nome, rotulo: x.nome }))} valor={marca} onChange={(v) => { setMarca(v); setModelo(null); }} placeholder="Não informar" testID="rec-marca" /> : null}
           {tipo && marca && modelosDaMarca.length ? <Seletor rotulo="Modelo (opcional)" titulo="Modelo" opcoes={modelosDaMarca.map((x) => ({ id: x.nome, rotulo: x.nome }))} valor={modelo} onChange={setModelo} placeholder="Não informar" testID="rec-modelo" /> : null}
