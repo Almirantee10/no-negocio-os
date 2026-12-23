@@ -134,8 +134,8 @@ export default function NovaOs() {
       <Secao titulo="Atendimento" />
       <CampoCliente valor={clienteAtual} onChange={(c) => { setCliente(c); setEquip(null); setEnd(null); setErroCliente(null); setEqCat(null); setEqTipo(null); setEqMarca(null); setEqModelo(null); setEqAc([]); setHistEq(false); }} />
       {erroCliente ? <Erro mensagem={erroCliente} /> : null}
-      {tipoNegocio === 'interna' && clienteAtual && catsOk.length > 1 ? <Seletor rotulo="Categoria principal" titulo="Categoria principal" opcoes={catsOk.map((c) => ({ id: c.id, rotulo: c.nome }))} valor={eqCat} onChange={(v) => { if (v !== eqCat) trocar(v, null); }} placeholder="Selecionar categoria" testID="os-eq-categoria" /> : null}
-      {clienteAtual && (tipoNegocio !== 'interna' || catsOk.length <= 1 || eqCat) ? <>
+      {tipoNegocio === 'interna' && clienteAtual && catsOk.length >= 1 ? <Seletor rotulo="Categoria principal" titulo="Categoria principal" opcoes={catsOk.map((c) => ({ id: c.id, rotulo: c.nome }))} valor={eqCat} onChange={(v) => { if (v !== eqCat) trocar(v, null); }} placeholder="Selecionar categoria" testID="os-eq-categoria" /> : null}
+      {clienteAtual && (tipoNegocio !== 'interna' || !catsOk.length || eqCat) ? <>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
           <View style={{ flex: 1 }}><Seletor rotulo="Equipamento do cliente" opcoes={equipsDoCliente.map((e: any) => ({ id: e.id, rotulo: e.nome, sub: [e.marca, e.modelo, e.serie].filter(Boolean).join(' · ') }))} valor={equip} onChange={escolherEquip} placeholder={equipsDoCliente.length ? 'Selecionar equipamento' : 'Nenhum equipamento cadastrado'} testID="sel-equip" /></View>
           <Pressable onPress={() => setNovoEq(true)} accessibilityRole="button" accessibilityLabel="Cadastrar novo equipamento" testID="eq-mais" style={{ width: 52, height: 52, borderRadius: 14, backgroundColor: '#16A34A', alignItems: 'center', justifyContent: 'center', marginBottom: 2 }}><Text style={{ color: '#FFFFFF', fontSize: 28, fontWeight: '800', lineHeight: 30 }}>+</Text></Pressable>
