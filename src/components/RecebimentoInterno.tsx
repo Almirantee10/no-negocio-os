@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Linking, Text, View } from 'react-native';
+import { Linking, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { useTheme } from '../lib/useTheme';
 import { useAssinaturaEntrada, useModelos, useRecebimento, useRecebimentoMut } from '../lib/queries/recebimento';
 import { useCadastro, useSemearCadastros, useTiposAtivos, useVinculos } from '../lib/queries/cadastros';
@@ -15,7 +15,7 @@ import { AcoesPdf } from './AcoesPdf';
 type OsRec = { id: string; status: string; clientes: { nome: string; whatsapp: string | null } };
 // Recebimento do equipamento (assistência interna): protocolo, acessórios, checklist de entrada. Nunca guarda senha de aparelho.
 export function RecebimentoInterno({ os, empresaNome, equipamento, editavel }: { os: OsRec; empresaNome: string; equipamento: string; editavel: boolean }) {
-  useSemearCadastros(); const t = useTheme(); const rec = useRecebimento(os.id); const assinar = useAssinaturaEntrada(os.id); const modelos = useModelos(); const { tipos: tiposCad } = useTiposAtivos(); const acCad = useCadastro('acessorios'); const tiposTodos = useCadastro('tipos_equipamento'); const [acSel, setAcSel] = useState<AcessorioRec[]>([]); const vinc = useVinculos(); const [semAc, setSemAc] = useState(false); const catsQ = useCadastro('categorias_equipamento'); const marcasQ = useCadastro('marcas_equipamento'); const modelosQ = useCadastro('modelos_equipamento'); const [catSel, setCatSel] = useState<string | null>(null); const [marca, setMarca] = useState<string | null>(null); const [modelo, setModelo] = useState<string | null>(null); const { salvar } = useRecebimentoMut();
+  useSemearCadastros(); const [modalAc, setModalAc] = useState(false); const t = useTheme(); const rec = useRecebimento(os.id); const assinar = useAssinaturaEntrada(os.id); const modelos = useModelos(); const { tipos: tiposCad } = useTiposAtivos(); const acCad = useCadastro('acessorios'); const tiposTodos = useCadastro('tipos_equipamento'); const [acSel, setAcSel] = useState<AcessorioRec[]>([]); const vinc = useVinculos(); const [semAc, setSemAc] = useState(false); const catsQ = useCadastro('categorias_equipamento'); const marcasQ = useCadastro('marcas_equipamento'); const modelosQ = useCadastro('modelos_equipamento'); const [catSel, setCatSel] = useState<string | null>(null); const [marca, setMarca] = useState<string | null>(null); const [modelo, setModelo] = useState<string | null>(null); const { salvar } = useRecebimentoMut();
   const [tipo, setTipo] = useState<string | null>(null); const [acess, setAcess] = useState(''); const [bloq, setBloq] = useState(false); const [obsB, setObsB] = useState(''); const [geral, setGeral] = useState('');
   const [itens, setItens] = useState<ItemChecklist[]>([]); const [erro, setErro] = useState<string | null>(null); const [ok, setOk] = useState<string | null>(null); const [pronto, setPronto] = useState(false);
   useEffect(() => {
@@ -57,12 +57,35 @@ export function RecebimentoInterno({ os, empresaNome, equipamento, editavel }: {
           const tid = tiposTodos.data?.find((x) => x.nome === tipo)?.id; const ids = (vinc.data ?? []).filter((v) => v.tipo_id === tid).sort((p, q) => p.ordem - q.ordem).map((v) => v.acessorio_id);
           const lista = ids.map((id) => (acCad.data ?? []).find((x) => x.id === id)).filter((x): x is NonNullable<typeof x> => !!x && x.ativo);
           if (!lista.length) return <Texto muted>Este equipamento não tem acessórios vinculados. Use o campo livre abaixo, se precisar.</Texto>;
+          const alt = (a: { id: string; nome: string }) => setAcSel((l) => (l.some((x) => x.id === a.id) ? l.filter((x) => x.id !== a.id) : [...l, { id: a.id, nome: a.nome, qtd: 1 }]));
+          const Bola = ({ on, tid, rotulo, onPress }: { on: boolean; tid: string; rotulo: string; onPress: () => void }) => (
+            <Pressable testID={tid} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={rotulo} onPress={onPress}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: on ? '#16A34A' : t.border, backgroundColor: on ? '#16A34A14' : t.card }}>
+              <View style={{ width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: on ? '#16A34A' : t.muted, backgroundColor: on ? '#16A34A' : '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
+                {on ? <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 16 }}>✓</Text> : null}</View>
+              <Text style={{ color: t.fg, fontSize: 16, flex: 1, fontWeight: on ? '700' : '500' }}>{rotulo}</Text>
+              {on ? <Text style={{ color: '#16A34A', fontWeight: '800', fontSize: 13 }}>Ativado</Text> : null}
+            </Pressable>);
           return (<>
-            <Texto muted>Marque somente o que realmente veio junto com o equipamento (nada vem marcado).</Texto>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-              <Chip testID="rec-sem-acessorios" rotulo="Nenhum acessório recebido" ativo={semAc} onPress={() => { setSemAc(!semAc); setAcSel([]); setAcess(''); }} />
-              {lista.map((a) => <Chip key={a.id} testID={`rec-ac-${a.nome}`} rotulo={a.nome} ativo={acSel.some((x) => x.id === a.id)} onPress={() => { setSemAc(false); setAcSel((l) => (l.some((x) => x.id === a.id) ? l.filter((x) => x.id !== a.id) : [...l, { id: a.id, nome: a.nome, qtd: 1 }])); }} />)}
-            </View></>); })()}
+            <Pressable testID="rec-acessorios-abrir" accessibilityRole="button" onPress={() => setModalAc(true)} style={{ minHeight: 56, borderRadius: 14, borderWidth: 1, borderColor: semAc || acSel.length ? '#16A34A' : t.border, backgroundColor: t.card, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={{ flex: 1 }}><Text style={{ color: t.fg, fontWeight: '800', fontSize: 16 }}>Selecionar acessórios</Text>
+                <Text style={{ color: t.muted, fontSize: 13 }}>{semAc ? 'Nenhum acessório recebido' : acSel.length ? acSel.map((x) => x.nome).join(', ') : 'Nada selecionado (nada vem marcado)'}</Text></View>
+              {acSel.length ? <View style={{ minWidth: 28, height: 28, borderRadius: 14, backgroundColor: '#16A34A', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 }}><Text style={{ color: '#FFFFFF', fontWeight: '800' }}>{acSel.length}</Text></View> : null}
+              <Text style={{ color: t.muted, fontSize: 22 }}>›</Text>
+            </Pressable>
+            <Modal visible={modalAc} transparent animationType="fade" onRequestClose={() => setModalAc(false)}>
+              <View style={{ flex: 1, backgroundColor: '#000000AA', justifyContent: 'center', padding: 16 }}>
+                <View style={{ maxHeight: '88%', borderRadius: 18, backgroundColor: t.bg, padding: 16, gap: 10, borderWidth: 1, borderColor: t.border }}>
+                  <Text style={{ color: t.fg, fontSize: 20, fontWeight: '800' }}>Acessórios recebidos</Text>
+                  <Text style={{ color: t.muted }}>Toque no círculo para marcar o que veio junto. Toque de novo para desmarcar.</Text>
+                  <ScrollView contentContainerStyle={{ gap: 8 }}>
+                    <Bola on={semAc} tid="rec-sem-acessorios" rotulo="Nenhum acessório recebido" onPress={() => { setSemAc(!semAc); setAcSel([]); setAcess(''); }} />
+                    {lista.map((a) => <Bola key={a.id} on={acSel.some((x) => x.id === a.id)} tid={`rec-ac-${a.nome}`} rotulo={a.nome} onPress={() => { setSemAc(false); alt(a); }} />)}
+                  </ScrollView>
+                  <Botao titulo={`Concluir${acSel.length ? ` (${acSel.length})` : ''}`} onPress={() => setModalAc(false)} testID="rec-ac-concluir" />
+                </View>
+              </View>
+            </Modal></>); })()}
         {acSel.map((a) => (<Cartao key={a.id}><Texto style={{ fontWeight: '700' }}>{a.nome}</Texto>
           <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ width: 90 }}><Campo rotulo="Qtd." value={String(a.qtd)} keyboardType="number-pad" onChangeText={(v) => setAcSel((l) => l.map((x) => (x.id === a.id ? { ...x, qtd: Math.max(1, Math.min(999, parseInt(v.replace(/\D/g, '') || '1', 10))) } : x)))} /></View>
             <View style={{ flex: 1 }}><Campo rotulo="Observação" value={a.obs ?? ''} onChangeText={(v) => setAcSel((l) => l.map((x) => (x.id === a.id ? { ...x, obs: v } : x)))} /></View></View></Cartao>))}
