@@ -2,7 +2,8 @@ import { useTheme } from '../../src/lib/useTheme';
 import React, { useState } from 'react';
 import { router } from 'expo-router';
 import { Entrada } from '../../src/components/Animacao';
-import { Pressable, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useSessao } from '../../src/lib/queries/sessao';
 import { useDashboard, useIndicadoresAssistencia } from '../../src/lib/queries/dashboard';
 import { formatBRL } from '../../src/lib/money';
@@ -17,8 +18,26 @@ import { Recolhivel } from '../../src/components/Recolhivel';
 const PERIODOS = [['hoje', 'Hoje'], ['7d', '7 dias'], ['mes', 'Este mês'], ['ano', 'Este ano']] as const;
 function intervalo(p: string) { const h = ymd(new Date()); if (p === 'hoje') return [h, h]; if (p === '7d') return [somaDias(h, -6), h]; if (p === 'ano') return [`${h.slice(0, 4)}-01-01`, h]; return [`${h.slice(0, 7)}-01`, h]; }
 
-function Kpi({ rotulo, valor, alerta, onPress, id, i = 0 }: { rotulo: string; valor: string; alerta?: boolean; onPress?: () => void; id?: string; i?: number }) {
-  return <Entrada indice={i} style={{ flexBasis: '47%', flexGrow: 1, minWidth: 150 }}><Cartao onPress={onPress}><Texto muted>{rotulo}</Texto><View testID={id}><Texto style={{ fontSize: 22, fontWeight: '800', color: alerta ? '#d33' : undefined }}>{valor}</Texto></View></Cartao></Entrada>;
+const ICONE_KPI: [RegExp, string, string][] = [
+  [/atrasad|vencid|prazos/i, 'alert-circle-outline', '#DC2626'], [/agendad|hoje|próximos/i, 'calendar-outline', '#7C3AED'], [/pausad/i, 'pause-circle-outline', '#CA8A04'],
+  [/peças|pend/i, 'cube-outline', '#EA580C'], [/aprova|orçament/i, 'document-text-outline', '#0284C7'], [/receber/i, 'wallet-outline', '#2563EB'],
+  [/faturad|recebido|lucro|ticket/i, 'trending-up-outline', '#16A34A'], [/conclu|finaliz|entregues|prontos/i, 'checkmark-circle-outline', '#15803D'],
+  [/andamento|reparo|atendimento/i, 'play-circle-outline', '#16A34A'], [/abertas|recebidos/i, 'clipboard-outline', '#2563EB'], [/hora|km/i, 'time-outline', '#16A34A'],
+];
+function Kpi({ rotulo, valor, alerta, onPress, id, i = 0, cor }: { rotulo: string; valor: string; alerta?: boolean; onPress?: () => void; id?: string; i?: number; cor?: string }) {
+  const t = useTheme(); const m = ICONE_KPI.find(([r]) => r.test(rotulo)); const c = alerta ? '#DC2626' : cor ?? m?.[2] ?? '#16A34A'; const claro = t.bg === '#FFFFFF';
+  return (
+    <Entrada indice={i} style={{ flexBasis: '47%', flexGrow: 1, minWidth: 150 }}>
+      <Pressable testID={id ? `${id}-cartao` : undefined} disabled={!onPress} onPress={onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={`${rotulo}: ${valor}`}
+        style={({ pressed }: any) => [{ backgroundColor: c + (claro ? '14' : '26'), borderRadius: 16, borderWidth: 1, borderColor: c + '33', padding: 14, gap: 4, opacity: pressed ? 0.9 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] }, Platform.OS === 'web' ? ({ transitionProperty: 'transform, opacity', transitionDuration: '120ms', cursor: onPress ? 'pointer' : 'default' } as any) : null]}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Ionicons name={(m?.[1] ?? 'stats-chart-outline') as any} size={22} color={c} />
+          {onPress ? <Ionicons name="arrow-up-outline" size={14} color={c} style={{ transform: [{ rotate: '45deg' }] }} /> : null}
+        </View>
+        <View testID={id}><Text style={{ fontSize: 26, fontWeight: '800', color: c }} numberOfLines={1} adjustsFontSizeToFit>{valor}</Text></View>
+        <Text style={{ color: c, fontSize: 14 }} numberOfLines={2}>{rotulo}</Text>
+      </Pressable>
+    </Entrada>);
 }
 function Barras({ dados }: { dados: { rotulo: string; a: number; b: number }[] }) {
   const t = useTheme(); const max = Math.max(1, ...dados.flatMap((d) => [d.a, d.b]));
@@ -73,21 +92,21 @@ export default function Inicio() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{PERIODOS.map(([id, n]) => <Chip key={id} rotulo={n} ativo={per === id} onPress={() => setPer(id)} />)}</View>
       {modo === 'meu' ? <MeuTrabalhoPainel ini={ini} fim={fim} /> : isLoading ? <Carregando /> : error || !d ? <Erro mensagem="Não foi possível carregar o painel." onTentar={() => refetch()} /> : <>
         <Grade min={minKpi} gap={10}>
-          <Kpi i={10} rotulo="Agendadas hoje" valor={String(d.agendadas_hoje)} onPress={() => router.push('/agenda')} />
-          <Kpi i={11} rotulo="O.S. abertas" valor={String(d.os_abertas)} onPress={() => router.push('/os')} id="kpi-abertas" />
+          <Kpi i={10} rotulo="Agendadas hoje" cor="#7C3AED" valor={String(d.agendadas_hoje)} onPress={() => router.push('/agenda')} />
+          <Kpi i={11} rotulo="O.S. abertas" cor="#2563EB" valor={String(d.os_abertas)} onPress={() => router.push('/os')} id="kpi-abertas" />
           <Kpi i={12} rotulo="O.S. atrasadas" valor={String(d.os_atrasadas)} alerta={d.os_atrasadas > 0} onPress={() => router.push('/os')} />
           {fin ? <>
-            <Kpi i={13} rotulo="Faturado (O.S. concluídas)" valor={formatBRL(d.faturado!)} id="kpi-faturado" />
-            <Kpi i={14} rotulo="A receber" valor={formatBRL(d.a_receber!)} onPress={() => router.push('/financeiro')} />
+            <Kpi i={13} rotulo="Faturado (O.S. concluídas)" valor={formatBRL(d.faturado!)} cor="#15803D" onPress={() => router.push('/financeiro')} id="kpi-faturado" />
+            <Kpi i={14} rotulo="A receber" cor="#2563EB" valor={formatBRL(d.a_receber!)} onPress={() => router.push('/financeiro')} />
             <Kpi i={15} rotulo="Vencido" valor={formatBRL(d.vencido!)} alerta={d.vencido! > 0} onPress={() => router.push('/financeiro')} />
           </> : null}
         </Grade>
         <Recolhivel titulo="Mais indicadores" aberto={L.desktop} testID="mais-indicadores">
           <Grade min={minKpi} gap={10}>
-            <Kpi i={16} rotulo="Concluídas no período" valor={String(d.os_concluidas)} />
+            <Kpi i={16} rotulo="Concluídas no período" valor={String(d.os_concluidas)} cor="#15803D" onPress={() => router.push('/os')} />
             {pode('os.ver_todas') ? <Kpi i={17} rotulo="Orçamentos pendentes" valor={String(d.orcamentos_pendentes)} onPress={() => router.push('/orcamentos')} /> : null}
             {fin ? <>
-              <Kpi i={18} rotulo="Recebido (dinheiro que entrou)" valor={formatBRL(d.recebido!)} id="kpi-recebido" />
+              <Kpi i={18} rotulo="Recebido (dinheiro que entrou)" valor={formatBRL(d.recebido!)} cor="#16A34A" onPress={() => router.push('/financeiro')} id="kpi-recebido" />
               <Kpi i={19} rotulo="Ticket médio" valor={formatBRL(d.ticket_medio!)} />
               <Kpi i={20} rotulo="Lucro estimado (caixa)" valor={formatBRL(d.lucro_estimado!)} />
             </> : null}
@@ -97,10 +116,10 @@ export default function Inicio() {
           <Texto style={{ fontWeight: '800' }}>Assistência técnica</Texto>
           <Grade min={minKpi} gap={10}>
             <Kpi i={21} rotulo="Equipamentos recebidos" valor={String(ia.data.recebidos)} onPress={() => router.push('/os')} id="ia-recebidos" />
-            <Kpi i={22} rotulo="Aguardando aprovação" valor={String(ia.data.aguardando_aprovacao)} />
-            <Kpi i={23} rotulo="Aguardando peças" valor={String(ia.data.aguardando_pecas)} />
-            <Kpi i={24} rotulo="Em reparo" valor={String(ia.data.em_reparo)} />
-            <Kpi i={25} rotulo="Prontos para retirada" valor={String(ia.data.prontos)} id="ia-prontos" />
+            <Kpi i={22} rotulo="Aguardando aprovação" valor={String(ia.data.aguardando_aprovacao)} cor="#0284C7" onPress={() => router.push('/os')} />
+            <Kpi i={23} rotulo="Aguardando peças" valor={String(ia.data.aguardando_pecas)} cor="#EA580C" onPress={() => router.push('/os')} />
+            <Kpi i={24} rotulo="Em reparo" valor={String(ia.data.em_reparo)} cor="#16A34A" onPress={() => router.push('/os')} />
+            <Kpi i={25} rotulo="Prontos para retirada" valor={String(ia.data.prontos)} cor="#15803D" onPress={() => router.push('/os')} id="ia-prontos" />
             <Kpi i={26} rotulo="Entregues no período" valor={String(ia.data.entregues)} />
             <Kpi i={27} rotulo="Prazos vencidos" valor={String(ia.data.atrasados)} alerta={ia.data.atrasados > 0} />
           </Grade>
