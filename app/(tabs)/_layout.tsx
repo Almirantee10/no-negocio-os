@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Logo } from '../../src/components/Logo';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, Text, View } from 'react-native';
@@ -18,7 +19,7 @@ export default function TabsLayout() {
         <View testID="barra-topo" style={{ paddingTop: ins.top, backgroundColor: MENU.fundo }}>
           <View style={{ height: 54, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, gap: 6 }}>
             <Pressable testID="abrir-menu-topo" accessibilityRole="button" accessibilityLabel="Abrir menu" onPress={() => setLateral(true)} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="menu" size={26} color={MENU.texto} /></Pressable>
-            <Text style={{ color: MENU.texto, fontWeight: '800', flex: 1 }}>NO NEGÓCIO O.S.</Text>
+            <Logo variante="icone" largura={30} /><Text style={{ color: MENU.texto, fontWeight: '800', flex: 1 }}>NO NEGÓCIO O.S.</Text>
           </View>
         </View>)}
       <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: t.primary, tabBarInactiveTintColor: t.muted,

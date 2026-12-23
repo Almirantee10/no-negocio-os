@@ -1,4 +1,5 @@
 import { MENU } from '../lib/menuCores';
+import { Logo } from './Logo';
 import React, { useEffect, useRef } from 'react';
 import { SeletorTema } from './SeletorTema';
 import { Animated, Dimensions, Modal, Pressable, ScrollView, Text, View } from 'react-native';
@@ -21,7 +22,7 @@ export function MenuLateral({ aberto, onFechar }: { aberto: boolean; onFechar: (
       <View style={{ flex: 1, flexDirection: 'row' }} testID="menu-lateral">
         <Animated.View style={{ width: largura, backgroundColor: MENU.fundo, borderRightWidth: 1, borderRightColor: MENU.linha, paddingTop: ins.top + 10, paddingBottom: ins.bottom + 10, transform: [{ translateX: x }] }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 12, gap: 10 }}>
-            <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: MENU.verde, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="construct" size={22} color={MENU.sobreVerde} /></View>
+            <Logo variante="icone" largura={40} />
             <View style={{ flex: 1 }}><Text style={{ color: MENU.texto, fontWeight: '800', fontSize: 16 }}>NO NEGÓCIO O.S.</Text><Text numberOfLines={1} style={{ color: MENU.suave, fontSize: 13 }}>{empresa?.nome}</Text></View>
             <Pressable testID="fechar-menu" accessibilityRole="button" accessibilityLabel="Fechar menu" onPress={onFechar} hitSlop={10}><Ionicons name="close" size={26} color={MENU.texto} /></Pressable>
           </View>

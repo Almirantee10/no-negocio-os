@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Logo } from '../../src/components/Logo';
 import { Link } from 'expo-router';
 import { View } from 'react-native';
 import { supabase } from '../../src/lib/supabase';
@@ -18,7 +19,7 @@ export default function Entrar() {
   }
   return (
     <Tela>
-      <View style={{ gap: 4, marginTop: 40 }}><Titulo>{MARCA.nome}</Titulo><Texto muted>{MARCA.slogan}</Texto></View>
+      <View style={{ gap: 8, marginTop: 28, marginBottom: 14, alignItems: 'center' }}><Logo variante="vertical" largura={240} testID="logo-entrar" /></View>
       <Campo rotulo="E-mail ou login" value={email} onChangeText={setEmail} autoCapitalize="none" testID="email" />
       <Campo rotulo="Senha" value={senha} onChangeText={setSenha} secureTextEntry testID="senha" onSubmitEditing={entrar} />
       {erro ? <Erro mensagem={erro} /> : null}

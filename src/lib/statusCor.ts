@@ -17,3 +17,7 @@ export const COR_STATUS: Record<StatusOs, CorStatus> = {
   cancelada: { cor: '#DC2626', fundo: '#DC26261F', icone: 'close-circle' },
 };
 export const corStatus = (s: string): CorStatus => (COR_STATUS as any)[s] ?? { cor: '#6B7280', fundo: '#6B72801F', icone: 'ellipse-outline' };
+
+// Cor por coluna do Kanban (mesma paleta dos status).
+const COL: Record<string, string> = { abertas: 'aberta', agendadas: 'agendada', em_atendimento: 'em_atendimento', pausadas: 'pausada', aguardando_pecas: 'aguardando_pecas', aguardando_aprovacao: 'aguardando_aprovacao', aguardando_assinatura: 'aguardando_finalizacao', finalizadas: 'concluida', canceladas: 'cancelada', em_diagnostico: 'aberta', orcamento_aprovado: 'aguardando_aprovacao', em_testes: 'em_atendimento', pronto_retirada: 'concluida', devolvido_sem_reparo: 'cancelada' };
+export const corColuna = (id: string): CorStatus => corStatus(COL[id] ?? 'aberta');

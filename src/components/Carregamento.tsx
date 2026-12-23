@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
+import { Logo } from './Logo';
 import { useTheme } from '../lib/useTheme';
 
 // Movimento reduzido nas configurações do aparelho: sem rotação/pulsação (o estado continua indicado por texto e arco fixo).
@@ -33,10 +34,7 @@ export function TelaCarregando({ texto = 'Carregando seu ambiente…' }: { texto
         <Animated.View style={{ position: 'absolute', width: TAM, height: TAM, transform: [{ rotate: rot }] }}>
           <Svg width={TAM} height={TAM}><Circle cx={TAM / 2} cy={TAM / 2} r={RAIO} stroke={t.primary} strokeWidth={TRACO} fill="none" strokeLinecap="round" strokeDasharray={`${CIRC * 0.28} ${CIRC}`} /></Svg>
         </Animated.View>
-        <View style={{ alignItems: 'center' }}>
-          <Text style={{ color: t.fg, fontWeight: '900', fontSize: 17, letterSpacing: -0.5 }}>NO NEGÓCIO</Text>
-          <Text style={{ color: t.primary, fontWeight: '800', fontSize: 14, letterSpacing: 4, marginTop: 2 }}>O.S.</Text>
-        </View>
+        <Logo variante="icone" largura={84} />
       </View>
       <Text style={{ color: t.muted, fontSize: 14 }}>{texto}</Text>
     </View>

@@ -1,4 +1,5 @@
 import { MENU } from '../lib/menuCores';
+import { Logo } from './Logo';
 import { corSobre } from '../lib/cores';
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
@@ -68,7 +69,7 @@ export function ShellDesktop({ children }: { children: React.ReactNode }) {
     <View style={{ flex: 1, flexDirection: 'row', backgroundColor: t.bg }} testID="shell-desktop">
       <View style={{ width: larg, height: '100%', borderRightWidth: 1, borderRightColor: MENU.linha, backgroundColor: MENU.fundo, paddingVertical: 14 }} testID="sidebar">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: recolhido ? 0 : 14, justifyContent: recolhido ? 'center' : 'flex-start', paddingBottom: 12 }}>
-          <View style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: MENU.verde, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="construct" size={21} color={MENU.sobreVerde} /></View>
+          <Logo variante="icone" largura={38} />
           {recolhido ? null : <View style={{ flex: 1 }}><Text style={{ color: MENU.texto, fontWeight: '800', fontSize: 15 }}>NO NEGÓCIO O.S.</Text><Text numberOfLines={1} style={{ color: MENU.suave, fontSize: 12 }}>{empresa?.nome}</Text></View>}
         </View>
         <ScrollView style={{ flex: 1, minHeight: 0 }} showsVerticalScrollIndicator contentContainerStyle={{ paddingHorizontal: 10, gap: 2, paddingBottom: 10 }}>

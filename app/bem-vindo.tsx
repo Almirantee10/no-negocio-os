@@ -5,6 +5,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '../src/lib/useTheme';
 import { SOLUCOES, rotaCadastro } from '../src/lib/solucoes';
 import { MARCA } from '../src/lib/theme';
+import { Logo } from '../src/components/Logo';
 import { Grade, Tela, Texto } from '../src/components/ui';
 
 // Página inicial do site (visitante sem login): escolha da solução e direcionamento ao cadastro do segmento.
@@ -13,8 +14,7 @@ export default function BemVindo() {
   return (
     <Tela>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 }}>
-        <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center' }}><MaterialCommunityIcons name="wrench" size={22} color={t.onPrimary} /></View>
-        <Text style={{ flex: 1, color: t.fg, fontWeight: '800', fontSize: 18 }}>{MARCA.nome}</Text>
+        <View style={{ flex: 1 }}><Logo variante="horizontal" largura={190} testID="logo-site" /></View>
         <Link href="/(auth)/entrar" asChild><Pressable accessibilityRole="button" accessibilityLabel="Entrar" testID="ir-entrar" style={{ paddingHorizontal: 16, minHeight: 40, justifyContent: 'center', borderRadius: 10, borderWidth: 1, borderColor: t.border }}><Text style={{ color: t.fg, fontWeight: '700' }}>Entrar</Text></Pressable></Link>
       </View>
       <View style={{ gap: 6, marginTop: 18 }}>

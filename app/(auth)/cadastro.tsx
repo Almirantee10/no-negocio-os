@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { View } from 'react-native';
+import { Logo } from '../../src/components/Logo';
 import { Link, useLocalSearchParams } from 'expo-router';
 import { segmentoInicial } from '../../src/lib/solucoes';
 import { rotuloTipo } from '../../src/lib/tiposNegocio';
@@ -22,6 +24,7 @@ export default function Cadastro() {
   }
   return (
     <Tela>
+      <View style={{ marginTop: 12, alignItems: 'center' }}><Logo variante="vertical" largura={200} /></View>
       <Titulo>Criar conta</Titulo>
       <Texto muted>7 dias grátis para testar tudo. Sem cartão.</Texto>
       {seg ? <Texto testID="segmento-escolhido" style={{ fontWeight: '700' }}>Solução escolhida: {rotuloTipo(seg)}. Você poderá mudar na próxima etapa.</Texto> : null}

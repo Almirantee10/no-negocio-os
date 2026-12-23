@@ -3,6 +3,7 @@ import React, { useMemo, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { corColuna, corStatus } from '../lib/statusCor';
 import { useTheme } from '../lib/useTheme';
 import { useSessao } from '../lib/queries/sessao';
 import { useMoverOs, type OsKanban } from '../lib/queries/os';
@@ -23,7 +24,7 @@ function Cartao({ o, onMenu, onDrag }: { o: OsKanban; onMenu: () => void; onDrag
   const propsRaiz = web ? { testID: `cartao-${o.numero}`, accessibilityLabel: `O.S. ${o.numero}` } : { testID: `cartao-${o.numero}`, accessibilityRole: 'button', accessibilityLabel: `O.S. ${o.numero}`, onPress: () => router.push(`/os/${o.id}`), onLongPress: onMenu, delayLongPress: 350 };
   const botaoMenu = <Pressable accessibilityRole="button" accessibilityLabel={`Mover O.S. ${o.numero}`} testID={`menu-${o.numero}`} onPress={onMenu} hitSlop={10}><Ionicons name="ellipsis-horizontal" size={20} color={t.muted} /></Pressable>;
   const corpo = (
-    <Raiz {...propsRaiz} style={{ padding: 10, borderRadius: 12, borderWidth: 1, borderColor: atraso ? t.danger : t.border, backgroundColor: t.card, gap: 3 }}>
+    <Raiz {...propsRaiz} style={{ padding: 10, paddingLeft: 12, borderRadius: 12, borderWidth: 1, borderLeftWidth: 5, borderColor: atraso ? t.danger : t.border, borderLeftColor: corStatus(o.status).cor, backgroundColor: t.card, gap: 3 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <Text style={{ color: t.fg, fontWeight: '800', flex: 1 }} numberOfLines={1}>#{o.numero} · {o.clientes?.nome ?? '—'}</Text>
         {web ? React.createElement('div', { onClick: (e: any) => e.stopPropagation() }, botaoMenu) : botaoMenu}
@@ -57,9 +58,9 @@ export function QuadroOs({ itens }: { itens: OsKanban[] }) {
       <ScrollView horizontal testID="quadro" showsHorizontalScrollIndicator contentContainerStyle={{ gap: 10, paddingBottom: 12 }} snapToInterval={Platform.OS === 'web' ? undefined : LARG + 10} decelerationRate="fast">
         {COLS.map((c) => { const l = porColuna[c.id]; const soma = l.some((o) => o.total !== null) ? l.reduce((a, o) => a + (o.total ?? 0), 0) : null;
           const coluna = (
-            <View key={c.id} testID={`coluna-${c.id}`} style={{ width: LARG, borderRadius: 14, borderWidth: 1.5, borderColor: sobre === c.id ? t.primary : t.border, padding: 8, gap: 8, alignSelf: 'stretch', minHeight: 140 }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Text style={{ color: t.fg, fontWeight: '800' }}>{c.rotulo}</Text>
+            <View key={c.id} testID={`coluna-${c.id}`} style={{ width: LARG, borderRadius: 14, borderWidth: 1.5, borderColor: sobre === c.id ? t.primary : t.border, padding: 8, gap: 8, alignSelf: 'stretch', minHeight: 140, backgroundColor: sobre === c.id ? corColuna(c.id).fundo : 'transparent' }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: corColuna(c.id).fundo, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: corColuna(c.id).cor }} /><Text style={{ color: t.fg, fontWeight: '800' }} numberOfLines={1}>{c.rotulo}</Text></View>
                 <Text testID={`contagem-${c.id}`} style={{ color: t.muted, fontWeight: '700' }}>{l.length}{soma !== null ? ` · ${formatBRL(soma)}` : ''}</Text>
               </View>
               {l.length ? l.map((o) => <Cartao key={o.id} o={o} onMenu={() => setMenu(o)} />) : <Text style={{ color: t.muted, fontSize: 12, textAlign: 'center', paddingVertical: 14 }}>Nenhuma O.S.</Text>}
