@@ -14,10 +14,11 @@ const GRUPOS: { id: 'abertas' | 'em_atendimento' | 'finalizadas' | 'recebidas' |
   { id: 'nao_recebidas', rotulo: 'Finalizadas e não recebidas' }, { id: 'parciais', rotulo: 'Parcialmente recebidas' }, { id: 'vencidas', rotulo: 'Com pagamento vencido' }, { id: 'canceladas', rotulo: 'Canceladas' }];
 const isoOk = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(new Date(v + 'T12:00:00').getTime());
 
+const COR_FIN: Record<string, string> = { Recebido: '#16A34A', 'A receber': '#2563EB', Vencido: '#DC2626', 'Parcialmente recebido': '#CA8A04', 'Lucro estimado': '#15803D', 'Ticket médio por O.S.': '#9333EA' };
 function Kpi({ rotulo, valor, cor, sub, testID }: { rotulo: string; valor: string; cor?: string; sub?: string; testID?: string }) {
-  const t = useTheme();
-  return <View testID={testID} style={{ flexBasis: '47%', flexGrow: 1, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: t.border, backgroundColor: t.card, gap: 2 }}>
-    <Text style={{ color: t.muted, fontSize: 12 }}>{rotulo}</Text><Text style={{ color: cor ?? t.fg, fontSize: 20, fontWeight: '800' }}>{valor}</Text>{sub ? <Text style={{ color: t.muted, fontSize: 11 }}>{sub}</Text> : null}</View>;
+  const t = useTheme(); const base = COR_FIN[rotulo] ?? '#6B7280'; const c = rotulo === 'Vencido' && valor === 'R$ 0,00' ? '#6B7280' : base; const claro = t.bg === '#FFFFFF';
+  return <View testID={testID} style={{ flexBasis: '47%', flexGrow: 1, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: c + '33', backgroundColor: c + (claro ? '14' : '26'), borderLeftWidth: 5, borderLeftColor: c, gap: 2 }}>
+    <Text style={{ color: t.muted, fontSize: 12 }}>{rotulo}</Text><Text style={{ color: c === '#6B7280' ? (cor ?? t.fg) : c, fontSize: 20, fontWeight: '800' }}>{valor}</Text>{sub ? <Text style={{ color: t.muted, fontSize: 11 }}>{sub}</Text> : null}</View>;
 }
 const Delta = ({ v }: { v: number | null }) => { const t = useTheme(); return v === null ? <Text style={{ color: t.muted, fontSize: 11 }}>sem base anterior</Text> : <Text style={{ color: v >= 0 ? t.primary : t.danger, fontSize: 12, fontWeight: '700' }}>{v >= 0 ? '▲' : '▼'} {Math.abs(v).toLocaleString('pt-BR')}% vs. período anterior</Text>; };
 
