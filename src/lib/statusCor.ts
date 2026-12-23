@@ -21,3 +21,10 @@ export const corStatus = (s: string): CorStatus => (COR_STATUS as any)[s] ?? { c
 // Cor por coluna do Kanban (mesma paleta dos status).
 const COL: Record<string, string> = { abertas: 'aberta', agendadas: 'agendada', em_atendimento: 'em_atendimento', pausadas: 'pausada', aguardando_pecas: 'aguardando_pecas', aguardando_aprovacao: 'aguardando_aprovacao', aguardando_assinatura: 'aguardando_finalizacao', finalizadas: 'concluida', canceladas: 'cancelada', em_diagnostico: 'aberta', orcamento_aprovado: 'aguardando_aprovacao', em_testes: 'em_atendimento', pronto_retirada: 'concluida', devolvido_sem_reparo: 'cancelada' };
 export const corColuna = (id: string): CorStatus => corStatus(COL[id] ?? 'aberta');
+
+// Orçamentos: cada situação com a mesma cor em lista, indicadores e detalhe.
+export const COR_ORC: Record<string, { cor: string; icone: string }> = {
+  rascunho: { cor: '#6B7280', icone: 'create-outline' }, enviado: { cor: '#2563EB', icone: 'paper-plane-outline' }, visualizado: { cor: '#CA8A04', icone: 'eye-outline' },
+  aprovado: { cor: '#16A34A', icone: 'checkmark-circle-outline' }, recusado: { cor: '#DC2626', icone: 'close-circle-outline' }, vencido: { cor: '#EA580C', icone: 'time-outline' }, convertido: { cor: '#9333EA', icone: 'swap-horizontal-outline' },
+};
+export const corOrc = (s: string) => COR_ORC[s] ?? COR_ORC.rascunho;

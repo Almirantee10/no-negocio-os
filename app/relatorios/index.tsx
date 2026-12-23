@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useTheme } from '../../src/lib/useTheme';
+import { Recolhivel } from '../../src/components/Recolhivel';
 import { PERIODOS, intervalo } from '../../src/lib/periodos';
 import { salvarTexto } from '../../src/lib/arquivo';
 import { csvClientes, csvOrdens, csvRecebimentos } from '../../src/lib/queries/relatorios';
@@ -14,19 +17,35 @@ export default function Relatorios() {
     setOk(null); setErro(null); setOcupado(id);
     try { await salvarTexto(nome, await fn()); setOk('Arquivo gerado. Ele abre no Excel.'); } catch (e: any) { setErro(e.message ?? 'Não foi possível gerar o relatório.'); } finally { setOcupado(null); }
   }
+  const t = useTheme(); const claro = t.bg === '#FFFFFF';
+  const Categoria = ({ icone, cor, titulo, sub, children, id }: { icone: string; cor: string; titulo: string; sub: string; children: React.ReactNode; id: string }) => (
+    <View testID={`rel-cat-${id}`} style={{ backgroundColor: claro ? '#FFFFFF' : t.card, borderRadius: 16, borderWidth: 1, borderColor: t.border, padding: 14, gap: 10, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: cor + (claro ? '1A' : '33'), alignItems: 'center', justifyContent: 'center' }}><Ionicons name={icone as any} size={24} color={cor} /></View>
+        <View style={{ flex: 1 }}><Texto style={{ fontWeight: '800', fontSize: 17 }}>{titulo}</Texto><Texto muted style={{ fontSize: 13 }}>{sub}</Texto></View>
+      </View>
+      {children}
+    </View>);
+  const Exportar = ({ id, titulo, desc, onPress, testID }: { id: string; titulo: string; desc: string; onPress: () => void; testID: string }) => (
+    <View style={{ gap: 6 }}><Texto muted style={{ fontSize: 13 }}>{desc}</Texto><Botao titulo={titulo} variante="secundario" onPress={onPress} carregando={ocupado === id} testID={testID} /></View>);
   return (
     <Tela>
       <Cabecalho titulo="Relatórios" />
-      <Texto muted>Período dos relatórios de O.S. e recebimentos:</Texto>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{PERIODOS.slice(0, 6).map((p) => <Chip key={p.id} rotulo={p.rotulo} ativo={per === p.id} onPress={() => setPer(p.id)} />)}</View>
+      <Recolhivel titulo={`Filtros · ${PERIODOS.find((p) => p.id === per)?.rotulo ?? ''}`} testID="rel-filtros">
+        <Texto muted>Período dos relatórios de O.S. e recebimentos:</Texto>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{PERIODOS.slice(0, 6).map((p) => <Chip key={p.id} rotulo={p.rotulo} ativo={per === p.id} onPress={() => setPer(p.id)} />)}</View>
+      </Recolhivel>
       {ok ? <Sucesso mensagem={ok} /> : null}{erro ? <Erro mensagem={erro} /> : null}
-      <Cartao style={{ borderLeftWidth: 5, borderLeftColor: '#2563EB' }}><Texto style={{ fontWeight: '700' }}>Ordens de serviço</Texto><Texto muted>Número, cliente, situação, datas, desconto e total.</Texto>
-        <Botao titulo="Exportar O.S. (CSV)" variante="secundario" onPress={() => gerar('os', `ordens-de-servico-${ini}-a-${fim}.csv`, () => csvOrdens(ini, fim))} carregando={ocupado === 'os'} testID="rel-os" /></Cartao>
-      {pode('financeiro.ver') ? <Cartao style={{ borderLeftWidth: 5, borderLeftColor: '#16A34A' }}><Texto style={{ fontWeight: '700' }}>Recebimentos</Texto><Texto muted>Pagamentos e estornos do período, com forma, desconto e juros.</Texto>
-        <Botao titulo="Exportar recebimentos (CSV)" variante="secundario" onPress={() => gerar('rec', `recebimentos-${ini}-a-${fim}.csv`, () => csvRecebimentos(ini, fim))} carregando={ocupado === 'rec'} testID="rel-rec" /></Cartao> : null}
-      <Cartao style={{ borderLeftWidth: 5, borderLeftColor: '#9333EA' }}><Texto style={{ fontWeight: '700' }}>Clientes</Texto><Texto muted>Lista de clientes que você pode ver.</Texto>
-        <Botao titulo="Exportar clientes (CSV)" variante="secundario" onPress={() => gerar('cli', 'clientes.csv', csvClientes)} carregando={ocupado === 'cli'} testID="rel-cli" /></Cartao>
-      {pode('financeiro.ver') ? <Cartao style={{ borderLeftWidth: 5, borderLeftColor: '#CA8A04' }}><Texto style={{ fontWeight: '700' }}>Rentabilidade e fluxo de caixa</Texto><Texto muted>Estão em Financeiro, aba Análises, com filtros e exportação.</Texto></Cartao> : null}
+      <Categoria id="operacional" icone="clipboard-outline" cor="#2563EB" titulo="Operacional" sub="Atendimentos e ordens de serviço">
+        <Exportar id="os" titulo="Exportar O.S. (CSV)" desc="Número, cliente, situação, datas, desconto e total." testID="rel-os" onPress={() => gerar('os', `ordens-de-servico-${ini}-a-${fim}.csv`, () => csvOrdens(ini, fim))} />
+      </Categoria>
+      {pode('financeiro.ver') ? <Categoria id="financeiro" icone="stats-chart-outline" cor="#16A34A" titulo="Financeiro" sub="Receitas, despesas e resultados">
+        <Exportar id="rec" titulo="Exportar recebimentos (CSV)" desc="Pagamentos e estornos do período, com forma, desconto e juros." testID="rel-rec" onPress={() => gerar('rec', `recebimentos-${ini}-a-${fim}.csv`, () => csvRecebimentos(ini, fim))} />
+        <Texto muted style={{ fontSize: 13 }}>Rentabilidade e fluxo de caixa estão em Financeiro, aba Análises, com filtros e exportação.</Texto>
+      </Categoria> : null}
+      <Categoria id="clientes" icone="people-outline" cor="#9333EA" titulo="Clientes" sub="Lista de clientes que você pode ver">
+        <Exportar id="cli" titulo="Exportar clientes (CSV)" desc="Cadastro dos clientes que você pode ver." testID="rel-cli" onPress={() => gerar('cli', 'clientes.csv', csvClientes)} />
+      </Categoria>
     </Tela>
   );
 }

@@ -134,8 +134,12 @@ export default function MinhaEquipe() {
       {ok ? <Sucesso mensagem={ok} /> : null}{erro ? <Erro mensagem={erro} /> : null}
       {restantes > 0 ? (conv ? <CriarUsuario vagas={restantes} usados={v?.usados ?? 0} limite={v?.limite ?? 0} onFeito={(m) => { setOk(m); setConv(false); }} onCancelar={() => setConv(false)} /> : <Botao titulo="+ Criar usuário" onPress={() => { setConv(true); setOk(null); }} testID="criar-usuario" />) : null}
       {eq.isLoading ? <Carregando /> : eq.error ? <Erro mensagem="Não foi possível carregar a equipe." onTentar={() => eq.refetch()} /> : (eq.data ?? []).map((m) => (
-        <Cartao key={m.user_id} testID={`membro-${m.nome}`}>
-          <Text style={{ color: t.fg, fontWeight: '800', fontSize: 16 }}>{m.nome}{m.eu ? ' (você)' : ''}</Text>
+        <Cartao key={m.user_id} testID={`membro-${m.nome}`} style={{ borderLeftWidth: 5, borderLeftColor: m.ativo ? '#16A34A' : '#9CA3AF' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: '#2563EB' + (t.bg === '#FFFFFF' ? '1A' : '33'), alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#2563EB', fontWeight: '800', fontSize: 17 }}>{(m.nome ?? '?').trim().charAt(0).toUpperCase()}</Text></View>
+            <Text style={{ color: t.fg, fontWeight: '800', fontSize: 16, flex: 1 }}>{m.nome}{m.eu ? ' (você)' : ''}</Text>
+            <View style={{ backgroundColor: (m.ativo ? '#16A34A' : '#6B7280') + '1F', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}><Text style={{ color: m.ativo ? '#16A34A' : '#6B7280', fontWeight: '700', fontSize: 12 }}>{m.ativo ? 'Ativo' : 'Inativo'}</Text></View>
+          </View>
           <Texto muted>{m.papel === 'gestor' && m.atende ? 'Administrador e técnico' : ROTULO_PAPEL[m.papel]}{m.cargo ? ` · ${m.cargo}` : ''}{m.especialidade ? ` · ${m.especialidade}` : ''} · {m.ativo ? 'Ativo' : 'Inativo'}</Texto>
           {m.login ? <Texto muted>Login: {m.login}{m.whatsapp ? ` · ${m.whatsapp}` : ''}</Texto> : m.email ? <Texto muted>{m.email}{m.whatsapp ? ` · ${m.whatsapp}` : ''}</Texto> : null}
           {m.ultimo_acesso ? <Texto muted>Último acesso: {new Date(m.ultimo_acesso).toLocaleString('pt-BR')}</Texto> : <Texto muted>Último acesso: ainda não entrou</Texto>}
