@@ -11,6 +11,7 @@ import { Seletor } from './Seletor';
 import { AssinaturaCanvas } from './AssinaturaCanvas';
 import { EtiquetaAparelho } from './EtiquetaAparelho';
 import { AcoesPdf } from './AcoesPdf';
+import { EquipamentosAdicionais } from './EquipamentosAdicionais';
 import { consumirPreRec } from '../lib/preRecebimento';
 
 type OsRec = { id: string; status: string; clientes: { nome: string; whatsapp: string | null } };
@@ -115,6 +116,7 @@ export function RecebimentoInterno({ os, empresaNome, equipamento, editavel }: {
         {erro ? <Erro mensagem={erro} /> : null}{ok ? <Sucesso mensagem={ok} /> : null}
         {editavel ? <Botao titulo={rec.data ? 'Atualizar recebimento' : 'Salvar recebimento e gerar protocolo'} onPress={gravar} carregando={salvar.isPending} testID="rec-salvar" /> : null}
         {rec.data ? <Botao titulo="Enviar comprovante por WhatsApp" variante="secundario" testID="rec-whats" onPress={() => Linking.openURL(whatsappLink(os.clientes.whatsapp ?? '', mensagemRecebimento({ cliente: os.clientes.nome, empresa: empresaNome, protocolo: rec.data!.protocolo, equipamento, avarias, acessorios: acess })))} /> : null}
+        {rec.data ? <EquipamentosAdicionais osId={os.id} editavel={editavel} /> : null}
         {rec.data ? <Cartao testID="recibo-entrada">
           <Texto style={{ fontWeight: '800' }}>Recibo de entrada</Texto>
           {rec.data.assinatura_em ? <Texto testID="entrada-assinada" style={{ fontWeight: '700' }}>✔ Cliente assinou em {new Date(rec.data.assinatura_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</Texto> : <Texto muted>Assinatura do cliente na entrada é opcional.</Texto>}
