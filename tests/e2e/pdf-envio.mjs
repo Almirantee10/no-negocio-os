@@ -9,7 +9,7 @@ async function abrirOs() {
 try {
   await entrar(page); await page.getByText('Olá,').waitFor({ timeout: 20000 });
   await abrirOs();
-  for (const b of ['Visualizar PDF', 'Baixar PDF', 'Enviar pelo WhatsApp']) await page.getByRole('button', { name: b }).first().waitFor({ timeout: 10000 });
+  for (const b of [/Visualizar (PDF|O\.S\.)/, 'Baixar PDF', 'Enviar pelo WhatsApp']) await page.getByRole('button', { name: b }).first().waitFor({ timeout: 10000 });
   check(true, 'botões Visualizar PDF, Baixar PDF e Enviar pelo WhatsApp');
   const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 40000 }), page.getByTestId('pdf-baixar').first().click()]);
   const nome = dl.suggestedFilename(); check(/^os-\d+.*\.pdf$/.test(nome), 'baixa o arquivo PDF (' + nome + ')');

@@ -22,6 +22,6 @@ try {
   await page.getByRole('button', { name: 'Confirmar recebimento' }).click();
   await page.getByText('Paga').first().waitFor({ timeout: 10000 });
   check(true, 'recebimento registrado');
-  const [pop] = await Promise.all([page.waitForEvent('popup', { timeout: 30000 }), page.getByRole('button', { name: 'Visualizar PDF' }).last().click()]);
+  const [pop] = await Promise.all([page.waitForEvent('popup', { timeout: 30000 }), page.getByRole('button', { name: /Visualizar (PDF|O\.S\.)/ }).last().click()]);
   check(/\/storage\/v1\/object\/sign\//.test(pop.url()) || pop.url() !== 'about:blank', 'recibo em PDF aberto a partir do app');
 } finally { await browser.close(); }

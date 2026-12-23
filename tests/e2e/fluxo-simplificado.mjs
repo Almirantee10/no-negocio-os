@@ -20,7 +20,7 @@ try {
   await page.getByTestId('topico-financeiro').click();
   await page.getByTestId('gerar-orcamento').click(); await page.getByTestId('orcamento-gerado').waitFor({ timeout: 20000 });
   check(await page.getByText(/R\$\s?300,00/).first().isVisible() && await page.getByText(/v1/).first().isVisible(), 'orçamento gerado com os itens da O.S. (v1)');
-  check(await page.getByRole('button', { name: /Visualizar PDF/ }).count() > 0 && await page.getByRole('button', { name: /Baixar PDF/ }).count() > 0, 'opções visualizar e baixar PDF');
+  check(await page.getByRole('button', { name: /Visualizar (PDF|O\.S\.)/ }).count() > 0 && await page.getByRole('button', { name: /Baixar PDF/ }).count() > 0, 'opções visualizar e baixar PDF');
   check(await page.getByTestId('orcamento-defasado').count() === 0, 'orçamento em dia não mostra aviso');
   await page.getByTestId('topico-servicos').click(); await page.getByLabel('Valor unitário (R$)').last().fill('350');
   await page.getByText(/Salvo (às )?\d/).waitFor({ timeout: 15000 });
