@@ -78,8 +78,8 @@ function EquipeTempos({ os, tempos, nome, euId, valorHora, mut }: { os: Dados['o
           </View>
           <Texto muted style={{ fontSize: 12 }}>{t.encerrado_em ? 'Encerrado' : t.pausado_em ? 'Pausado' : 'Em andamento'}{(t.valor_hora ?? valorHora) ? ` · R$ ${String(t.valor_hora ?? valorHora).replace('.', ',')}/h` : ''}</Texto>
           {eu && !t.encerrado_em ? <View style={{ flexDirection: 'row', gap: 8 }}>
-            {t.pausado_em ? <Botao titulo="Retomar" onPress={() => void rodar(() => mut.tecRetomar.mutateAsync(os.id))} style={{ flex: 1 }} testID="tec-retomar" /> : <Botao titulo="Pausar" variante="secundario" onPress={() => void rodar(() => mut.tecPausar.mutateAsync(os.id))} style={{ flex: 1 }} testID="tec-pausar" />}
-            <Botao titulo="Encerrar" variante="secundario" onPress={() => void rodar(() => mut.tecEncerrar.mutateAsync(os.id))} style={{ flex: 1 }} testID="tec-encerrar" />
+            {t.pausado_em ? <Botao titulo="Retomar" icone="play" onPress={() => void rodar(() => mut.tecRetomar.mutateAsync(os.id))} style={{ flex: 1 }} testID="tec-retomar" /> : <Botao titulo="Pausar" variante="secundario" onPress={() => void rodar(() => mut.tecPausar.mutateAsync(os.id))} style={{ flex: 1 }} testID="tec-pausar" />}
+            <Botao titulo="Encerrar" icone="stop" variante="secundario" onPress={() => void rodar(() => mut.tecEncerrar.mutateAsync(os.id))} style={{ flex: 1 }} testID="tec-encerrar" />
           </View> : null}
         </View>); })}
       {!sou && !meu && aberta && os.modalidade === 'hora_corrida' ? <Botao titulo="Iniciar meu cronômetro nesta O.S." onPress={() => void rodar(() => mut.tecIniciar.mutateAsync(os.id))} carregando={mut.tecIniciar.isPending} testID="tec-iniciar" /> : null}
@@ -103,7 +103,7 @@ function BarraTempo({ os, onPausar, onRetomar, ocupado, valorHora }: { os: Dados
           <Texto muted style={{ fontSize: 13 }}>Pausas: {formatDuracao(pausaSeg)}</Texto>
         </View>
         {pausado ? <Botao titulo="Retomar" onPress={onRetomar} carregando={ocupado} testID="retomar" />
-          : !motivando ? <Botao titulo="Pausar" variante="secundario" onPress={() => setMotivando(true)} carregando={ocupado} testID="pausar" /> : null}
+          : !motivando ? <Botao titulo="Pausar" icone="pause" variante="secundario" onPress={() => setMotivando(true)} carregando={ocupado} testID="pausar" /> : null}
       </View>
       {motivando && !pausado ? <View style={{ gap: 6 }}>
         <Campo rotulo="Motivo da pausa (opcional)" value={motivo} onChangeText={setMotivo} testID="motivo-pausa" />
@@ -166,7 +166,7 @@ export function FluxoAtendimento(p: Props) {
   const [outroAtivo, setOutroAtivo] = useState<{ id: string; numero: number; pausado: boolean } | null>(null);
   async function iniciar() {
     // Regra padrão: o mesmo técnico não mantém dois cronômetros ativos em O.S. diferentes.
-    const { data: outros } = await supabase.from('ordens_servico').select('id,numero,pausado_em').eq('tecnico_id', session!.user.id).neq('id', os.id).not('iniciado_em', 'is', null).is('encerrado_em', null).is('pausado_em', null).eq('modo_horas', 'automatico').not('status', 'in', '(concluida,cancelada)').limit(1);
+    const { data: outros } = await supabase.from('ordens_servico').select('id,numero,pausado_em').eq('tecnico_id', session!.user.id).neq('id', os.id).not('iniciado_em', 'is', null).is('encerrado_em', null).is('pausado_em', null).eq('modo_horas', 'automatico').eq('modalidade', 'hora_corrida').neq('tipo_negocio', 'interna').not('status', 'in', '(concluida,cancelada)').limit(1);
     if (outros && outros.length) { setOutroAtivo({ id: outros[0].id, numero: outros[0].numero, pausado: !!outros[0].pausado_em }); return; }
     setOutroAtivo(null);
     await p.run(async () => {
@@ -234,7 +234,7 @@ export function FluxoAtendimento(p: Props) {
   const [relogioAberto, setRelogioAberto] = useState(false);
   const horasNovo = os.modalidade === 'hora_corrida' && !interna;
   const novoHoras = (<>
-    {emAndamento ? <Botao titulo="Encerrar apontamento" onPress={encerrar} carregando={m.encerrar.isPending} style={{ minHeight: 56 }} testID="encerrar-atendimento" /> : null}
+    {emAndamento ? <Botao titulo="Encerrar apontamento" icone="stop" onPress={encerrar} carregando={m.encerrar.isPending} style={{ minHeight: 56 }} testID="encerrar-atendimento" /> : null}
     <PainelHoras os={os} apontamentos={apont} totalSeg={efSeg ?? 0} valorHora={vHora != null ? Number(vHora) : null} tecnico={tecnico} rodando={emAndamento} travado={!editavelOs} cobrar={cobrarHora}
       onAbrirRelogio={() => setRelogioAberto(true)} onIniciarAuto={async () => { if (emAndamento) return; await (os.iniciado_em && os.encerrado_em ? novoApont() : iniciar()); setRelogioAberto(true); }} />
     {relogioAberto && emAndamento ? <Folha titulo="Mão de obra" onFechar={() => setRelogioAberto(false)} testID="relogio-janela">
@@ -307,7 +307,7 @@ export function FluxoAtendimento(p: Props) {
               <Botao titulo={`Voltar à O.S. ${outroAtivo.numero}`} variante="secundario" onPress={() => router.push(`/os/${outroAtivo.id}` as any)} testID="outro-ativo-voltar" />
               <Botao titulo="Pausar o outro apontamento" variante="secundario" onPress={async () => { await m.pausar.mutateAsync({ id: outroAtivo.id }); setOutroAtivo(null); }} testID="outro-ativo-pausar" />
             </Cartao> : null}
-            <Botao titulo="Iniciar atendimento" onPress={iniciar} carregando={m.iniciar.isPending} style={{ minHeight: 64 }} testID="iniciar-atendimento" />
+            <Botao titulo="Iniciar atendimento" icone="play" onPress={iniciar} carregando={m.iniciar.isPending} style={{ minHeight: 64 }} testID="iniciar-atendimento" />
           </> : <EditorHoras key={modoLocal} os={os} pausas={pausas} modoInicial={modoLocal} onFeito={() => {}} />}
         </> : <>
           <Cartao testID="resumo-inicio">
@@ -319,7 +319,7 @@ export function FluxoAtendimento(p: Props) {
               <Texto muted>{os.loc_inicio ? `Localização registrada (${os.loc_inicio.lat.toFixed(5)}, ${os.loc_inicio.lng.toFixed(5)})` : 'Localização não registrada'}</Texto>
             </> : null}
             {podeEditarHoras ? <Botao titulo="Editar horas" variante="secundario" onPress={() => setEditandoHoras(true)} style={{ minHeight: 44, marginTop: 6 }} testID="editar-horas-inicio" /> : null}
-            {os.modo_horas === 'automatico' && !os.iniciado_em ? <Botao titulo="Iniciar atendimento" onPress={iniciar} carregando={m.iniciar.isPending} testID="iniciar-atendimento" /> : null}
+            {os.modo_horas === 'automatico' && !os.iniciado_em ? <Botao titulo="Iniciar atendimento" icone="play" onPress={iniciar} carregando={m.iniciar.isPending} testID="iniciar-atendimento" /> : null}
           </Cartao>
           {os.modo_horas === 'automatico' && os.iniciado_em && !os.encerrado_em ? <Botao titulo="Encerrar apontamento" onPress={encerrar} carregando={m.encerrar.isPending} style={{ minHeight: 56 }} testID="encerrar-atendimento" /> : null}
           {(os.encerrado_em || os.modo_horas === 'manual_total') && os.modo_horas !== 'sem' ? <ResumoHoras /> : null}

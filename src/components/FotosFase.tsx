@@ -50,9 +50,10 @@ export function FotosFase({ osId, fase, midias, editavel }: { osId: string; fase
       if (camera) { const p = await ImagePicker.requestCameraPermissionsAsync(); if (!p.granted) return setErro('Permita o uso da câmera para tirar fotos.'); }
       const r = camera ? await ImagePicker.launchCameraAsync({ quality: 0.7 }) : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7, allowsMultipleSelection: true });
       if (r.canceled || !r.assets?.length) return;
-      const em = new Date().toISOString();
-      setPend((p) => [...p, ...r.assets.map((a, i) => ({ key: `${Date.now()}-${i}`, uri: a.uri, mime: a.mimeType ?? 'image/jpeg', legenda: '', em }))]);
-    } catch (e: any) { setErro(e.message ?? 'Não foi possível adicionar a foto.'); }
+      // Ação direta: a foto é enviada assim que é tirada/escolhida (a descrição pode ser editada depois).
+      setEnviando(true);
+      for (const a of r.assets) await midia.mutateAsync({ os: osId, uri: a.uri, tipo: 'foto', fase, mime: a.mimeType ?? 'image/jpeg', legenda: '' });
+    } catch (e: any) { setErro(e.message ?? 'Não foi possível adicionar a foto.'); } finally { setEnviando(false); }
   }
   async function confirmar() {
     setErro(null); setEnviando(true);
@@ -64,8 +65,8 @@ export function FotosFase({ osId, fase, midias, editavel }: { osId: string; fase
     <View style={{ gap: 10 }} testID={`fotos-${fase}`}>
       <Texto style={{ fontWeight: '700' }}>{rotulo}</Texto>
       {editavel ? <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Botao titulo={`Tirar foto (${fase})`} variante="secundario" onPress={() => adicionar(true)} style={{ flex: 1 }} />
-        <Botao titulo={`Galeria (${fase})`} variante="secundario" onPress={() => adicionar(false)} style={{ flex: 1 }} />
+        <Botao titulo={`Tirar foto (${fase})`} icone="camera-outline" variante="secundario" onPress={() => adicionar(true)} carregando={enviando} style={{ flex: 1 }} testID={`foto-camera-${fase}`} />
+        <Botao titulo={`Galeria (${fase})`} icone="images-outline" variante="secundario" onPress={() => adicionar(false)} carregando={enviando} style={{ flex: 1 }} testID={`foto-galeria-${fase}`} />
       </View> : null}
       {pend.length ? <View style={{ gap: 8 }}>
         <Texto muted>Fotos ainda não confirmadas — confira, descreva e confirme:</Texto>

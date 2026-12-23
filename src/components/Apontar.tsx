@@ -162,8 +162,8 @@ export function PainelKm({ os, deslocamentos, empresaId, valorPadrao, travado }:
             <Text style={{ color: t.muted, fontSize: 13 }}>{ab ? `Iniciado em ${fmtData(d.criado_em)} · ${formatBRL(v)}/km` : `${fmtKm(Number(d.km_total))} × ${formatBRL(v)}${d.km_ini != null ? ` · ${Number(d.km_ini).toLocaleString('pt-BR')} → ${Number(d.km_fim).toLocaleString('pt-BR')}` : ''}${d.obs ? ` · ${d.obs}` : ''}`}</Text>
             {d.foto_ini_path || d.foto_fim_path ? <View style={{ flexDirection: 'row', gap: 8 }}>{d.foto_ini_path ? <FotoSalva path={d.foto_ini_path} legenda={`KM inicial · ${d.foto_ini_em ? fmtData(d.foto_ini_em) : ''}`} /> : null}{d.foto_fim_path ? <FotoSalva path={d.foto_fim_path} legenda={`KM final · ${d.foto_fim_em ? fmtData(d.foto_fim_em) : ''}`} /> : null}</View> : null}
             {!travado ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
-              {ab ? <Botao titulo="Finalizar deslocamento" onPress={() => abrir({ final: d.id })} style={{ flex: 2, minHeight: 44 }} testID="finalizar-desl" /> : null}
-              <Botao titulo="Editar" variante="secundario" onPress={() => abrir({ editar: d.id }, d)} style={{ flex: 1, minHeight: 44 }} testID={`desl-editar-${i}`} />
+              {ab ? <Botao titulo="Finalizar deslocamento" icone="stop-circle-outline" onPress={() => abrir({ final: d.id })} style={{ flex: 2, minHeight: 44 }} testID="finalizar-desl" /> : null}
+              <Botao titulo="Editar" icone="create-outline" variante="secundario" onPress={() => abrir({ editar: d.id }, d)} style={{ flex: 1, minHeight: 44 }} testID={`desl-editar-${i}`} />
               <Botao titulo={confExcluir === d.id ? 'Confirmar' : 'Remover'} variante="secundario" onPress={() => { if (confExcluir === d.id) { setConfExcluir(null); m.excluirDesl.mutate(d.id); } else setConfExcluir(d.id); }} style={{ flex: 1, minHeight: 44 }} testID={`desl-remover-${i}`} />
             </View> : null}
           </View>); })}
@@ -263,7 +263,7 @@ export function PainelHoras({ os, apontamentos, totalSeg, valorHora, tecnico, ro
           </View>
           <Text style={{ color: t.muted, fontSize: 13 }}>{horasDecimais(a.trabalhado_seg).toLocaleString('pt-BR')} h × {formatBRL(valorDe(a))}{a.tipo === 'automatico' ? ` · ${fmtData(a.inicio)} → ${fmtData(a.fim)}` : ''}{a.obs ? ` · ${a.obs}` : ''}</Text>
           {!travado ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
-            <Botao titulo="Editar" variante="secundario" onPress={() => abrir({ editar: a.id }, a)} style={{ flex: 1, minHeight: 44 }} testID={`apont-editar-${i}`} />
+            <Botao titulo="Editar" icone="create-outline" variante="secundario" onPress={() => abrir({ editar: a.id }, a)} style={{ flex: 1, minHeight: 44 }} testID={`apont-editar-${i}`} />
             <Botao titulo={conf === a.id ? 'Confirmar' : 'Remover'} variante="secundario" onPress={() => { if (conf === a.id) { setConf(null); m.excluirApont.mutate(a.id); } else setConf(a.id); }} style={{ flex: 1, minHeight: 44 }} testID={`apont-remover-${i}`} />
           </View> : null}
         </View>))}

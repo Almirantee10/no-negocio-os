@@ -20,3 +20,5 @@
 - `os_deslocamentos.foto_ini_path/foto_ini_em/foto_fim_path/foto_fim_em` (foto do painel ligada ao deslocamento); `empresas.km_foto_obrigatoria` (Atendimento > "Exigir foto do painel").
 - Play de mão de obra inicia direto e abre a janela do relógio (Pausar/Retomar/Encerrar/Minimizar).
 - Nova tela Equipamentos (`/equipamentos`).
+
+## 0056 — Cronômetro único só vale para O.S. de hora corrida (uma O.S. antiga de valor fechado com timer aberto bloqueava o início).
