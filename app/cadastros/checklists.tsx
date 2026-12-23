@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useModelos, useRecebimentoMut, type Finalidade } from '../../src/lib/queries/recebimento';
+import { MODELO_ELETRONICA_AGRICOLA } from '../../src/lib/cadastros';
 import { useTiposAtivos } from '../../src/lib/queries/cadastros';
 import { MODELOS_PADRAO, normalizaModelo } from '../../src/lib/recebimento';
 import { TESTES_PADRAO } from '../../src/lib/qualidade';
@@ -25,6 +26,9 @@ export default function Checklists() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{TIPOS.map((x) => <Chip key={x} rotulo={x} ativo={tipo === x} onPress={() => setTipo(x)} />)}</View>
       {q.isLoading ? <Carregando /> : q.error ? <Erro mensagem="Não foi possível carregar os modelos." onTentar={() => q.refetch()} /> : <>
         {q.data?.personalizados.has(tipo) ? <Texto muted>Modelo personalizado da sua empresa.</Texto> : <Texto muted>Modelo padrão do sistema.</Texto>}
+        {(() => { const bases: Record<string, string[]> = fin === 'qualidade' ? (TESTES_PADRAO as Record<string, string[]>) : { ...(MODELOS_PADRAO as Record<string, string[]>), 'Eletrônica agrícola (módulo)': MODELO_ELETRONICA_AGRICOLA };
+          return (<>{!itens.length ? <Texto muted>Este tipo ainda não tem itens. Comece a partir de um modelo pronto (você poderá editar tudo) ou adicione item por item.</Texto> : null}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{Object.keys(bases).map((k) => <Chip key={k} testID={`base-${k}`} rotulo={`${itens.length ? 'Acrescentar' : 'Usar'}: ${k}`} onPress={() => { const novos = bases[k].filter((x) => !itens.some((y) => y.trim().toLowerCase() === x.toLowerCase())); setItens([...itens, ...novos]); }} />)}</View></>); })()}
         <Texto style={{ fontWeight: '800' }}>Itens de verificação ({itens.length})</Texto>
         {itens.map((it, i) => (
           <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} testID={`item-${i}`}>

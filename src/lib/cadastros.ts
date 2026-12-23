@@ -26,3 +26,5 @@ export function textoAcessorios(l: AcessorioRec[], livre: string): string | null
   const p = l.map((a) => `${a.nome}${a.qtd > 1 ? ` (${a.qtd})` : ''}${a.obs?.trim() ? ` — ${a.obs.trim()}` : ''}`); if (livre.trim()) p.push(livre.trim());
   return p.length ? p.join('; ') : null;
 }
+// Modelos-base de checklist de recebimento: ponto de partida para qualquer tipo (copiados, depois editáveis).
+export const MODELO_ELETRONICA_AGRICOLA = ['Estado físico da carcaça', 'Integridade dos conectores', 'Presença de oxidação', 'Sinais de umidade', 'Sinais de curto-circuito', 'Lacres violados', 'Identificação do número de série', 'Equipamento liga normalmente', 'Comunicação eletrônica', 'Sinais de reparos anteriores'];
