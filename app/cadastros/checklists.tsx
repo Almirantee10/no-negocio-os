@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useTheme } from '../../src/lib/useTheme';
 import { useModelos, useRecebimentoMut, type Finalidade } from '../../src/lib/queries/recebimento';
 import { MODELO_ELETRONICA_AGRICOLA } from '../../src/lib/cadastros';
 import { useSessao } from '../../src/lib/queries/sessao';
@@ -11,6 +13,7 @@ import { Botao, Cabecalho, Campo, Carregando, Chip, Erro, Sucesso, Tela, Texto }
 
 // Modelos editáveis do checklist de recebimento, por tipo de equipamento (um item por linha).
 export default function Checklists() {
+  const t = useTheme();
   const [fin, setFin] = useState<Finalidade>('entrada'); const q = useModelos(fin); const { salvarModelo } = useRecebimentoMut(); const { tipos: tiposCad } = useTiposAtivos(); const TIPOS = tiposCad.map((x) => x.nome); const [tipoSel, setTipo] = useState<string | null>(null); const tipo = tipoSel ?? TIPOS[0] ?? ''; const [texto, setTexto] = useState(''); const [novoItem, setNovoItem] = useState(''); const { empresa, recarregar } = useSessao() as any; const negMut = useNegocioMut(); const ocultos: string[] = empresa?.modelos_base_ocultos ?? []; const [verOcultos, setVerOcultos] = useState(false);
   const alternaOculto = async (k: string) => { setErro(null); try { await negMut.salvarEmpresa.mutateAsync({ modelos_base_ocultos: ocultos.includes(k) ? ocultos.filter((x) => x !== k) : [...ocultos, k] }); await recarregar(); } catch (e: any) { setErro(e.message); } };
   const itens = texto ? texto.split('\n') : []; const setItens = (l: string[]) => setTexto(l.join('\n'));
@@ -32,10 +35,12 @@ export default function Checklists() {
         {(() => { const bases: Record<string, string[]> = fin === 'qualidade' ? (TESTES_PADRAO as Record<string, string[]>) : { ...(MODELOS_PADRAO as Record<string, string[]>), 'Agrícola': MODELO_ELETRONICA_AGRICOLA };
           return (<>{!itens.length ? <Texto muted>Este tipo ainda não tem itens. Comece a partir de um modelo pronto (você poderá editar tudo) ou adicione item por item.</Texto> : null}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{Object.keys(bases).filter((k) => verOcultos || !ocultos.includes(`${fin}:${k}`)).map((k) => { const oc = ocultos.includes(`${fin}:${k}`); return (
-              <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 2, opacity: oc ? 0.55 : 1 }}>
-                <Chip testID={`base-${k}`} rotulo={`${itens.length ? 'Acrescentar' : 'Usar'}: ${k}`} onPress={() => { const novos = bases[k].filter((x) => !itens.some((y) => y.trim().toLowerCase() === x.toLowerCase())); setItens([...itens, ...novos]); }} />
-                <Chip testID={`ocultar-${k}`} rotulo={oc ? 'Mostrar' : 'Ocultar'} onPress={() => alternaOculto(`${fin}:${k}`)} /></View>); })}</View>
-            {ocultos.some((o) => o.startsWith(`${fin}:`)) ? <Chip testID="ver-ocultos" rotulo={verOcultos ? 'Recolher ocultos' : `Mostrar ocultos (${ocultos.filter((o) => o.startsWith(`${fin}:`)).length})`} onPress={() => setVerOcultos(!verOcultos)} /> : null}
+              <View key={k} style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: t.border, borderRadius: 999, opacity: oc ? 0.5 : 1 }}>
+                <Pressable testID={`base-${k}`} accessibilityRole="button" onPress={() => { const novos = bases[k].filter((x) => !itens.some((y) => y.trim().toLowerCase() === x.toLowerCase())); setItens([...itens, ...novos]); }} style={{ paddingVertical: 8, paddingLeft: 14, paddingRight: 8 }}>
+                  <Text style={{ color: t.fg, fontWeight: '600' }}>{itens.length ? 'Acrescentar' : 'Usar'}: {k}</Text></Pressable>
+                <Pressable testID={`ocultar-${k}`} accessibilityRole="button" accessibilityLabel={oc ? `Mostrar ${k}` : `Ocultar ${k}`} hitSlop={8} onPress={() => alternaOculto(`${fin}:${k}`)} style={{ paddingVertical: 8, paddingRight: 12, paddingLeft: 4, flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+                  <Ionicons name={oc ? 'add-circle-outline' : 'close'} size={15} color={t.muted} /><Text style={{ color: t.muted, fontSize: 11 }}>{oc ? 'mostrar' : 'ocultar'}</Text></Pressable></View>); })}</View>
+            {ocultos.some((o) => o.startsWith(`${fin}:`)) ? <Pressable testID="ver-ocultos" onPress={() => setVerOcultos(!verOcultos)}><Text style={{ color: t.muted, fontSize: 13, textDecorationLine: 'underline' }}>{verOcultos ? 'Recolher ocultos' : `Mostrar ocultos (${ocultos.filter((o) => o.startsWith(`${fin}:`)).length})`}</Text></Pressable> : null}
           </>); })()}
         <Texto style={{ fontWeight: '800' }}>Itens de verificação ({itens.length})</Texto>
         {itens.map((it, i) => (
