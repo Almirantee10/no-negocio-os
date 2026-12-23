@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useModelos, useRecebimentoMut, type Finalidade } from '../../src/lib/queries/recebimento';
 import { MODELO_ELETRONICA_AGRICOLA } from '../../src/lib/cadastros';
+import { useSessao } from '../../src/lib/queries/sessao';
+import { useNegocioMut } from '../../src/lib/queries/negocio';
 import { useTiposAtivos } from '../../src/lib/queries/cadastros';
 import { MODELOS_PADRAO, normalizaModelo } from '../../src/lib/recebimento';
 import { TESTES_PADRAO } from '../../src/lib/qualidade';
@@ -9,7 +11,8 @@ import { Botao, Cabecalho, Campo, Carregando, Chip, Erro, Sucesso, Tela, Texto }
 
 // Modelos editáveis do checklist de recebimento, por tipo de equipamento (um item por linha).
 export default function Checklists() {
-  const [fin, setFin] = useState<Finalidade>('entrada'); const q = useModelos(fin); const { salvarModelo } = useRecebimentoMut(); const { tipos: tiposCad } = useTiposAtivos(); const TIPOS = tiposCad.map((x) => x.nome); const [tipoSel, setTipo] = useState<string | null>(null); const tipo = tipoSel ?? TIPOS[0] ?? ''; const [texto, setTexto] = useState(''); const [novoItem, setNovoItem] = useState('');
+  const [fin, setFin] = useState<Finalidade>('entrada'); const q = useModelos(fin); const { salvarModelo } = useRecebimentoMut(); const { tipos: tiposCad } = useTiposAtivos(); const TIPOS = tiposCad.map((x) => x.nome); const [tipoSel, setTipo] = useState<string | null>(null); const tipo = tipoSel ?? TIPOS[0] ?? ''; const [texto, setTexto] = useState(''); const [novoItem, setNovoItem] = useState(''); const { empresa, recarregar } = useSessao() as any; const negMut = useNegocioMut(); const ocultos: string[] = empresa?.modelos_base_ocultos ?? []; const [verOcultos, setVerOcultos] = useState(false);
+  const alternaOculto = async (k: string) => { setErro(null); try { await negMut.salvarEmpresa.mutateAsync({ modelos_base_ocultos: ocultos.includes(k) ? ocultos.filter((x) => x !== k) : [...ocultos, k] }); await recarregar(); } catch (e: any) { setErro(e.message); } };
   const itens = texto ? texto.split('\n') : []; const setItens = (l: string[]) => setTexto(l.join('\n'));
   const addItem = () => { const v = novoItem.trim(); if (!v) return; if (itens.some((x) => x.trim().toLowerCase() === v.toLowerCase())) return setErro('Esse item já existe neste modelo.'); setErro(null); setItens([...itens, v]); setNovoItem(''); };
   const mover = (i: number, d: number) => { const n = [...itens]; [n[i], n[i + d]] = [n[i + d], n[i]]; setItens(n); };
@@ -26,9 +29,14 @@ export default function Checklists() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{TIPOS.map((x) => <Chip key={x} rotulo={x} ativo={tipo === x} onPress={() => setTipo(x)} />)}</View>
       {q.isLoading ? <Carregando /> : q.error ? <Erro mensagem="Não foi possível carregar os modelos." onTentar={() => q.refetch()} /> : <>
         {q.data?.personalizados.has(tipo) ? <Texto muted>Modelo personalizado da sua empresa.</Texto> : <Texto muted>Modelo padrão do sistema.</Texto>}
-        {(() => { const bases: Record<string, string[]> = fin === 'qualidade' ? (TESTES_PADRAO as Record<string, string[]>) : { ...(MODELOS_PADRAO as Record<string, string[]>), 'Eletrônica agrícola (módulo)': MODELO_ELETRONICA_AGRICOLA };
+        {(() => { const bases: Record<string, string[]> = fin === 'qualidade' ? (TESTES_PADRAO as Record<string, string[]>) : { ...(MODELOS_PADRAO as Record<string, string[]>), 'Agrícola': MODELO_ELETRONICA_AGRICOLA };
           return (<>{!itens.length ? <Texto muted>Este tipo ainda não tem itens. Comece a partir de um modelo pronto (você poderá editar tudo) ou adicione item por item.</Texto> : null}
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{Object.keys(bases).map((k) => <Chip key={k} testID={`base-${k}`} rotulo={`${itens.length ? 'Acrescentar' : 'Usar'}: ${k}`} onPress={() => { const novos = bases[k].filter((x) => !itens.some((y) => y.trim().toLowerCase() === x.toLowerCase())); setItens([...itens, ...novos]); }} />)}</View></>); })()}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{Object.keys(bases).filter((k) => verOcultos || !ocultos.includes(`${fin}:${k}`)).map((k) => { const oc = ocultos.includes(`${fin}:${k}`); return (
+              <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 2, opacity: oc ? 0.55 : 1 }}>
+                <Chip testID={`base-${k}`} rotulo={`${itens.length ? 'Acrescentar' : 'Usar'}: ${k}`} onPress={() => { const novos = bases[k].filter((x) => !itens.some((y) => y.trim().toLowerCase() === x.toLowerCase())); setItens([...itens, ...novos]); }} />
+                <Chip testID={`ocultar-${k}`} rotulo={oc ? 'Mostrar' : 'Ocultar'} onPress={() => alternaOculto(`${fin}:${k}`)} /></View>); })}</View>
+            {ocultos.some((o) => o.startsWith(`${fin}:`)) ? <Chip testID="ver-ocultos" rotulo={verOcultos ? 'Recolher ocultos' : `Mostrar ocultos (${ocultos.filter((o) => o.startsWith(`${fin}:`)).length})`} onPress={() => setVerOcultos(!verOcultos)} /> : null}
+          </>); })()}
         <Texto style={{ fontWeight: '800' }}>Itens de verificação ({itens.length})</Texto>
         {itens.map((it, i) => (
           <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} testID={`item-${i}`}>
