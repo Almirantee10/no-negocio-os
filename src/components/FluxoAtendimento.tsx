@@ -33,6 +33,7 @@ import { Seletor } from './Seletor';
 import { permiteHoraCorrida } from '../lib/tiposNegocio';
 import { usaHorasKm } from '../lib/tiposNegocio';
 import { RecebimentoInterno } from './RecebimentoInterno';
+import { RegistrarFotos } from './RegistrarFotos';
 import { Diagnostico } from './Diagnostico';
 import { Qualidade } from './Qualidade';
 import { PainelKm, PainelHoras, PontoPendente, Folha } from './Apontar';
@@ -272,7 +273,7 @@ export function FluxoAtendimento(p: Props) {
             <View style={{ flexDirection: 'row', gap: 8 }}><Botao titulo="Cancelar" variante="secundario" style={{ flex: 1 }} onPress={() => setNovaMod(null)} /><Botao titulo="Confirmar troca" style={{ flex: 1 }} testID="confirmar-modalidade" onPress={() => { const x = novaMod; setNovaMod(null); void p.run(() => m.atualizar.mutateAsync({ id: os.id, campos: { modalidade: x } }), 'Modalidade alterada.'); }} /></View>
           </View> : null}
         </Cartao> : null}
-        {interna ? <RecebimentoInterno os={os as any} empresaNome={emp?.nome ?? ''} equipamento={eq ?? 'equipamento'} editavel={editavelOs} /> : null}
+        {interna ? <RecebimentoInterno os={os as any} empresaNome={emp?.nome ?? ''} equipamento={eq ?? 'equipamento'} editavel={editavelOs} midias={midias} /> : null}
         <Campo rotulo="Observações iniciais" value={campos.obs_iniciais} onChangeText={(v) => editar({ obs_iniciais: v })} multiline testID="obs-iniciais" />
         {!['aguardando_finalizacao'].includes(os.status) && proximosStatus(os.status).some((x) => !['concluida', 'aguardando_finalizacao', 'em_atendimento', 'pausada'].includes(x)) ? <View style={{ gap: 8 }} testID="status-rapido"><Texto style={{ fontWeight: '700' }}>Alterar situação</Texto>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{proximosStatus(os.status).filter((x) => !['concluida', 'aguardando_finalizacao', 'em_atendimento', 'pausada'].includes(x)).map((x) => <Botao key={x} icone="swap-horizontal-outline" titulo={ROTULO_STATUS[x]} variante="secundario" style={{ minHeight: 44, flexGrow: 1 }} testID={`status-${x}`} onPress={() => p.run(() => m.status.mutateAsync({ id: os.id, para: x as StatusOs }), `Status: ${ROTULO_STATUS[x as StatusOs]}`)} />)}</View></View> : null}
@@ -352,6 +353,7 @@ export function FluxoAtendimento(p: Props) {
       </>;
       case 'despesas': return <><SeletorItens itens={itens} onChange={setItens} grupo="despesas" /><Cartao><Texto muted>Despesas adicionais {formatBRL(sub(['despesa']))}</Texto></Cartao></>;
       case 'financeiro': return <>
+        {interna && os.status !== 'cancelada' ? <RegistrarFotos osId={os.id} midias={midias} editavel={editavelOs} /> : null}
         <ResumoFinanceiro resumo={resumoFin} estimativa={rodando && !!estSeg} />
         {pode('desconto.conceder') || pode('os.editar') ? <View style={{ gap: 8 }} testID="valor-negociado-bloco">
           <Campo rotulo="Valor final negociado (R$)" value={negociado} onChangeText={setNegociado} keyboardType="decimal-pad" placeholder={`Total calculado: ${formatBRL(adjR.subtotal)}`} testID="valor-negociado" />
@@ -403,7 +405,7 @@ export function FluxoAtendimento(p: Props) {
       case 'pecas': return tem('peca', 'material') ? 'ok' : 'vazio';
       case 'despesas': return tem('despesa') ? 'ok' : 'vazio';
       case 'diagnostico': return campos.diagnostico.trim() && campos.servico.trim() ? 'ok' : campos.diagnostico.trim() || campos.servico.trim() ? 'pend' : 'vazio';
-      case 'fotos': return midias.some((x) => x.tipo === 'foto') ? 'ok' : 'vazio';
+      case 'fotos': { const a = midias.some((x) => x.tipo === 'foto' && x.fase === 'antes'); const d = midias.some((x) => x.tipo === 'foto' && x.fase === 'depois'); if (os.tipo_negocio === 'interna') return a && d ? 'ok' : a || d ? 'pend' : 'vazio'; return midias.some((x) => x.tipo === 'foto') ? 'ok' : 'vazio'; }
       case 'assinaturas': return os.assinatura_cliente_path && os.assinatura_tecnico_path ? 'ok' : os.assinatura_cliente_path || os.assinatura_tecnico_path ? 'pend' : 'vazio';
       case 'financeiro': return itens.length || os.status === 'concluida' ? 'ok' : 'vazio';
       default: return 'vazio';

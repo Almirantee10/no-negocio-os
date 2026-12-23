@@ -1,3 +1,4 @@
+import { RegistrarFotos } from './RegistrarFotos';
 import React, { useEffect, useState } from 'react';
 import { Linking, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { useTheme } from '../lib/useTheme';
@@ -16,7 +17,7 @@ import { consumirPreRec } from '../lib/preRecebimento';
 
 type OsRec = { id: string; status: string; clientes: { nome: string; whatsapp: string | null } };
 // Recebimento do equipamento (assistência interna): protocolo, acessórios, checklist de entrada. Nunca guarda senha de aparelho.
-export function RecebimentoInterno({ os, empresaNome, equipamento, editavel }: { os: OsRec; empresaNome: string; equipamento: string; editavel: boolean }) {
+export function RecebimentoInterno({ os, empresaNome, equipamento, editavel, midias }: { os: OsRec; empresaNome: string; equipamento: string; editavel: boolean; midias?: any[] }) {
   useSemearCadastros(); const [modalAc, setModalAc] = useState(false); const t = useTheme(); const rec = useRecebimento(os.id); const assinar = useAssinaturaEntrada(os.id); const modelos = useModelos(); const { tipos: tiposCad } = useTiposAtivos(); const acCad = useCadastro('acessorios'); const tiposTodos = useCadastro('tipos_equipamento'); const [acSel, setAcSel] = useState<AcessorioRec[]>([]); const vinc = useVinculos(); const [semAc, setSemAc] = useState(false); const catsQ = useCadastro('categorias_equipamento'); const marcasQ = useCadastro('marcas_equipamento'); const modelosQ = useCadastro('modelos_equipamento'); const [catSel, setCatSel] = useState<string | null>(null); const [marca, setMarca] = useState<string | null>(null); const [modelo, setModelo] = useState<string | null>(null); const { salvar } = useRecebimentoMut();
   const [conf, setConf] = useState<null | (() => void)>(null);
   const [tipo, setTipo] = useState<string | null>(null); const [acess, setAcess] = useState(''); const [bloq, setBloq] = useState(false); const [obsB, setObsB] = useState(''); const [geral, setGeral] = useState('');
@@ -113,7 +114,7 @@ export function RecebimentoInterno({ os, empresaNome, equipamento, editavel }: {
             {it.estado === 'avaria' ? <Campo rotulo="Descreva a avaria *" value={it.obs ?? ''} onChangeText={(v) => mudaItem(i, { obs: v })} testID={`rec-avaria-${i}`} /> : null}
           </Cartao>))}
         <Campo rotulo="Estado geral / observações do recebimento" value={geral} onChangeText={setGeral} multiline />
-        <Texto muted>Fotos de recebimento (com data e hora): use a etapa 3 desta O.S.</Texto>
+        <RegistrarFotos osId={os.id} midias={midias ?? []} editavel={editavel} />
         {erro ? <Erro mensagem={erro} /> : null}{ok ? <Sucesso mensagem={ok} /> : null}
         {editavel ? <Botao titulo={rec.data ? 'Atualizar recebimento' : 'Salvar recebimento e gerar protocolo'} onPress={gravar} carregando={salvar.isPending} testID="rec-salvar" /> : null}
         {rec.data ? <Botao titulo="Enviar comprovante por WhatsApp" variante="secundario" testID="rec-whats" onPress={() => Linking.openURL(whatsappLink(os.clientes.whatsapp ?? '', mensagemRecebimento({ cliente: os.clientes.nome, empresa: empresaNome, protocolo: rec.data!.protocolo, equipamento, avarias, acessorios: acess })))} /> : null}
