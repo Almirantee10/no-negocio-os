@@ -384,7 +384,16 @@ export function FluxoAtendimento(p: Props) {
   const salvoTxt = p.salvando ? 'Salvando…' : (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'Aguardando sincronização (sem internet)' : p.salvoEm ? `Salvo às ${p.salvoEm.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : 'Salvamento automático ativo';
 
   // Situação de cada etapa: verde = preenchida, amarelo = pendência real (apontamento aberto ou preenchimento parcial), cinza = ainda não usada (opcional não vira pendência).
-  const statusTopico = (id: TopicoId): 'ok' | 'pend' | 'vazio' => {
+  const chaveEtapas = `etapas-os-${os.id}`;
+  const [confirmadas, setConfirmadas] = useState<string[]>(() => { try { return JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem(chaveEtapas)) || '[]'); } catch { return []; } });
+  const confirmar = (id: string) => setConfirmadas((l) => { if (l.includes(id)) return l; const n = [...l, id]; try { localStorage.setItem(chaveEtapas, JSON.stringify(n)); } catch {} return n; });
+  // Fotos e Testes: passar por "Salvar e avançar" confirma a etapa (sem foto = amarelo, de acordo); sem passar = vermelho.
+  const statusTopico = (id: TopicoId): 'ok' | 'pend' | 'vazio' | 'verm' => {
+    const b = statusBase(id); if (b === 'ok') return b;
+    if (id === 'fotos' || id === 'qualidade') return confirmadas.includes(id) ? (id === 'fotos' ? 'pend' : 'ok') : b === 'pend' ? b : 'verm';
+    return b;
+  };
+  const statusBase = (id: TopicoId): 'ok' | 'pend' | 'vazio' => {
     const tem = (...tp: string[]) => itens.some((i) => tp.includes(i.tipo));
     switch (id) {
       case 'geral': return 'ok';
@@ -400,11 +409,11 @@ export function FluxoAtendimento(p: Props) {
       default: return 'vazio';
     }
   };
-  const COR_STATUS = { ok: '#16A34A', pend: '#F59E0B', vazio: '#9CA3AF' } as const;
+  const COR_STATUS = { ok: '#16A34A', pend: '#F59E0B', vazio: '#9CA3AF', verm: '#DC2626' } as const;
   const idxAtual = topicos.findIndex((x) => x.id === topico); const proximo = topicos[idxAtual + 1]; const anterior = topicos[idxAtual - 1];
   const rolarTopo = () => { if (typeof window !== 'undefined' && (window as any).scrollTo) (window as any).scrollTo({ top: 0, behavior: 'smooth' }); };
   const [avancando, setAvancando] = useState(false);
-  const salvarEAvancar = async () => { setAvancando(true); try { await p.salvarAgora?.(); if (proximo) ir(proximo.id); else setFinalizar(true); rolarTopo(); } finally { setAvancando(false); } };
+  const salvarEAvancar = async () => { setAvancando(true); try { await p.salvarAgora?.(); confirmar(topico); if (proximo) ir(proximo.id); else setFinalizar(true); rolarTopo(); } finally { setAvancando(false); } };
   const navEtapas = !finalizar && os.status !== 'cancelada' ? (
     <View testID="nav-etapas" style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
       <Botao titulo="Voltar" variante="secundario" icone="arrow-back" onPress={() => { if (anterior) { ir(anterior.id); rolarTopo(); } }} desabilitado={!anterior} testID="etapa-voltar" style={{ flex: 1, minHeight: 52 }} />
@@ -418,12 +427,12 @@ export function FluxoAtendimento(p: Props) {
         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 12, borderRadius: 10, backgroundColor: ativo ? MENU.sel : 'transparent' }}>
         <Ionicons name={tp.icone as any} size={18} color={ativo ? MENU.verde : MENU.texto} />
         <Texto style={{ flex: 1, fontWeight: ativo ? '800' : '600', color: ativo ? MENU.verde : MENU.texto }}>{tp.rotulo}</Texto>
-        {alerta ? <PontoPendente tamanho={9} testID={`pendente-${tp.id}`} /> : <View testID={`status-${tp.id}`} accessibilityLabel={`Etapa ${tp.rotulo}: ${st === 'ok' ? 'preenchida' : st === 'pend' ? 'com pendência' : 'não preenchida'}`} style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: COR_STATUS[st] }} />}
+        {alerta ? <PontoPendente tamanho={9} testID={`pendente-${tp.id}`} /> : <View testID={`status-${tp.id}`} accessibilityLabel={`Etapa ${tp.rotulo}: ${st === 'ok' ? 'preenchida' : st === 'pend' ? 'com pendência' : st === 'verm' ? 'etapa não revisada' : 'não preenchida'}`} style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: COR_STATUS[st] }} />}
       </Pressable>) : (
       <Pressable key={tp.id} onPress={() => ir(tp.id)} accessibilityRole="button" accessibilityLabel={`Tópico ${tp.rotulo}`} testID={`topico-${tp.id}`}
         style={{ alignItems: 'center', justifyContent: 'center', minWidth: 76, minHeight: 60, paddingHorizontal: 10, borderRadius: 14, gap: 3, backgroundColor: ativo ? tema.primary : tema.card, borderWidth: 1, borderColor: alerta ? '#f59e0b' : ativo ? tema.primary : tema.border }}>
         <Ionicons name={tp.icone as any} size={20} color={ativo ? fgPri : tema.fg} />
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Texto style={{ fontSize: 12, fontWeight: ativo ? '800' : '600', color: ativo ? fgPri : tema.fg }}>{tp.rotulo}</Texto>{alerta ? <PontoPendente tamanho={8} testID={`pendente-${tp.id}`} /> : <View testID={`status-${tp.id}`} accessibilityLabel={`Etapa ${tp.rotulo}: ${st === 'ok' ? 'preenchida' : st === 'pend' ? 'com pendência' : 'não preenchida'}`} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: ativo ? fgPri : COR_STATUS[st] }} />}</View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Texto style={{ fontSize: 12, fontWeight: ativo ? '800' : '600', color: ativo ? fgPri : tema.fg }}>{tp.rotulo}</Texto>{alerta ? <PontoPendente tamanho={8} testID={`pendente-${tp.id}`} /> : <View testID={`status-${tp.id}`} accessibilityLabel={`Etapa ${tp.rotulo}: ${st === 'ok' ? 'preenchida' : st === 'pend' ? 'com pendência' : st === 'verm' ? 'etapa não revisada' : 'não preenchida'}`} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: ativo ? fgPri : COR_STATUS[st] }} />}</View>
       </Pressable>); });
   const barras = <>
     {emAndamento ? <>
