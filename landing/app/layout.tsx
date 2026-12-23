@@ -1,0 +1,20 @@
+import type { Metadata, Viewport } from 'next';
+import type { ReactNode } from 'react';
+import './globals.css';
+import { SITE } from '@/lib/config';
+import { Tracking } from '@/components/Tracking';
+
+export const metadata: Metadata = {
+  metadataBase: new URL(SITE.url),
+  title: 'NO NEGÓCIO O.S. | Sistema de ordens de serviço para quem presta serviços',
+  description: 'Organize atendimentos, orçamentos, fotos, assinatura e recebimentos em um só lugar. Menos papel, menos cobranças esquecidas, mais controle do seu negócio.',
+  openGraph: { title: 'NO NEGÓCIO O.S.', description: 'Seu serviço organizado, seu negócio no controle.', type: 'website', locale: 'pt_BR' },
+  robots: { index: true, follow: true },
+};
+export const viewport: Viewport = { themeColor: '#000000', width: 'device-width', initialScale: 1 };
+
+export default function RootLayout({ children }: { children: ReactNode }) {
+  return (<html lang="pt-BR"><body>{children}<Tracking />
+    {SITE.ids.gtm && <noscript><iframe src={`https://www.googletagmanager.com/ns.html?id=${SITE.ids.gtm}`} height="0" width="0" style={{ display: 'none', visibility: 'hidden' }} /></noscript>}
+  </body></html>);
+}
