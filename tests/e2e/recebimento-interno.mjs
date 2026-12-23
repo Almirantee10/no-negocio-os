@@ -9,17 +9,18 @@ async function novaOsInterna(desc) {
 }
 try {
   await entrar(page); await page.getByText('Olá,').waitFor({ timeout: 20000 });
-  await page.goto(BASE + '/cadastros/checklists'); await page.getByTestId('modelo-itens').waitFor();
-  await page.getByRole('button', { name: 'Celular', exact: true }).click(); await page.waitForTimeout(500);
-  await page.getByTestId('modelo-itens').fill('Tela\nBateria\nLeitor de chip'); await page.getByTestId('modelo-salvar').click(); await page.getByText('Modelo salvo').waitFor();
-  check(true, 'modelo de checklist editado e salvo');
   await novaOsInterna('Celular não carrega');
-  await page.getByTestId('rec-tipo').click(); await page.getByText('Celular', { exact: true }).last().click();
-  await page.getByTestId('rec-item-2').waitFor();
-  check(await page.getByText('Leitor de chip').isVisible() && (await page.getByTestId('rec-item-3').count()) === 0, 'checklist usa o modelo editado (3 itens)');
+  await page.getByTestId('rec-categoria').click(); await page.getByText('Celulares', { exact: true }).last().click();
+  await page.getByTestId('rec-tipo').click(); check(!(await page.getByText('Receptor GPS', { exact: true }).isVisible().catch(() => false)), 'tipos de outras categorias não aparecem'); await page.getByText('Smartphone', { exact: true }).last().click();
+  await page.getByTestId('rec-item-0').waitFor();
+  check(await page.getByText('Estado da tela', { exact: true }).first().isVisible(), 'checklist de recebimento do Smartphone carregado automaticamente');
+  await page.getByTestId('rec-marca').click(); await page.getByText('Apple', { exact: true }).last().click();
+  await page.getByTestId('rec-modelo').click(); await page.getByText('iPhone 15 Pro Max', { exact: true }).last().click();
+  check(true, 'marca e modelo selecionados');
+  await page.getByTestId('rec-ac-Capinha').click(); check(await page.getByTestId('rec-ac-Capinha').isVisible(), 'acessório da categoria disponível');
   await page.getByTestId('rec-item-0').getByText('Avaria', { exact: true }).click();
   await page.getByTestId('rec-salvar').click();
-  check(await page.getByText(/Descreva a avaria em: Tela/).isVisible(), 'avaria exige descrição');
+  check(await page.getByText(/Descreva a avaria em: Estado da tela/).isVisible(), 'avaria exige descrição');
   await page.getByTestId('rec-avaria-0').fill('trincada no canto');
   await page.getByTestId('rec-item-1').getByText('Boas condições').click();
   await page.getByTestId('rec-acessorios').fill('carregador e capa');

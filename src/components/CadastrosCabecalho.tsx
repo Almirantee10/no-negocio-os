@@ -1,0 +1,26 @@
+import React from 'react';
+import { ScrollView, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useCadastro, useSemearCadastros } from '../lib/queries/cadastros';
+import { Cabecalho, Chip, Texto } from './ui';
+import { Seletor } from './Seletor';
+
+const ABAS = [['equipamentos', 'Equipamentos'], ['acessorios', 'Acessórios'], ['marcas', 'Marcas e modelos'], ['checklists', 'Checklist'], ['categorias', 'Categorias']] as const;
+// Categoria escolhida fica na URL (?cat=) e acompanha o usuário entre as abas.
+export function useCategoriaSel() {
+  const { cat } = useLocalSearchParams<{ cat?: string }>(); const q = useCadastro('categorias_equipamento');
+  const ativas = (q.data ?? []).filter((c) => c.ativo); const sel = ativas.find((c) => c.id === cat) ?? ativas[0] ?? null;
+  return { categorias: ativas, catId: sel?.id ?? null, carregando: q.isLoading, setCat: (id: string | null) => router.setParams({ cat: id ?? undefined } as any) };
+}
+export function CadastrosCabecalho({ aba, semCategoria }: { aba: (typeof ABAS)[number][0]; semCategoria?: boolean }) {
+  useSemearCadastros(); const { categorias, catId, setCat } = useCategoriaSel();
+  return (
+    <View style={{ gap: 10 }}>
+      <Cabecalho titulo="Cadastros" />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        {ABAS.map(([id, nome]) => <Chip key={id} testID={`aba-${id}`} rotulo={nome} ativo={aba === id} onPress={() => aba !== id && router.replace({ pathname: `/cadastros/${id}` as any, params: catId ? { cat: catId } : {} })} />)}
+      </ScrollView>
+      {semCategoria ? null : categorias.length ? <Seletor rotulo="Categoria" titulo="Categoria de equipamentos" opcoes={categorias.map((c) => ({ id: c.id, rotulo: c.nome }))} valor={catId} onChange={(id) => id && setCat(id)} testID="cad-categoria" /> : <Texto muted>Preparando os cadastros da sua empresa…</Texto>}
+    </View>
+  );
+}

@@ -1,32 +1,41 @@
+import React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../supabase';
 import { useSessao } from './sessao';
 import type { CadItem } from '../cadastros';
+import { montarSemente } from '../catalogoPadrao';
+import { TIPOS_EQUIPAMENTO } from '../recebimento';
 
-export type Tabela = 'tipos_equipamento' | 'acessorios';
+export type Tabela = 'categorias_equipamento' | 'tipos_equipamento' | 'acessorios' | 'marcas_equipamento' | 'modelos_equipamento';
+const COLS: Record<Tabela, string> = { categorias_equipamento: 'id,nome,ordem,ativo', tipos_equipamento: 'id,nome,ordem,ativo,categoria_id', acessorios: 'id,nome,ordem,ativo,tipos_ids,categoria_id', marcas_equipamento: 'id,nome,ordem,ativo,categoria_id', modelos_equipamento: 'id,nome,ordem,ativo,marca_id' };
 export function useCadastro(tabela: Tabela) {
   const { empresa } = useSessao();
   return useQuery({ queryKey: ['cad', tabela, empresa?.id], enabled: !!empresa, queryFn: async () => {
-    const cols = tabela === 'acessorios' ? 'id,nome,ordem,ativo,tipos_ids' : 'id,nome,ordem,ativo';
-    const { data, error } = await supabase.from(tabela).select(cols).order('ordem').order('nome'); if (error) throw error;
+    const { data, error } = await supabase.from(tabela).select(COLS[tabela]).order('ordem').order('nome'); if (error) throw error;
     return (data ?? []) as unknown as CadItem[]; } });
 }
-const msg = (e: any, pad: string) => (e?.code === '23505' ? 'Já existe um cadastro com esse nome.' : e?.code === 'P0001' || /já foi usado/.test(e?.message ?? '') ? e.message : e?.code === '42501' ? 'Você não tem permissão para alterar este cadastro.' : pad);
+const msg = (e: any, pad: string) => (e?.code === '23505' ? 'Já existe um cadastro com esse nome.' : e?.code === '23503' ? 'Este registro possui itens vinculados. Desative-o em vez de excluir.' : e?.code === 'P0001' || /já foi usado/.test(e?.message ?? '') ? e.message : e?.code === '42501' ? 'Você não tem permissão para alterar este cadastro.' : pad);
 export function useCadastroMut(tabela: Tabela) {
-  const { empresa } = useSessao(); const qc = useQueryClient(); const inv = () => qc.invalidateQueries({ queryKey: ['cad', tabela] });
-  const criar = useMutation({ mutationFn: async (v: { nome: string; ordem: number; tipos_ids?: string[] }) => { const { error } = await supabase.from(tabela).insert({ ...v, empresa_id: empresa!.id }); if (error) throw new Error(msg(error, 'Não foi possível salvar.')); }, onSuccess: inv });
-  const criarVarios = useMutation({ mutationFn: async (v: { nome: string; ordem: number }[]) => { const { error } = await supabase.from(tabela).upsert(v.map((x) => ({ ...x, empresa_id: empresa!.id }))); if (error) throw new Error(msg(error, 'Não foi possível adicionar as sugestões.')); }, onSuccess: inv });
+  const { empresa } = useSessao(); const qc = useQueryClient(); const inv = () => qc.invalidateQueries({ queryKey: ['cad'] });
+  const criar = useMutation({ mutationFn: async (v: Record<string, unknown>) => { const { error } = await supabase.from(tabela).insert({ ...v, empresa_id: empresa!.id }); if (error) throw new Error(msg(error, 'Não foi possível salvar.')); }, onSuccess: inv });
   const editar = useMutation({ mutationFn: async (v: { id: string; nome?: string; ativo?: boolean; tipos_ids?: string[] }) => { const { id, ...c } = v; const { error } = await supabase.from(tabela).update(c).eq('id', id); if (error) throw new Error(msg(error, 'Não foi possível salvar.')); }, onSuccess: inv });
   const ordenar = useMutation({ mutationFn: async (v: { id: string; ordem: number }[]) => { for (const x of v) { const { error } = await supabase.from(tabela).update({ ordem: x.ordem }).eq('id', x.id); if (error) throw new Error('Não foi possível reordenar.'); } }, onSuccess: inv });
   const excluir = useMutation({ mutationFn: async (id: string) => { const { error } = await supabase.from(tabela).delete().eq('id', id); if (error) throw new Error(msg(error, 'Não foi possível excluir.')); }, onSuccess: inv });
-  return { criar, criarVarios, editar, ordenar, excluir };
+  return { criar, editar, ordenar, excluir };
 }
-
-import { TIPOS_EQUIPAMENTO } from '../recebimento';
-// Tipos ativos da empresa, na ordem cadastrada. Empresa sem nenhum cadastro ainda usa a lista inicial (sugestão) até cadastrar os seus.
+// Cadastros padrão: copiados uma única vez para a empresa (nunca restaurados) quando o administrador abre os cadastros.
+export function useSemearCadastros() {
+  const { empresa, pode, recarregar } = useSessao() as any; const qc = useQueryClient(); const feito = React.useRef(false);
+  React.useEffect(() => {
+    if (!empresa || empresa.cadastros_semeados_em || feito.current || !pode('config.editar')) return; feito.current = true;
+    supabase.rpc('cadastros_semear', { p_empresa: empresa.id, p_dados: montarSemente() }).then(async ({ error }) => { if (error) { feito.current = false; return; } await recarregar(); void qc.invalidateQueries({ queryKey: ['cad'] }); void qc.invalidateQueries({ queryKey: ['checklist-modelos'] }); });
+  }, [empresa?.id, empresa?.cadastros_semeados_em]);
+}
+// Tipos ativos (de categorias ativas) na ordem cadastrada. Empresa sem cadastro algum usa a lista antiga até ser semeada.
 export function useTiposAtivos() {
-  const q = useCadastro('tipos_equipamento'); const todos = q.data ?? [];
-  const ativos = todos.filter((x) => x.ativo);
+  const q = useCadastro('tipos_equipamento'); const c = useCadastro('categorias_equipamento'); const todos = q.data ?? [];
+  const catsAtivas = new Set((c.data ?? []).filter((x) => x.ativo).map((x) => x.id));
+  const ativos = todos.filter((x) => x.ativo && (!x.categoria_id || catsAtivas.has(x.categoria_id)));
   const usaPadrao = !q.isLoading && todos.length === 0;
-  return { isLoading: q.isLoading, usaPadrao, tipos: usaPadrao ? TIPOS_EQUIPAMENTO.map((n) => ({ id: n, nome: n, ordem: 0, ativo: true })) : ativos };
+  return { isLoading: q.isLoading || c.isLoading, usaPadrao, tipos: usaPadrao ? TIPOS_EQUIPAMENTO.map((n) => ({ id: n, nome: n, ordem: 0, ativo: true, categoria_id: null as string | null })) : ativos };
 }

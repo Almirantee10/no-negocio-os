@@ -4,20 +4,20 @@ import { supabase } from '../supabase';
 import { useSessao } from './sessao';
 import { MODELOS_PADRAO, type ItemChecklist } from '../recebimento';
 
-export type Recebimento = { acessorios_itens?: any[]; os_id: string; protocolo: string; tipo_equipamento: string; acessorios: string | null; bloqueio_tela: boolean; obs_bloqueio: string | null; estado_geral: string | null; itens: ItemChecklist[]; recebido_em: string; assinatura_path: string | null; assinatura_em: string | null };
+export type Recebimento = { marca?: string | null; modelo?: string | null; acessorios_itens?: any[]; os_id: string; protocolo: string; tipo_equipamento: string; acessorios: string | null; bloqueio_tela: boolean; obs_bloqueio: string | null; estado_geral: string | null; itens: ItemChecklist[]; recebido_em: string; assinatura_path: string | null; assinatura_em: string | null };
 
 export function useRecebimento(osId: string) {
   return useQuery({ queryKey: ['recebimento', osId], queryFn: async () => {
-    const { data, error } = await supabase.from('os_recebimento').select('os_id,protocolo,tipo_equipamento,acessorios,acessorios_itens,bloqueio_tela,obs_bloqueio,estado_geral,itens,recebido_em,assinatura_path,assinatura_em').eq('os_id', osId).maybeSingle();
+    const { data, error } = await supabase.from('os_recebimento').select('os_id,protocolo,tipo_equipamento,acessorios,acessorios_itens,marca,modelo,bloqueio_tela,obs_bloqueio,estado_geral,itens,recebido_em,assinatura_path,assinatura_em').eq('os_id', osId).maybeSingle();
     if (error) throw error; return data as Recebimento | null; } });
 }
-export type Finalidade = 'entrada' | 'qualidade';
+export type Finalidade = 'entrada' | 'diagnostico' | 'reparo' | 'qualidade' | 'entrega';
 // Modelos de checklist da empresa (entrada = recebimento; qualidade = testes antes de liberar). Sem modelo próprio vale o padrão do sistema.
 export function useModelos(finalidade: Finalidade = 'entrada') {
   const { empresa } = useSessao();
   return useQuery({ queryKey: ['checklist-modelos', empresa?.id, finalidade], enabled: !!empresa, queryFn: async () => {
     const { data, error } = await supabase.from('checklist_modelos').select('tipo_equipamento,itens,itens_inativos').eq('finalidade', finalidade); if (error) throw error;
-    const mapa: Record<string, string[]> = { ...(finalidade === 'qualidade' ? TESTES_PADRAO : MODELOS_PADRAO) };
+    const mapa: Record<string, string[]> = { ...(finalidade === 'qualidade' ? TESTES_PADRAO : finalidade === 'entrada' ? MODELOS_PADRAO : {}) };
     for (const r of data ?? []) mapa[r.tipo_equipamento as string] = (r.itens as string[]) ?? [];
     const inativos: Record<string, string[]> = {}; for (const r of data ?? []) inativos[r.tipo_equipamento as string] = ((r as any).itens_inativos as string[]) ?? [];
     return { mapa, inativos, personalizados: new Set((data ?? []).map((r) => r.tipo_equipamento as string)) }; } });
@@ -33,7 +33,7 @@ export function useAssinaturaEntrada(osId: string) {
 export function useRecebimentoMut() {
   const { empresa } = useSessao(); const qc = useQueryClient();
   const salvar = useMutation({
-    mutationFn: async (v: { os_id: string; existe: boolean; tipo_equipamento: string; acessorios: string | null; acessorios_itens?: any[]; bloqueio_tela: boolean; obs_bloqueio: string | null; estado_geral: string | null; itens: ItemChecklist[] }) => {
+    mutationFn: async (v: { os_id: string; existe: boolean; tipo_equipamento: string; acessorios: string | null; acessorios_itens?: any[]; marca?: string | null; modelo?: string | null; bloqueio_tela: boolean; obs_bloqueio: string | null; estado_geral: string | null; itens: ItemChecklist[] }) => {
       const { os_id, existe, ...c } = v;
       const q = existe ? supabase.from('os_recebimento').update(c).eq('os_id', os_id) : supabase.from('os_recebimento').insert({ ...c, os_id, empresa_id: empresa!.id, protocolo: 'pendente' });
       const { error } = await q; if (error) throw new Error(error.message.includes('encerrada') ? 'A O.S. está encerrada; o recebimento não pode mais mudar.' : 'Não foi possível salvar o recebimento.');

@@ -1,5 +1,5 @@
 // Regras puras dos cadastros personalizáveis (tipos de equipamento e acessórios). Sugestões são só ponto de partida editável.
-export type CadItem = { id: string; nome: string; ordem: number; ativo: boolean; tipos_ids?: string[] };
+export type CadItem = { id: string; nome: string; ordem: number; ativo: boolean; tipos_ids?: string[]; categoria_id?: string | null; marca_id?: string | null };
 export const SUGESTOES_TIPOS: Record<string, string[]> = {
   'Eletrônica agrícola': ['Módulo eletrônico', 'Monitor de plantio', 'Monitor de pulverização', 'Antena GPS', 'Chicote elétrico', 'Sensor', 'Controlador eletrônico', 'Central eletrônica', 'Placa eletrônica', 'Motor elétrico', 'Joystick', 'Piloto automático'],
   'Informática e celulares': ['Celular', 'Notebook', 'Computador', 'Televisão', 'Eletrodoméstico', 'Outro'],
