@@ -24,7 +24,7 @@ export function SessaoProvider({ children }: { children: React.ReactNode }) {
     const q1 = await supabase.from('membros').select('papel, permissoes_extra, empresas(*)').eq('user_id', s.user.id).eq('ativo', true).limit(1).maybeSingle();
     if (q1.error) return;
     const m = q1.data;
-    if (!m) { setEmpresa(null); setPapel(null); setPermissoes(new Set()); return; }
+    if (!m || !m.empresas) { setEmpresa(null); setPapel(null); setPermissoes(new Set()); return; }
     const q2 = await supabase.from('permissoes_papel').select('chave').eq('papel', m.papel);
     if (q2.error) return;
     const base = q2.data;

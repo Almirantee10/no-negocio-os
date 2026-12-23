@@ -4,11 +4,11 @@ import { supabase } from '../supabase';
 import { useSessao } from './sessao';
 import { MODELOS_PADRAO, type ItemChecklist } from '../recebimento';
 
-export type Recebimento = { os_id: string; protocolo: string; tipo_equipamento: string; acessorios: string | null; bloqueio_tela: boolean; obs_bloqueio: string | null; estado_geral: string | null; itens: ItemChecklist[]; recebido_em: string; assinatura_path: string | null; assinatura_em: string | null };
+export type Recebimento = { acessorios_itens?: any[]; os_id: string; protocolo: string; tipo_equipamento: string; acessorios: string | null; bloqueio_tela: boolean; obs_bloqueio: string | null; estado_geral: string | null; itens: ItemChecklist[]; recebido_em: string; assinatura_path: string | null; assinatura_em: string | null };
 
 export function useRecebimento(osId: string) {
   return useQuery({ queryKey: ['recebimento', osId], queryFn: async () => {
-    const { data, error } = await supabase.from('os_recebimento').select('os_id,protocolo,tipo_equipamento,acessorios,bloqueio_tela,obs_bloqueio,estado_geral,itens,recebido_em,assinatura_path,assinatura_em').eq('os_id', osId).maybeSingle();
+    const { data, error } = await supabase.from('os_recebimento').select('os_id,protocolo,tipo_equipamento,acessorios,acessorios_itens,bloqueio_tela,obs_bloqueio,estado_geral,itens,recebido_em,assinatura_path,assinatura_em').eq('os_id', osId).maybeSingle();
     if (error) throw error; return data as Recebimento | null; } });
 }
 export type Finalidade = 'entrada' | 'qualidade';
@@ -32,7 +32,7 @@ export function useAssinaturaEntrada(osId: string) {
 export function useRecebimentoMut() {
   const { empresa } = useSessao(); const qc = useQueryClient();
   const salvar = useMutation({
-    mutationFn: async (v: { os_id: string; existe: boolean; tipo_equipamento: string; acessorios: string | null; bloqueio_tela: boolean; obs_bloqueio: string | null; estado_geral: string | null; itens: ItemChecklist[] }) => {
+    mutationFn: async (v: { os_id: string; existe: boolean; tipo_equipamento: string; acessorios: string | null; acessorios_itens?: any[]; bloqueio_tela: boolean; obs_bloqueio: string | null; estado_geral: string | null; itens: ItemChecklist[] }) => {
       const { os_id, existe, ...c } = v;
       const q = existe ? supabase.from('os_recebimento').update(c).eq('os_id', os_id) : supabase.from('os_recebimento').insert({ ...c, os_id, empresa_id: empresa!.id, protocolo: 'pendente' });
       const { error } = await q; if (error) throw new Error(error.message.includes('encerrada') ? 'A O.S. está encerrada; o recebimento não pode mais mudar.' : 'Não foi possível salvar o recebimento.');

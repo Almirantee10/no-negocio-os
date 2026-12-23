@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useModelos, useRecebimentoMut, type Finalidade } from '../../src/lib/queries/recebimento';
-import { MODELOS_PADRAO, TIPOS_EQUIPAMENTO, normalizaModelo } from '../../src/lib/recebimento';
+import { useTiposAtivos } from '../../src/lib/queries/cadastros';
+import { MODELOS_PADRAO, normalizaModelo } from '../../src/lib/recebimento';
 import { TESTES_PADRAO } from '../../src/lib/qualidade';
 import { Botao, Cabecalho, Campo, Carregando, Chip, Erro, Sucesso, Tela, Texto } from '../../src/components/ui';
 
 // Modelos editáveis do checklist de recebimento, por tipo de equipamento (um item por linha).
 export default function Checklists() {
-  const [fin, setFin] = useState<Finalidade>('entrada'); const q = useModelos(fin); const { salvarModelo } = useRecebimentoMut(); const [tipo, setTipo] = useState<string>(TIPOS_EQUIPAMENTO[0]); const [texto, setTexto] = useState('');
+  const [fin, setFin] = useState<Finalidade>('entrada'); const q = useModelos(fin); const { salvarModelo } = useRecebimentoMut(); const { tipos: tiposCad } = useTiposAtivos(); const TIPOS = tiposCad.map((x) => x.nome); const [tipoSel, setTipo] = useState<string | null>(null); const tipo = tipoSel ?? TIPOS[0] ?? ''; const [texto, setTexto] = useState('');
   const [erro, setErro] = useState<string | null>(null); const [ok, setOk] = useState<string | null>(null);
   useEffect(() => { setOk(null); setErro(null); }, [tipo, fin]);
   useEffect(() => { if (q.data) setTexto((q.data.mapa[tipo] ?? []).join('\n')); }, [tipo, q.data, fin]);
@@ -18,7 +19,7 @@ export default function Checklists() {
       <Cabecalho titulo="Modelos de checklist" />
       <View style={{ flexDirection: 'row', gap: 8 }}><Chip rotulo="Recebimento (entrada)" ativo={fin === 'entrada'} onPress={() => setFin('entrada')} testID="fin-entrada" /><Chip rotulo="Testes de qualidade (saída)" ativo={fin === 'qualidade'} onPress={() => setFin('qualidade')} testID="fin-qualidade" /></View>
       <Texto muted>{fin === 'entrada' ? 'Itens conferidos no recebimento de cada tipo de equipamento. Cada item pode ficar em: boas condições, avaria, não testado ou não se aplica. O recebimento já feito não muda.' : 'Testes feitos antes de liberar o aparelho, por tipo de equipamento. Só libera para retirada com todos aprovados ou não se aplica. O checklist de uma O.S. já iniciada não muda.'}</Texto>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{TIPOS_EQUIPAMENTO.map((x) => <Chip key={x} rotulo={x} ativo={tipo === x} onPress={() => setTipo(x)} />)}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{TIPOS.map((x) => <Chip key={x} rotulo={x} ativo={tipo === x} onPress={() => setTipo(x)} />)}</View>
       {q.isLoading ? <Carregando /> : q.error ? <Erro mensagem="Não foi possível carregar os modelos." onTentar={() => q.refetch()} /> : <>
         {q.data?.personalizados.has(tipo) ? <Texto muted>Modelo personalizado da sua empresa.</Texto> : <Texto muted>Modelo padrão do sistema.</Texto>}
         <Campo rotulo="Itens (um por linha)" value={texto} onChangeText={setTexto} multiline testID="modelo-itens" />
