@@ -106,7 +106,7 @@ class Doc {
   async bytes() { this.numerarPaginas(); return await this.pdf.save(); }
 }
 
-function totais(itens: any[], desc: number) { const sub = itens.reduce((a, i) => a + Math.round(Number(i.qtd) * Number(i.valor_unit) * 100) / 100, 0); return { sub, total: Math.max(sub - Number(desc || 0), 0) }; }
+function totais(itens: any[], desc: number, acr = 0) { const sub = itens.reduce((a, i) => a + Math.round(Number(i.qtd) * Number(i.valor_unit) * 100) / 100, 0); return { sub, total: Math.max(sub - Number(desc || 0) + Number(acr || 0), 0) }; }
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
@@ -178,7 +178,7 @@ Deno.serve(async (req) => {
     doc.linha(`Status: ${o.status}`); doc.esp();
     for (const [r, v] of [['Solicitação', o.descricao], ['Observações iniciais', o.obs_iniciais], ['Defeito', o.defeito], ['Diagnóstico técnico', o.diagnostico], ['Serviços realizados', o.servico], ['Peças substituídas', o.pecas_trocadas], ['Materiais utilizados', o.materiais_usados], ['Observações técnicas', o.obs_tecnicas], ['Relatório técnico', o.relatorio], ['Serviços adicionais identificados', o.servicos_adicionais], ['Recomendações', o.recomendacoes]] as const) if (v) { doc.linha(r, { b: true }); doc.linha(String(v)); doc.esp(4); }
     doc.regua(); doc.tabela(itens ?? []);
-    const t = totais(itens ?? [], o.desconto); if (Number(o.desconto) > 0) doc.linha(`Desconto: -${brl(o.desconto)}`); doc.linha(`TOTAL: ${brl(t.total)}`, { b: true, s: 13 });
+    const t = totais(itens ?? [], o.desconto, o.acrescimo); if (Number(o.desconto) > 0) doc.linha(`Desconto: -${brl(o.desconto)}`); if (Number(o.acrescimo) > 0) doc.linha(`Acréscimo: +${brl(o.acrescimo)}`); doc.linha(`TOTAL: ${brl(t.total)}`, { b: true, s: 13 });
     doc.esp(); if (o.garantia_dias) doc.linha(`Garantia: ${o.garantia_dias} dias. ${emp.garantia_padrao ?? ''}`);
     for (const [fase, titulo] of [['antes', 'Fotos antes do serviço'], ['outro', 'Fotos durante o serviço'], ['depois', 'Fotos depois do serviço']] as const) {
       const fs = (midias ?? []).filter((m: any) => m.fase === fase).slice(0, 12); if (!fs.length) continue;
@@ -211,7 +211,7 @@ Deno.serve(async (req) => {
     doc.linha(`Cliente: ${o.clientes?.nome ?? ''}`, { b: true }); doc.linha(`Válido até: ${o.validade ? data(o.validade + 'T12:00:00Z') : 'sem validade definida'}`); doc.esp();
     if (o.descricao) { doc.linha(String(o.descricao)); doc.esp(4); }
     doc.regua(); doc.tabela(itens ?? []);
-    const t = totais(itens ?? [], o.desconto); if (Number(o.desconto) > 0) doc.linha(`Desconto: -${brl(o.desconto)}`); doc.linha(`TOTAL: ${brl(t.total)}`, { b: true, s: 13 });
+    const t = totais(itens ?? [], o.desconto, o.acrescimo); if (Number(o.desconto) > 0) doc.linha(`Desconto: -${brl(o.desconto)}`); if (Number(o.acrescimo) > 0) doc.linha(`Acréscimo: +${brl(o.acrescimo)}`); doc.linha(`TOTAL: ${brl(t.total)}`, { b: true, s: 13 });
     doc.esp(); for (const [r, v] of [['Prazo de execução', o.prazo_execucao], ['Condições de pagamento', o.condicoes_pagamento], ['Garantia', o.garantia], ['Observações', o.obs]] as const) if (v) doc.linha(`${r}: ${v}`);
     if (o.aprovado_em) {
       const FORMA: Record<string, string> = { presencial: 'presencial, com assinatura', whatsapp: 'por WhatsApp', telefone: 'por telefone', portal: 'pelo link enviado ao cliente' };
@@ -254,7 +254,7 @@ Deno.serve(async (req) => {
     rod = { emp: { ...emp, doc_mostrar: { ...(emp.doc_mostrar ?? {}), pagamento: false } }, pag: null, total: undefined, cond: null };
   } else if (b.tipo === 'retirada') {
     // Termo de retirada: id = id da O.S. (assistência interna). Só existe depois que a retirada foi registrada.
-    const { data: o } = await user.from('ordens_servico').select('id,empresa_id,numero,descricao,servico,garantia_dias,criado_em,documento_empresa,tipo_negocio,clientes(nome,doc), equipamentos(nome,marca,modelo)').eq('id', b.id).maybeSingle();
+    const { data: o } = await user.from('ordens_servico').select('id,empresa_id,numero,descricao,servico,garantia_dias,criado_em,documento_empresa,tipo_negocio,desconto,acrescimo,clientes(nome,doc), equipamentos(nome,marca,modelo)').eq('id', b.id).maybeSingle();
     if (!o) return json({ erro: 'sem acesso' }, 403);
     const { data: r } = await user.from('os_retirada').select('pronto_em,retirado_em,retirado_por_nome,retirado_documento,estado_conferido,obs,assinatura_path').eq('os_id', o.id).maybeSingle();
     if (!r?.retirado_em) return json({ erro: 'a retirada ainda não foi registrada' }, 409);
@@ -270,7 +270,7 @@ Deno.serve(async (req) => {
     doc.linha(`Entrada: ${dh(o.criado_em)}  ·  Pronto em: ${dh(r.pronto_em)}  ·  Retirado em: ${dh(r.retirado_em)}`); doc.esp();
     for (const [rot, v] of [['Solicitação', o.descricao], ['Defeito constatado', dg?.defeito_constatado], ['Serviço realizado', o.servico || dg?.solucao_proposta]] as const) if (v) doc.linha(`${rot}: ${v}`);
     doc.esp(4); doc.regua(); doc.tabela(itens ?? []);
-    const t = totais(itens ?? [], 0); doc.linha(`Valor do serviço: ${brl(t.total)}`, { b: true });
+    const t = totais(itens ?? [], o.desconto, o.acrescimo); doc.linha(`Valor do serviço: ${brl(t.total)}`, { b: true });
     if (o.garantia_dias) doc.linha(`Garantia: ${o.garantia_dias} dias. ${emp.garantia_padrao ?? ''}`);
     doc.esp(10);
     doc.linha(`Declaro que retirei o aparelho acima descrito em ${dh(r.retirado_em)}, que conferi o seu estado e recebi tudo o que foi entregue à assistência.`, { s: 11 }); doc.esp(4);

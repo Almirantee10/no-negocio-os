@@ -3,10 +3,10 @@
 import { ehDesloc, ehMaoObra } from './fluxo';
 import type { Item } from './money';
 export type LinhaResumo = { id: 'servicos' | 'maoObra' | 'pecas' | 'horas' | 'km' | 'despesas'; rotulo: string; detalhe?: string; valor: number };
-export type Resumo = { linhas: LinhaResumo[]; subtotal: number; desconto: number; total: number };
+export type Resumo = { linhas: LinhaResumo[]; subtotal: number; desconto: number; acrescimo: number; total: number };
 const c = (n: number) => Math.round(n * 100);
 const brl = (n: number) => n.toFixed(2).replace('.', ',');
-export function resumoFinanceiro(itens: Item[], descontoPedido: number, o: { tipoNegocio?: string | null; modalidade?: string | null; valorHora?: number | null; valorKm?: number | null }): Resumo {
+export function resumoFinanceiro(itens: Item[], descontoPedido: number, o: { tipoNegocio?: string | null; modalidade?: string | null; valorHora?: number | null; valorKm?: number | null; acrescimo?: number }): Resumo {
   const interna = o.tipoNegocio === 'interna'; const hora = !interna && o.modalidade === 'hora_corrida';
   let servicos = 0, pecas = 0, horas = 0, km = 0, despesas = 0, horasQtd = 0, kmQtd = 0, vh = 0, vk = 0; const taxas = new Set<number>(); const taxasKm = new Set<number>();
   for (const i of itens) {
@@ -19,7 +19,7 @@ export function resumoFinanceiro(itens: Item[], descontoPedido: number, o: { tip
   }
   const mostraHoras = hora; // horas e km só aparecem na hora corrida; no valor fechado/assistência entram dentro de serviços
   if (!mostraHoras) { servicos += horas + km; horas = 0; km = 0; }
-  const subtotal = servicos + pecas + horas + km + despesas;
+  const subtotal = servicos + pecas + horas + km + despesas; const acrescimo = Math.max(c(o.acrescimo ?? 0), 0);
   const desconto = Math.min(Math.max(c(descontoPedido), 0), subtotal);
   const linhas: LinhaResumo[] = [];
   linhas.push(interna ? { id: 'maoObra', rotulo: 'Total da mão de obra', valor: servicos / 100 } : { id: 'servicos', rotulo: hora ? 'Serviços adicionais' : 'Total de serviços', valor: servicos / 100 });
@@ -31,7 +31,7 @@ export function resumoFinanceiro(itens: Item[], descontoPedido: number, o: { tip
   if (mostraHoras && kmQtd > 0) linhas.push({ id: 'km', rotulo: 'Quilometragem', detalhe: taxasKm.size > 1 ? `${String(Math.round(kmQtd * 100) / 100).replace('.', ',')} km (valores por deslocamento)` : `${String(Math.round(kmQtd * 100) / 100).replace('.', ',')} km × R$ ${brl(vk)}`, valor: km / 100 });
   if (!interna && despesas > 0) linhas.push({ id: 'despesas', rotulo: 'Despesas adicionais', valor: despesas / 100 });
   else if (interna && despesas > 0) linhas[0].valor = (servicos + despesas) / 100; // assistência não separa despesas: somadas à mão de obra
-  return { linhas, subtotal: subtotal / 100, desconto: desconto / 100, total: (subtotal - desconto) / 100 };
+  return { linhas, subtotal: subtotal / 100, desconto: desconto / 100, acrescimo: acrescimo / 100, total: (subtotal - desconto + acrescimo) / 100 };
 }
 
 // Distribuição do total entre Horas / KM / Peças / Serviços (percentuais que somam 100; ignora valores zerados).

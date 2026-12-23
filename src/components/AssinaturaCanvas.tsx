@@ -64,7 +64,7 @@ export function AssinaturaCanvas({ titulo, onSalvar, carregando, assinada }: { t
   return (
     <View style={{ gap: 8 }}>
       <Texto style={{ fontWeight: '700' }}>{titulo}{assinada ? ' ✔' : ''}</Texto>
-      <Botao titulo={assinada ? 'Refazer assinatura' : 'Abrir área de assinatura'} variante={assinada ? 'secundario' : 'primario'} onPress={abrir} carregando={carregando} />
+      <Botao icone={assinada ? 'create-outline' : 'pencil-outline'} titulo={assinada ? 'Refazer assinatura' : 'Abrir área de assinatura'} variante={assinada ? 'secundario' : 'primario'} onPress={abrir} carregando={carregando} />
       <Modal visible={aberto} animationType="slide" presentationStyle="fullScreen" supportedOrientations={['portrait', 'landscape', 'landscape-left', 'landscape-right']} onRequestClose={() => setAberto(false)}>
         <SafeAreaView style={{ flex: 1, backgroundColor: '#fff', padding: 12, gap: 8 }} testID="area-assinatura">
           <Texto style={{ fontWeight: '700', color: '#000' }}>{titulo} — assine com o dedo ou caneta. Gire o aparelho para ter mais espaço.</Texto>
@@ -77,9 +77,9 @@ export function AssinaturaCanvas({ titulo, onSalvar, carregando, assinada }: { t
           {erro ? <Texto style={{ color: '#B91C1C', fontWeight: '700' }} testID="assinatura-erro">{erro}</Texto> : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             <Botao titulo="Cancelar" variante="secundario" superficie="clara" onPress={() => setAberto(false)} style={{ flex: 1, minWidth: 120 }} />
-            <Botao titulo="Limpar assinatura" variante="secundario" superficie="clara" onPress={() => { setTracos([]); setErro(null); }} style={{ flex: 1, minWidth: 120 }} />
-            <Botao titulo="Desfazer último traço" variante="secundario" superficie="clara" onPress={() => setTracos((p) => p.slice(0, -1))} style={{ flex: 1, minWidth: 120 }} />
-            <Botao titulo="Confirmar assinatura" superficie="clara" onPress={confirmar} style={{ flex: 2, minWidth: 160 }} />
+            <Botao icone="trash-outline" titulo="Limpar assinatura" variante="secundario" superficie="clara" onPress={() => { setTracos([]); setErro(null); }} style={{ flex: 1, minWidth: 120 }} />
+            <Botao icone="arrow-undo-outline" titulo="Desfazer último traço" variante="secundario" superficie="clara" onPress={() => setTracos((p) => p.slice(0, -1))} style={{ flex: 1, minWidth: 120 }} />
+            <Botao icone="checkmark-circle-outline" titulo="Confirmar assinatura" superficie="clara" onPress={confirmar} style={{ flex: 2, minWidth: 160 }} />
           </View>
         </SafeAreaView>
       </Modal>

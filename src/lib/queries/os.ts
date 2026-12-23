@@ -34,6 +34,14 @@ export function useListaOs(status: string | null, busca: string) {
   });
 }
 
+export type AjusteFin = { id: string; user_id: string | null; valor_anterior: number | null; valor_novo: number | null; desconto: number; acrescimo: number; criado_em: string };
+export function useAjustesFin(osId?: string) {
+  return useQuery({ queryKey: ['os', 'ajustes-fin', osId], enabled: !!osId, queryFn: async () => {
+    const { data, error } = await supabase.from('os_ajustes_financeiros').select('id,user_id,valor_anterior,valor_novo,desconto,acrescimo,criado_em').eq('os_id', osId!).order('criado_em', { ascending: false }).limit(20);
+    if (error) throw new Error('Não foi possível carregar o histórico de ajustes.'); return (data ?? []) as AjusteFin[];
+  } });
+}
+
 export function useOs(id?: string) {
   const { pode } = useSessao();
   return useQuery({
@@ -101,9 +109,9 @@ export function useOsMutations() {
         if (error) throw new Error(error.message.includes('inválida') ? 'Mudança de status não permitida.' : 'Não foi possível mudar o status.');
       }, onSuccess: inval }),
     itens: useMutation({
-      mutationFn: async ({ id, itens, desconto }: { id: string; itens: Item[]; desconto: number }) => {
+      mutationFn: async ({ id, itens, desconto, acrescimo, valor_negociado }: { id: string; itens: Item[]; desconto: number; acrescimo?: number; valor_negociado?: number | null }) => {
         const r = await supabase.rpc('salvar_itens_os', { p_os: id, p_itens: itensParaRpc(itens) }); if (r.error) throw new Error('Não foi possível salvar os itens.');
-        const u = await supabase.from('ordens_servico').update({ desconto }).eq('id', id); if (u.error) throw new Error('Não foi possível salvar o desconto.');
+        const u = await supabase.from('ordens_servico').update({ desconto, acrescimo: acrescimo ?? 0, valor_negociado: valor_negociado ?? null }).eq('id', id); if (u.error) throw new Error(u.error.message.includes('permissão') || u.error.message.includes('limite') ? u.error.message.replace(/^.*?: /, '') : 'Não foi possível salvar o valor final.');
       }, onSuccess: inval }),
     finalizar: useMutation({
       mutationFn: async ({ id, vencimento, parcelas }: { id: string; vencimento: string; parcelas: number }) => {

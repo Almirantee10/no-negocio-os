@@ -1,7 +1,7 @@
 // Tópicos da O.S. aberta (central de atendimento com navegação livre). Funções puras, testadas em tests/unit/topicos.test.ts.
 export type TopicoId = 'geral' | 'km' | 'horas' | 'servicos' | 'pecas' | 'diagnostico' | 'fotos' | 'despesas' | 'financeiro' | 'qualidade' | 'assinaturas';
 export type Topico = { id: TopicoId; rotulo: string; icone: string };
-export type CtxTopicos = { tipoNegocio?: string | null; modalidade?: string | null; temHoras?: boolean; temKm?: boolean };
+export type CtxTopicos = { tipoNegocio?: string | null; modalidade?: string | null; temHoras?: boolean; temKm?: boolean; temServicos?: boolean };
 
 const T: Record<TopicoId, Topico> = {
   geral: { id: 'geral', rotulo: 'Geral', icone: 'clipboard-outline' },
@@ -25,8 +25,11 @@ export function topicosDisponiveis(c: CtxTopicos): Topico[] {
   const interna = c.tipoNegocio === 'interna';
   const l: Topico[] = [interna ? { ...T.geral, rotulo: 'Recebimento' } : T.geral];
   if (usaKm(c)) l.push(T.km);
-  if (usaHoras(c)) l.push(T.horas);
-  l.push(interna ? { ...T.servicos, rotulo: 'Mão de obra' } : T.servicos, T.pecas, T.diagnostico, T.fotos);
+  if (usaHoras(c)) l.push({ ...T.horas, rotulo: 'Mão de obra', icone: 'hammer-outline' });
+  // Hora e KM: a mão de obra vem dos apontamentos, sem lançamento manual de serviços (a aba só aparece se já houver serviço lançado).
+  const horaKm = !interna && c.modalidade === 'hora_corrida';
+  if (!horaKm || c.temServicos) l.push(interna ? { ...T.servicos, rotulo: 'Mão de obra' } : T.servicos);
+  l.push(T.pecas, T.diagnostico, T.fotos);
   if (!interna) l.push(T.despesas);
   if (interna) l.push(T.qualidade);
   l.push(T.financeiro, T.assinaturas);

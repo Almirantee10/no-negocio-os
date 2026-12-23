@@ -85,3 +85,36 @@ describe('distribuição do resumo', () => {
   });
   it('vazio sem valores', () => { expect(distribuicao([{ id: 'horas', rotulo: '', valor: 0 }] as any)).toEqual([]); });
 });
+
+import { ajusteFinal } from '../../src/lib/money';
+import { resumoFinanceiro as rf } from '../../src/lib/resumoFinanceiro';
+describe('valor final negociado', () => {
+  const itens = [
+    { tipo: 'servico', descricao: 'Mão de obra (horas trabalhadas)', qtd: 5, valor_unit: 180, custo_unit: 0 },
+    { tipo: 'deslocamento', descricao: 'Deslocamento (km percorridos)', qtd: 120, valor_unit: 2.5, custo_unit: 0 },
+    { tipo: 'peca', descricao: 'Filtro', qtd: 1, valor_unit: 450, custo_unit: 0 },
+  ] as any;
+  it('valor menor vira desconto, sem mexer nos itens', () => {
+    const a = ajusteFinal(itens, 0, 1500);
+    expect(a).toMatchObject({ subtotal: 1650, desconto: 150, acrescimo: 0, total: 1500, negociado: 1500 });
+  });
+  it('valor maior vira acréscimo', () => {
+    expect(ajusteFinal(itens, 0, 1700)).toMatchObject({ desconto: 0, acrescimo: 50, total: 1700 });
+  });
+  it('sem negociado usa o desconto manual e restaurar volta ao calculado', () => {
+    expect(ajusteFinal(itens, 100, null)).toMatchObject({ desconto: 100, acrescimo: 0, total: 1550, negociado: null });
+    expect(ajusteFinal(itens, 0, null).total).toBe(1650);
+  });
+  it('resumo inclui o acréscimo no total', () => {
+    const a = ajusteFinal(itens, 0, 1700);
+    const r = rf(itens, a.desconto, { tipoNegocio: 'agro', modalidade: 'hora_corrida', acrescimo: a.acrescimo });
+    expect(r.total).toBe(1700); expect(r.acrescimo).toBe(50);
+  });
+  it('Hora e KM esconde Serviços (sem serviço lançado); Valor fechado esconde Mão de obra e KM', () => {
+    const hk = topicosDisponiveis({ tipoNegocio: 'agro', modalidade: 'hora_corrida' }).map((t) => t.id);
+    expect(hk).toEqual(['geral', 'km', 'horas', 'pecas', 'diagnostico', 'fotos', 'despesas', 'financeiro', 'assinaturas']);
+    const vf = topicosDisponiveis({ tipoNegocio: 'agro', modalidade: 'valor_fechado' }).map((t) => t.id);
+    expect(vf).toEqual(['geral', 'servicos', 'pecas', 'diagnostico', 'fotos', 'despesas', 'financeiro', 'assinaturas']);
+    expect(topicosDisponiveis({ tipoNegocio: 'agro', modalidade: 'hora_corrida', temServicos: true }).map((t) => t.id)).toContain('servicos');
+  });
+});

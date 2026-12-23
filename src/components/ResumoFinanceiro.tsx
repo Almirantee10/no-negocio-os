@@ -24,8 +24,9 @@ export function ResumoFinanceiro({ resumo, estimativa }: { resumo: Resumo; estim
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>{f.map((x, i) => <View key={x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: cores[i % cores.length] }} /><Texto muted style={{ fontSize: 12 }}>{x.rotulo} {x.pct}%</Texto></View>)}</View>
         </View>); })()}
       <View style={{ height: 1, backgroundColor: t.border }} />
-      <Linha id="subtotal" r="Subtotal" v={resumo.subtotal} forte />
+      <Linha id="subtotal" r={resumo.desconto > 0 || resumo.acrescimo > 0 ? "Total calculado" : "Subtotal"} v={resumo.subtotal} forte />
       {resumo.desconto > 0 ? <Linha id="desconto" r="Descontos" v={-resumo.desconto} /> : null}
+      {resumo.acrescimo > 0 ? <Linha id="acrescimo" r="Acréscimos" v={resumo.acrescimo} /> : null}
       <View style={{ height: 1, backgroundColor: t.border }} />
       <Texto muted>Total geral da ordem de serviço</Texto>
       <Texto testID="resumo-total" style={{ fontSize: 28, fontWeight: '800', color: t.primary }}>{formatBRL(resumo.total)}</Texto>

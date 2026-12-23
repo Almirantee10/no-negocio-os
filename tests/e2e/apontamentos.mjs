@@ -70,11 +70,12 @@ try {
   check(/R\$\s*630,00/.test(await page.getByTestId('horas-resumo-valor').innerText()), 'remoção recalcula: R$ 630,00');
   // Mão de obra: um Play já inicia e abre o relógio
   await page.getByTestId('topico-horas').click(); await page.getByTestId('apontar-horas').click(); await page.getByTestId('opt-horas-auto').click();
-  await page.getByTestId('relogio-janela').waitFor({ timeout: 15000 }); check(await page.getByTestId('relogio-pausar').isVisible() && await page.getByTestId('relogio-encerrar').isVisible(), 'Play inicia e abre o relógio com Pausar/Encerrar');
-  await page.getByTestId('relogio-pausar').click(); await page.getByTestId('relogio-retomar').waitFor({ timeout: 8000 }); check(true, 'pausar mostra Retomar');
-  await page.getByTestId('relogio-retomar').click(); await page.getByTestId('relogio-pausar').waitFor({ timeout: 8000 });
-  await page.getByTestId('relogio-minimizar').click(); await page.getByTestId('relogio-janela').waitFor({ state: 'detached', timeout: 5000 }); check(await page.getByTestId('cronometro').isVisible(), 'minimizar mantém o cronômetro na O.S.');
+  await page.getByTestId('cron-minimizar').waitFor({ timeout: 15000 }); check(await page.getByTestId('cron-pausar').isVisible() && await page.getByTestId('cron-encerrar').isVisible(), 'Play inicia e abre o relógio com Pausar/Encerrar');
+  await page.getByTestId('cron-pausar').click(); await page.getByTestId('cron-retomar').waitFor({ timeout: 8000 }); check(true, 'pausar mostra Retomar');
+  await page.getByTestId('cron-retomar').click(); await page.getByTestId('cron-pausar').waitFor({ timeout: 8000 });
+  await page.getByTestId('cron-minimizar').click(); await page.getByTestId('cron-expandir').waitFor({ timeout: 5000 }); check(await page.getByTestId('cronometro').isVisible(), 'minimizar mantém o cronômetro na O.S.');
   await page.getByTestId('apontar-horas').click(); check(await page.getByTestId('opt-horas-auto').count() === 0, 'sem segundo Play enquanto há apontamento ativo'); await page.getByTestId('folha-fechar').click();
   await page.getByTestId('encerrar-atendimento').click(); await page.getByTestId('resumo-horas').waitFor({ timeout: 15000 }); check(await page.getByTestId('horas-ativo').count() === 0, 'encerrar remove o indicador de apontamento ativo');
+  await page.screenshot({ path: '/tmp/relogio-exp.png' }); await page.getByTestId('cron-minimizar').click().catch(() => {}); await page.waitForTimeout(500); await page.screenshot({ path: '/tmp/relogio-min.png' });
   console.log('OK apontamentos');
 } finally { await browser.close(); }

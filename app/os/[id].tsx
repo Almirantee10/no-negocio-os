@@ -7,7 +7,7 @@ import { Linking, View } from 'react-native';
 import { useOs, useExcluirOs, useOsMutations } from '../../src/lib/queries/os';
 import { useSessao } from '../../src/lib/queries/sessao';
 import { camposFaltantes, proximosStatus, ROTULO_CAMPO, ROTULO_STATUS, type StatusOs } from '../../src/lib/os';
-import { formatBRL, parseBRL, totalItens, type Item } from '../../src/lib/money';
+import { formatBRL, parseBRL, totalItens, ajusteFinal, type Item } from '../../src/lib/money';
 import { whatsappLink } from '../../src/lib/schemas/cliente';
 import { SeletorItens } from '../../src/components/SeletorItens';
 import { AntesDepois } from '../../src/components/FotosFase';
@@ -31,7 +31,7 @@ export default function OsDetalhe() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, isLoading, error, refetch } = useOs(id); const m = useOsMutations(); const excluirOs = useExcluirOs(); const { empresa, pode } = useSessao();
   const [campos, setCampos] = useState<Campos>({ diagnostico: '', servico: '', relatorio: '', recomendacoes: '', km: '', deslocamento_min: '', garantia_dias: '', condicoes_pagamento: '', defeito: '', pecas_trocadas: '', materiais_usados: '', obs_tecnicas: '', servicos_adicionais: '', obs_iniciais: '' });
-  const [excluindo, setExcluindo] = useState(false); const [itens, setItensS] = useState<Item[]>([]); const [desconto, setDescontoS] = useState('');
+  const [excluindo, setExcluindo] = useState(false); const [itens, setItensS] = useState<Item[]>([]); const [desconto, setDescontoS] = useState(''); const [negociado, setNegociadoS] = useState('');
   const [venc, setVenc] = useState(hoje()); const [parcelas, setParcelas] = useState('1'); const [forma, setForma] = useState('pix');
   const [msg, setMsg] = useState<string | null>(null); const [erro, setErro] = useState<string | null>(null);
   const [motivo, setMotivo] = useState(''); const [reabrindo, setReabrindo] = useState(false);
@@ -47,7 +47,7 @@ export default function OsDetalhe() {
   useEffect(() => {
     if (!data) return; const o = data.os;
     setCampos({ diagnostico: o.diagnostico ?? '', servico: o.servico ?? '', relatorio: o.relatorio ?? '', recomendacoes: o.recomendacoes ?? '', km: o.km != null ? String(o.km) : '', deslocamento_min: o.deslocamento_min != null ? String(o.deslocamento_min) : '', garantia_dias: o.garantia_dias != null ? String(o.garantia_dias) : '', condicoes_pagamento: o.condicoes_pagamento ?? '', defeito: o.defeito ?? '', pecas_trocadas: o.pecas_trocadas ?? '', materiais_usados: o.materiais_usados ?? '', obs_tecnicas: o.obs_tecnicas ?? '', servicos_adicionais: o.servicos_adicionais ?? '', obs_iniciais: o.obs_iniciais ?? '' });
-    setDescontoS(Number(o.desconto) ? String(o.desconto).replace('.', ',') : ''); setForma(o.forma_pagamento ?? 'pix'); setSujo(false);
+    setDescontoS(Number(o.desconto) ? String(o.desconto).replace('.', ',') : ''); setNegociadoS((o as any).valor_negociado != null ? String((o as any).valor_negociado).replace('.', ',') : ''); setForma(o.forma_pagamento ?? 'pix'); setSujo(false);
     // Recupera rascunho local (falha de rede, app fechado antes de sincronizar).
     if (!['concluida', 'cancelada'].includes(o.status)) void lerRascunho(o.id).then((r) => { if (r?.campos) { setCampos((c) => ({ ...c, ...r.campos })); if (r.itens) setItensS(r.itens); if (r.desconto != null) setDescontoS(r.desconto); setSujo(true); } });
   }, [data?.os.id]);
@@ -65,16 +65,16 @@ export default function OsDetalhe() {
       setSalvando(true);
       try {
         await m.atualizar.mutateAsync({ id: data.os.id, campos: camposDb() });
-        await m.itens.mutateAsync({ id: data.os.id, itens, desconto: parseBRL(desconto) });
+        { const a = ajusteFinal(itens, parseBRL(desconto), negociado.trim() ? parseBRL(negociado) : null); await m.itens.mutateAsync({ id: data.os.id, itens, desconto: a.desconto, acrescimo: a.acrescimo, valor_negociado: a.negociado }); }
         setSujo(false); setSalvoEm(new Date()); setErro(null); void apagarRascunho(data.os.id);
       } catch (e: any) { setErro(e.message); } finally { setSalvando(false); }
     }, 1200);
     return () => clearTimeout(h);
-  }, [campos, itens, desconto, forma, sujo]);
+  }, [campos, itens, desconto, negociado, forma, sujo]);
 
   if (isLoading) return <Tela><Cabecalho titulo="O.S." /><Carregando /></Tela>;
   if (error || !data) return <Tela><Cabecalho titulo="O.S." /><Erro mensagem="Não foi possível carregar a O.S." onTentar={() => refetch()} /></Tela>;
-  const { os, midias, historico, conta, versoes, deslocamentos } = data; const final = os.status === 'concluida' || os.status === 'cancelada'; const t = totalItens(itens, parseBRL(desconto));
+  const { os, midias, historico, conta, versoes, deslocamentos } = data; const final = os.status === 'concluida' || os.status === 'cancelada'; const t = (() => { const a = ajusteFinal(itens, parseBRL(desconto), negociado.trim() ? parseBRL(negociado) : null); const b = totalItens(itens, a.desconto); return { ...b, subtotal: a.subtotal, total: a.total, margem: a.total - b.custo }; })();
   const run = async (fn: () => Promise<unknown>, ok?: string) => { setErro(null); setMsg(null); try { await fn(); if (ok) setMsg(ok); } catch (e: any) { setErro(e.message); } };
 
   async function finalizar() {
@@ -85,7 +85,7 @@ export default function OsDetalhe() {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(venc)) return setErro('Vencimento deve estar no formato AAAA-MM-DD.');
     await run(async () => {
       await m.atualizar.mutateAsync({ id: os.id, campos: camposDb() });
-      await m.itens.mutateAsync({ id: os.id, itens, desconto: parseBRL(desconto) });
+      { const a = ajusteFinal(itens, parseBRL(desconto), negociado.trim() ? parseBRL(negociado) : null); await m.itens.mutateAsync({ id: os.id, itens, desconto: a.desconto, acrescimo: a.acrescimo, valor_negociado: a.negociado }); }
       if (!proximosStatus(os.status).includes('concluida') && os.status !== 'concluida') await m.status.mutateAsync({ id: os.id, para: 'em_atendimento', iniciar: true });
       await m.finalizar.mutateAsync({ id: os.id, vencimento: venc, parcelas: n });
     }, 'O.S. finalizada e conta a receber gerada.');
@@ -109,7 +109,7 @@ export default function OsDetalhe() {
       {!final ? <>
         <ContaDoDocumento tabela="ordens_servico" id={os.id} atual={(os as any).dados_pagamento_id ?? null} />
         {msg ? <Sucesso mensagem={msg} /> : null}{erro ? <Erro mensagem={erro} /> : null}
-        <FluxoAtendimento data={data} campos={campos} editar={editar} itens={itens} setItens={setItens} desconto={desconto} setDesconto={setDesconto}
+        <FluxoAtendimento data={data} campos={campos} editar={editar} itens={itens} setItens={setItens} desconto={desconto} setDesconto={setDesconto} negociado={negociado} setNegociado={(v: string) => { setNegociadoS(v); setSujo(true); }}
           salvando={salvando} salvoEm={salvoEm} venc={venc} setVenc={setVenc} parcelas={parcelas} setParcelas={setParcelas} forma={forma} setForma={setForma}
           onFinalizar={finalizar} finalizando={m.finalizar.isPending} run={run} />
       </> : <>

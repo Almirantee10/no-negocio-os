@@ -22,3 +22,9 @@
 - Nova tela Equipamentos (`/equipamentos`).
 
 ## 0056 — Cronômetro único só vale para O.S. de hora corrida (uma O.S. antiga de valor fechado com timer aberto bloqueava o início).
+
+## 0057 — Valor final negociado e modalidades separadas
+- `ordens_servico.acrescimo`, `ordens_servico.valor_negociado`; `os_totais.total` = subtotal − desconto + acréscimo (finalizar_os, financeiro, dashboard e PDF passam a usar o valor final). Diferença para o valor negociado vira desconto/acréscimo automático; itens/horas/km não são alterados.
+- `os_ajustes_financeiros` (histórico: usuário, data, valor anterior/novo) via trigger `t_hist_negociado`. `os_imutavel` protege os novos campos em O.S. concluída.
+- PDF (edge function v13): linha de acréscimo e total com acréscimo.
+- App: Hora e KM sem aba Serviços; Valor fechado sem KM/Mão de obra; troca de modalidade com aviso; relógio flutuante global (bolha circular, arrastável, expansão com Pausar/Encerrar/Abrir O.S.).

@@ -11,7 +11,7 @@ try {
   await page.getByLabel('O que o cliente pediu? *').fill('E2E valores');
   await page.getByRole('button', { name: 'Abrir O.S.' }).click(); await page.waitForURL(/\/os\/[0-9a-f-]{20,}/, { timeout: 15000 }); await page.getByTestId('topicos').waitFor({ timeout: 15000 });
   await page.getByTestId('topico-horas').click(); await page.getByTestId('valor-hora-topico').fill('150');
-  await page.getByTestId('topico-servicos').click(); // sai SEM tirar o foco do campo
+  await page.getByTestId('topico-pecas').click(); // sai SEM tirar o foco do campo
   await page.waitForTimeout(1500); await page.getByTestId('topico-horas').click();
   check((await page.getByTestId('valor-hora-topico').inputValue()) === '150', 'valor da hora continua após trocar de tópico');
   await page.getByTestId('topico-km').click(); await page.getByTestId('valor-km').fill('2,5'); await page.waitForTimeout(1200);

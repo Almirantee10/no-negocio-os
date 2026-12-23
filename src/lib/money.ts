@@ -20,6 +20,17 @@ export function totalItens(itens: Item[], desconto: number) {
   return { subtotal: sub / 100, total: total / 100, custo: custo / 100, margem: (total - custo) / 100 };
 }
 
+// Valor final negociado: a diferença para o total calculado vira desconto (menor) ou acréscimo (maior); itens, horas e km nunca são alterados.
+export function ajusteFinal(itens: Item[], descontoManual: number, negociado: number | null) {
+  const sub = itens.reduce((a, i) => a + Math.round(i.qtd * i.valor_unit * 100), 0);
+  if (negociado == null || !Number.isFinite(negociado) || negociado < 0) {
+    const d = Math.min(c(descontoManual > 0 ? descontoManual : 0), sub);
+    return { subtotal: sub / 100, desconto: d / 100, acrescimo: 0, total: (sub - d) / 100, negociado: null as number | null };
+  }
+  const n = c(negociado), diff = n - sub;
+  return { subtotal: sub / 100, desconto: diff < 0 ? -diff / 100 : 0, acrescimo: diff > 0 ? diff / 100 : 0, total: n / 100, negociado: n / 100 };
+}
+
 export function formatBRL(v: number): string {
   const [i, d] = Math.abs(v).toFixed(2).split('.');
   return `${v < 0 ? '-' : ''}R$ ${i.replace(/\B(?=(\d{3})+(?!\d))/g, '.')},${d}`;
