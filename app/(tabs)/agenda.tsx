@@ -8,6 +8,8 @@ import { useModoApp } from '../../src/lib/queries/equipe';
 import { useAgenda, useAgendar, useCancelarAgendamento, useOsAgendaveis } from '../../src/lib/queries/agenda';
 import { diaDe, hhmm, intervaloVisao, mensagemConflito, paraIso, somaDias, ymd } from '../../src/lib/agenda';
 import { useSessao } from '../../src/lib/queries/sessao';
+import { corStatus } from '../../src/lib/statusCor';
+import { ROTULO_STATUS, type StatusOs } from '../../src/lib/os';
 import { Botao, Campo, Cartao, Carregando, Chip, Erro, EstadoVazio, Sucesso, Tela, Texto, Titulo } from '../../src/components/ui';
 
 const VISOES = [['dia', 'Dia'], ['semana', 'Semana'], ['mes', 'Mês']] as const;
@@ -67,8 +69,9 @@ export default function Agenda() {
           <View key={k} style={{ gap: 8 }}>
             {visao !== 'dia' ? <Texto style={{ fontWeight: '800' }}>{dataBR(k)} · {lista.length} atendimento(s)</Texto> : null}
             {lista.map((a) => (
-              <Cartao key={a.id}>
+              <Cartao key={a.id} style={{ borderLeftWidth: 5, borderLeftColor: corStatus((a.ordens_servico as any)?.status ?? 'agendada').cor }}>
                 <Texto style={{ fontWeight: '700' }}>{hhmm(a.inicio)}–{hhmm(a.fim)} · O.S. #{a.ordens_servico?.numero}</Texto>
+                {(a.ordens_servico as any)?.status ? <Texto style={{ color: corStatus((a.ordens_servico as any).status).cor, fontWeight: '700', fontSize: 13 }}>{ROTULO_STATUS[(a.ordens_servico as any).status as StatusOs] ?? (a.ordens_servico as any).status}</Texto> : null}
                 <Texto>{a.ordens_servico?.clientes?.nome}</Texto>
                 {a.ordens_servico?.descricao ? <Texto muted>{a.ordens_servico.descricao}</Texto> : null}
                 <View style={{ flexDirection: 'row', gap: 8 }}>

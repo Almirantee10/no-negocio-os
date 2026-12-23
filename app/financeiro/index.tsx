@@ -47,8 +47,8 @@ export default function Financeiro() {
       {ok ? <Sucesso mensagem={ok} /> : null}{erro ? <Erro mensagem={erro} /> : null}
 
       {aba === 'analise' ? <FinAnalise /> : aba === 'geral' ? <FinGeral /> : aba === 'metas' ? <FinMetas /> : aba === 'contas' ? <FinContas /> : aba === 'receber' ? (rec.isLoading ? <Carregando /> : rec.error ? <Erro mensagem="Não foi possível carregar." onTentar={() => rec.refetch()} /> : !rec.data?.length ? <EstadoVazio titulo="Nada a receber" texto="Quando você finalizar uma O.S., o valor aparece aqui." /> :
-        rec.data.map((p) => { const v = vencida(p.vencimento, p.status); const saldo = p.valor - p.pago; const c = p.contas_receber; return (
-          <Cartao key={p.id}>
+        rec.data.map((p) => { const v = vencida(p.vencimento, p.status); const saldo = p.valor - p.pago; const c = p.contas_receber; const prox = !v && (new Date(p.vencimento + 'T12:00:00').getTime() - Date.now()) / 86400000 <= 7; const cor = v ? '#DC2626' : p.status === 'paga' ? '#16A34A' : prox ? '#CA8A04' : '#2563EB'; return (
+          <Cartao key={p.id} style={{ borderLeftWidth: 5, borderLeftColor: cor }}>
             <Texto style={{ fontWeight: '700' }}>{c?.clientes?.nome} {c?.ordens_servico ? `· O.S. #${c.ordens_servico.numero}` : ''}</Texto>
             <Texto>Parcela {p.numero} · {formatBRL(p.valor)} · saldo {formatBRL(saldo)}</Texto>
             <Texto style={{ color: v ? '#d33' : undefined, fontWeight: v ? '800' : '400' }}>{v ? 'VENCIDA em ' : 'Vence em '}{dataBR(p.vencimento)}</Texto>
@@ -71,8 +71,8 @@ export default function Financeiro() {
           <Botao titulo="Cancelar" variante="secundario" onPress={() => setNova(false)} />
         </Cartao> : <Botao titulo="+ Nova despesa" onPress={() => { setNova(true); setOk(null); }} />) : null}
         {pag.isLoading ? <Carregando /> : pag.error ? <Erro mensagem="Não foi possível carregar." onTentar={() => pag.refetch()} /> : !pag.data?.length ? <EstadoVazio titulo="Nenhuma despesa" texto="Cadastre peças, combustível e outros custos." /> :
-          pag.data.map((x) => { const v = vencida(x.vencimento, x.status); return (
-            <Cartao key={x.id}>
+          pag.data.map((x) => { const v = vencida(x.vencimento, x.status); const corD = v ? '#DC2626' : x.status === 'paga' ? '#16A34A' : '#6B7280'; return (
+            <Cartao key={x.id} style={{ borderLeftWidth: 5, borderLeftColor: corD }}>
               <Texto style={{ fontWeight: '700' }}>{x.descricao} · {formatBRL(x.valor)}</Texto>
               {x.fornecedor || x.categoria ? <Texto muted>{[x.fornecedor, x.categoria].filter(Boolean).join(' · ')}</Texto> : null}
               <Texto style={{ color: v ? '#d33' : undefined, fontWeight: v ? '800' : '400' }}>{x.status === 'paga' ? `Paga em ${dataBR((x.pago_em ?? '').slice(0, 10))}` : `${v ? 'VENCIDA em ' : 'Vence em '}${dataBR(x.vencimento)}`}</Texto>

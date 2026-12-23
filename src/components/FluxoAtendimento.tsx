@@ -397,7 +397,7 @@ export function FluxoAtendimento(p: Props) {
 
   const L = useLayout(); const desk = L.desktop && Platform.OS === 'web';
   const botaoFinal = <Botao titulo={pend.length ? `Finalizar O.S. (${pend.length} pendência${pend.length > 1 ? 's' : ''})` : 'Finalizar O.S.'} onPress={() => setFinalizar(true)} testID="finalizar-os" style={{ minHeight: 56 }} />;
-  const botoesTopicos = topicos.map((tp) => { const ativo = !finalizar && tp.id === topico; const alerta = (tp.id === 'km' && kmPend) || (tp.id === 'horas' && emAndamento);
+  const botoesTopicos = topicos.map((tp) => { const ativo = !finalizar && tp.id === topico; const alerta = (tp.id === 'km' && kmPend) || (tp.id === 'horas' && emAndamento) || pend.some((x) => x.topico === tp.id);
     return desk ? (
       <Pressable key={tp.id} onPress={() => ir(tp.id)} accessibilityRole="button" accessibilityLabel={`Tópico ${tp.rotulo}`} testID={`topico-${tp.id}`}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 12, borderRadius: 10, backgroundColor: ativo ? MENU.sel : 'transparent' }}>

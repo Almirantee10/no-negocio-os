@@ -9,7 +9,7 @@ export function useAgenda(ini: string, fim: string) {
   return useQuery({
     queryKey: ['agenda', empresa?.id, ini, fim], enabled: !!empresa,
     queryFn: async () => {
-      const { data, error } = await supabase.from('agendamentos').select('id,os_id,tecnico_id,inicio,fim,endereco,obs,ordens_servico(numero,descricao,clientes(nome))')
+      const { data, error } = await supabase.from('agendamentos').select('id,os_id,tecnico_id,inicio,fim,endereco,obs,ordens_servico(numero,descricao,status,clientes(nome))')
         .eq('ativo', true).gte('inicio', new Date(`${ini}T00:00:00-03:00`).toISOString()).lt('inicio', new Date(`${fim}T00:00:00-03:00`).toISOString()).order('inicio');
       if (error) throw error; return (data ?? []) as unknown as Agendamento[];
     },
