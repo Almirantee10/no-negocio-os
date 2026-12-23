@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useModoApp } from '../../src/lib/queries/equipe';
 import { ScrollView, Text, View } from 'react-native';
 import { useKanban, usePreferencia, useTiposECategorias } from '../../src/lib/queries/os';
@@ -14,6 +14,14 @@ import { QuadroOs } from '../../src/components/QuadroOs';
 import { Seletor } from '../../src/components/Seletor';
 import { Botao, Campo, Cartao, Carregando, Chip, EstadoVazio, Erro, Tela, Texto, Titulo } from '../../src/components/ui';
 
+const GRUPOS: Record<string, { rotulo: string; ok: (s: string) => boolean }> = {
+  abertas: { rotulo: 'O.S. abertas', ok: (s) => s !== 'concluida' && s !== 'cancelada' },
+  atrasadas: { rotulo: 'O.S. atrasadas', ok: (s) => s !== 'concluida' && s !== 'cancelada' },
+  concluidas: { rotulo: 'O.S. concluídas', ok: (s) => s === 'concluida' },
+  andamento: { rotulo: 'Em andamento', ok: (s) => ['em_atendimento', 'em_execucao', 'em_deslocamento'].includes(s) },
+  pecas: { rotulo: 'Aguardando peças', ok: (s) => s === 'aguardando_pecas' },
+  aprovacao: { rotulo: 'Aguardando aprovação', ok: (s) => s === 'aguardando_aprovacao' },
+};
 type Modo = 'kanban' | 'lista' | 'calendario';
 const FILTROS0: FiltrosKanban = { busca: '', prioridade: null, modalidade: null, tipo: null, atrasadas: false, minhas: false, periodo: 'tudo' };
 const PRIO = [{ id: 'baixa', rotulo: 'Baixa' }, { id: 'normal', rotulo: 'Normal' }, { id: 'alta', rotulo: 'Alta' }, { id: 'urgente', rotulo: 'Urgente' }];
@@ -21,9 +29,11 @@ const PRIO = [{ id: 'baixa', rotulo: 'Baixa' }, { id: 'normal', rotulo: 'Normal'
 import { CartaoOs } from '../../src/components/CartaoOs';
 import { useNomesEquipe } from '../../src/lib/queries/equipe';
 export default function PainelOs() {
-  const t = useTheme(); const { session, empresa } = useSessao() as any; const mostraCobranca = empresaUsaHoraCorrida(tiposDaEmpresa(empresa)); const [modo, setModo] = usePreferencia<Modo>('os_visao', 'kanban'); const { modo: modoApp } = useModoApp(); const [f, setF] = useState<FiltrosKanban>(FILTROS0); const meu = modoApp === 'meu';
+  const t = useTheme(); const { session, empresa } = useSessao() as any; const mostraCobranca = empresaUsaHoraCorrida(tiposDaEmpresa(empresa)); const [modo, setModo] = usePreferencia<Modo>('os_visao', 'kanban'); const { modo: modoApp } = useModoApp(); const params = useLocalSearchParams<{ grupo?: string }>(); const grupo = typeof params.grupo === 'string' ? params.grupo : null; const [f, setF] = useState<FiltrosKanban>(() => ({ ...FILTROS0, atrasadas: grupo === 'atrasadas' })); const meu = modoApp === 'meu';
   const q = useKanban(); const tc = useTiposECategorias(); const L = useLayout();
-  const itens = useMemo(() => filtrar(q.data ?? [], { ...f, minhas: f.minhas || meu }, session?.user?.id), [q.data, f, meu, session?.user?.id]);
+  const itensBase = useMemo(() => filtrar(q.data ?? [], { ...f, minhas: f.minhas || meu }, session?.user?.id), [q.data, f, meu, session?.user?.id]);
+  const itens = useMemo(() => { const g = GRUPOS[grupo ?? '']; return g ? itensBase.filter((o) => g.ok(o.status)) : itensBase; }, [itensBase, grupo]);
+  const modoVis: Modo = grupo ? 'lista' : modo;
   const set = (p: Partial<FiltrosKanban>) => setF((x) => ({ ...x, ...p }));
   const porDia = useMemo(() => { const m = new Map<string, typeof itens>(); for (const o of itens.filter((x) => x.previsto_em && x.status !== 'cancelada')) { const d = new Date(o.previsto_em!).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }); m.set(d, [...(m.get(d) ?? []), o]); } return [...m.entries()]; }, [itens]);
   const nomeEq = useNomesEquipe();
@@ -53,6 +63,7 @@ export default function PainelOs() {
   return (
     <Tela>
       <Titulo>Ordens de serviço</Titulo>
+      {grupo && GRUPOS[grupo] ? <View style={{ flexDirection: 'row' }}><Chip testID="filtro-grupo" rotulo={`Filtro: ${GRUPOS[grupo].rotulo} ✕`} ativo onPress={() => router.replace('/os')} /></View> : null}
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {([['kanban', 'Kanban'], ['lista', 'Lista'], ['calendario', 'Calendário']] as const).map(([id, r]) => <Chip key={id} rotulo={r} ativo={modo === id} onPress={() => void setModo(id)} />)}
       </View>
@@ -70,8 +81,8 @@ export default function PainelOs() {
       </View>
       {q.isLoading ? <Carregando /> : q.error ? <Erro mensagem="Não foi possível carregar as O.S." onTentar={() => q.refetch()} /> :
         !(q.data?.length) ? <EstadoVazio titulo="Nenhuma O.S." texto="Toque no botão verde + para abrir uma nova ordem de serviço." acao={<Botao titulo="Nova O.S." onPress={() => router.push('/os/nova')} />} /> :
-        modo === 'kanban' ? <QuadroOs itens={itens} /> :
-        modo === 'lista' ? (itens.length ? (L.desktop ? <TabelaOs /> : itens.map((o) => <Linha key={o.id} o={o} />)) : <Texto muted>Nenhuma O.S. com esses filtros.</Texto>) :
+        modoVis === 'kanban' ? <QuadroOs itens={itens} /> :
+        modoVis === 'lista' ? (itens.length ? (L.desktop ? <TabelaOs /> : itens.map((o) => <Linha key={o.id} o={o} />)) : <Texto muted>Nenhuma O.S. com esses filtros.</Texto>) :
         (porDia.length ? porDia.map(([d, l]) => <View key={d} style={{ gap: 6 }}><Text style={{ color: t.muted, fontWeight: '800', textTransform: 'capitalize' }}>{d}</Text>{l.map((o) => <Linha key={o.id} o={o} />)}</View>) : <Texto muted>Nenhuma O.S. com data prevista.</Texto>)}
     </Tela>
   );

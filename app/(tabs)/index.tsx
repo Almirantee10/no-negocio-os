@@ -93,8 +93,8 @@ export default function Inicio() {
       {modo === 'meu' ? <MeuTrabalhoPainel ini={ini} fim={fim} /> : isLoading ? <Carregando /> : error || !d ? <Erro mensagem="Não foi possível carregar o painel." onTentar={() => refetch()} /> : <>
         <Grade min={minKpi} gap={10}>
           <Kpi i={10} rotulo="Agendadas hoje" cor="#7C3AED" valor={String(d.agendadas_hoje)} onPress={() => router.push('/agenda')} />
-          <Kpi i={11} rotulo="O.S. abertas" cor="#2563EB" valor={String(d.os_abertas)} onPress={() => router.push('/os')} id="kpi-abertas" />
-          <Kpi i={12} rotulo="O.S. atrasadas" valor={String(d.os_atrasadas)} alerta={d.os_atrasadas > 0} onPress={() => router.push('/os')} />
+          <Kpi i={11} rotulo="O.S. abertas" cor="#2563EB" valor={String(d.os_abertas)} onPress={() => router.push('/os?grupo=abertas')} id="kpi-abertas" />
+          <Kpi i={12} rotulo="O.S. atrasadas" valor={String(d.os_atrasadas)} alerta={d.os_atrasadas > 0} onPress={() => router.push('/os?grupo=atrasadas')} />
           {fin ? <>
             <Kpi i={13} rotulo="Faturado (O.S. concluídas)" valor={formatBRL(d.faturado!)} cor="#15803D" onPress={() => router.push('/financeiro')} id="kpi-faturado" />
             <Kpi i={14} rotulo="A receber" cor="#2563EB" valor={formatBRL(d.a_receber!)} onPress={() => router.push('/financeiro')} />
@@ -103,7 +103,7 @@ export default function Inicio() {
         </Grade>
         <Recolhivel titulo="Mais indicadores" aberto={L.desktop} testID="mais-indicadores">
           <Grade min={minKpi} gap={10}>
-            <Kpi i={16} rotulo="Concluídas no período" valor={String(d.os_concluidas)} cor="#15803D" onPress={() => router.push('/os')} />
+            <Kpi i={16} rotulo="Concluídas no período" valor={String(d.os_concluidas)} cor="#15803D" onPress={() => router.push('/os?grupo=concluidas')} />
             {pode('os.ver_todas') ? <Kpi i={17} rotulo="Orçamentos pendentes" valor={String(d.orcamentos_pendentes)} onPress={() => router.push('/orcamentos')} /> : null}
             {fin ? <>
               <Kpi i={18} rotulo="Recebido (dinheiro que entrou)" valor={formatBRL(d.recebido!)} cor="#16A34A" onPress={() => router.push('/financeiro')} id="kpi-recebido" />
@@ -116,9 +116,9 @@ export default function Inicio() {
           <Texto style={{ fontWeight: '800' }}>Assistência técnica</Texto>
           <Grade min={minKpi} gap={10}>
             <Kpi i={21} rotulo="Equipamentos recebidos" valor={String(ia.data.recebidos)} onPress={() => router.push('/os')} id="ia-recebidos" />
-            <Kpi i={22} rotulo="Aguardando aprovação" valor={String(ia.data.aguardando_aprovacao)} cor="#0284C7" onPress={() => router.push('/os')} />
-            <Kpi i={23} rotulo="Aguardando peças" valor={String(ia.data.aguardando_pecas)} cor="#EA580C" onPress={() => router.push('/os')} />
-            <Kpi i={24} rotulo="Em reparo" valor={String(ia.data.em_reparo)} cor="#16A34A" onPress={() => router.push('/os')} />
+            <Kpi i={22} rotulo="Aguardando aprovação" valor={String(ia.data.aguardando_aprovacao)} cor="#0284C7" onPress={() => router.push('/os?grupo=aprovacao')} />
+            <Kpi i={23} rotulo="Aguardando peças" valor={String(ia.data.aguardando_pecas)} cor="#EA580C" onPress={() => router.push('/os?grupo=pecas')} />
+            <Kpi i={24} rotulo="Em reparo" valor={String(ia.data.em_reparo)} cor="#16A34A" onPress={() => router.push('/os?grupo=andamento')} />
             <Kpi i={25} rotulo="Prontos para retirada" valor={String(ia.data.prontos)} cor="#15803D" onPress={() => router.push('/os')} id="ia-prontos" />
             <Kpi i={26} rotulo="Entregues no período" valor={String(ia.data.entregues)} />
             <Kpi i={27} rotulo="Prazos vencidos" valor={String(ia.data.atrasados)} alerta={ia.data.atrasados > 0} />
