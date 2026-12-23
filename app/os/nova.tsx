@@ -58,6 +58,8 @@ export default function NovaOs() {
   useSemearCadastros(); const modChk = useModelos(); const [extras, setExtras] = useState<{ cat: string | null; tipo: string | null }[]>([]);
   const catsEq = useCadastro('categorias_equipamento'); const tiposEq = useCadastro('tipos_equipamento'); const marcasEq = useCadastro('marcas_equipamento'); const modelosEq = useCadastro('modelos_equipamento'); const acCad = useCadastro('acessorios'); const vinc = useVinculos(); const { tipos: tiposAtivos } = useTiposAtivos();
   const [eqCat, setEqCat] = useState<string | null>(null); const [eqTipo, setEqTipo] = useState<string | null>(null); const [eqMarca, setEqMarca] = useState<string | null>(null); const [eqModelo, setEqModelo] = useState<string | null>(null); const [eqAc, setEqAc] = useState<string[]>([]); const [eqConf, setEqConf] = useState<null | { cat?: string | null; tipo?: string | null }>(null);
+  const catsUnicas = (catsEq.data ?? []).filter((c) => c.ativo && (tiposEq.data ?? []).some((x) => x.ativo && x.categoria_id === c.id));
+  React.useEffect(() => { if (catsUnicas.length === 1 && !eqCat && !equip) setEqCat(catsUnicas[0].id); }, [catsUnicas.map((c) => c.id).join(','), equip]);
   const [orcVinc, setOrcVinc] = useState<string | null>(null);
   const livres = useQuery({ queryKey: ['orcs-livres', clienteAtual?.id], enabled: !!clienteAtual, queryFn: async () => {
     const { data, error } = await supabase.from('orcamentos').select('id,numero,status').eq('cliente_id', clienteAtual!.id).eq('tipo', 'inicial').is('os_id', null).in('status', ['rascunho', 'enviado', 'visualizado', 'aprovado']).order('numero', { ascending: false }); if (error) throw error; return data ?? []; } });

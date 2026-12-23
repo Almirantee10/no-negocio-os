@@ -16,6 +16,7 @@ export function EquipamentoClienteModal({ clienteId, aberto, onFechar, onSalvo }
   const catsOk = (catsQ.data ?? []).filter((c) => c.ativo && tipos.some((x) => x.categoria_id === c.id));
   const marcasDaCat = (marcasQ.data ?? []).filter((x) => x.ativo && x.categoria_id === cat); const marcaId = marcasDaCat.find((x) => x.nome === marca)?.id ?? null;
   const modelosDaMarca = (modelosQ.data ?? []).filter((x) => x.ativo && x.marca_id === marcaId);
+  React.useEffect(() => { if (catsOk.length === 1 && !cat) setCat(catsOk[0].id); }, [catsOk.map((c) => c.id).join(',')]);
   const tiposDaCat = tipos.filter((x) => !catsOk.length || x.categoria_id === cat);
   function limpar() { setCat(null); setTipo(null); setMarca(null); setModelo(null); setSerie(''); setIdent(''); setAno(''); setLocal(''); setErro(null); }
   async function salvar() {
