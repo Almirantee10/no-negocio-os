@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../lib/useTheme';
 import { useCadastro, useCadastroMut, type Tabela } from '../lib/queries/cadastros';
 import { filtrarCad, mover, normNome, type CadItem } from '../lib/cadastros';
+import { AcessoriosVinculados } from './AcessoriosVinculados';
 import { Campo, Carregando, Chip, Erro, Sucesso, Texto } from './ui';
 
 // Lista padrão dos cadastros (cartões): registros da categoria/escopo, ativar, subir, descer, editar, excluir e adicionar.
@@ -27,7 +28,7 @@ export function CadastroCrud({ tabela, cor, icone, singular, escopo, tiposVincul
     const nome = normNome(novo); if (nome.length < 1 || (tabela !== 'marcas_equipamento' && tabela !== 'modelos_equipamento' && nome.length < 2)) throw new Error('Informe o nome (mínimo 2 letras).');
     if (semEscopo) throw new Error('Selecione antes a categoria (ou marca) acima.');
     const ordem = doEscopo.reduce((mx, x) => Math.max(mx, x.ordem + 1), 0);
-    await m.criar.mutateAsync({ nome, ordem, ...(escopo ? { [escopo.col]: escopo.valor } : {}), ...(tabela === 'acessorios' ? { tipos_ids: novoTipos } : {}) }); setNovo(''); setNovoTipos([]);
+    await m.criar.mutateAsync({ nome, ordem, ...(escopo ? { [escopo.col]: escopo.valor } : {}) }); setNovo(''); setNovoTipos([]);
   }, 'Cadastro salvo.'); }
   return (
     <View style={{ gap: 10 }}>
@@ -41,17 +42,16 @@ export function CadastroCrud({ tabela, cor, icone, singular, escopo, tiposVincul
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: cor + (claro ? '1A' : '33'), alignItems: 'center', justifyContent: 'center' }}><Ionicons name={icone} size={22} color={cor} /></View>
             <View style={{ flex: 1 }}><Text style={{ color: t.fg, fontWeight: '700', fontSize: 17 }}>{x.nome}</Text>
-              <Text style={{ color: x.ativo ? '#16A34A' : t.muted, fontSize: 14 }}>{x.ativo ? 'Ativo' : 'Inativo'}{tabela === 'acessorios' ? ` · ${nomesTipos(x.tipos_ids) || 'todos os tipos'}` : ''}</Text></View>
+              <Text style={{ color: x.ativo ? '#16A34A' : t.muted, fontSize: 14 }}>{x.ativo ? 'Ativo' : 'Inativo'}</Text></View>
             <Pressable testID={`cad-${x.ativo ? 'desativar' : 'ativar'}-${x.nome}`} accessibilityRole="button" accessibilityLabel={`${x.ativo ? 'Desativar' : 'Ativar'} ${x.nome}`} onPress={() => run(() => m.editar.mutateAsync({ id: x.id, ativo: !x.ativo }))}>
               <Ionicons name={x.ativo ? 'checkmark-circle' : 'ellipse-outline'} size={30} color={x.ativo ? '#16A34A' : t.muted} /></Pressable>
           </View>
           {edit === x.id ? (<View style={{ gap: 8 }}>
             <Campo rotulo="Nome" value={nomeEd} onChangeText={setNomeEd} testID="cad-edit-nome" />
-            {tabela === 'acessorios' ? <Vinculo sel={tiposEd} onChange={setTiposEd} /> : null}
             {tabela === 'tipos_equipamento' ? <View style={{ gap: 6 }}><Texto muted>Categoria:</Texto><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{(catsQ.data ?? []).filter((c) => c.ativo).map((c) => <Chip key={c.id} testID={`cad-cat-${c.nome}`} rotulo={c.nome} ativo={catEd === c.id} onPress={() => setCatEd(c.id)} />)}</View></View> : null}
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Pressable onPress={() => setEdit(null)} style={{ flex: 1, minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: t.border, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: t.fg, fontWeight: '700' }}>Cancelar</Text></Pressable>
-              <Pressable testID="cad-edit-salvar" onPress={() => run(async () => { const nome = normNome(nomeEd); if (nome.length < 1) throw new Error('Informe o nome.'); await m.editar.mutateAsync({ id: x.id, nome, ...(tabela === 'acessorios' ? { tipos_ids: tiposEd } : {}), ...(tabela === 'tipos_equipamento' && catEd ? { categoria_id: catEd } : {}) }); setEdit(null); }, 'Alterações salvas.')} style={{ flex: 1, minHeight: 44, borderRadius: 12, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: t.onPrimary, fontWeight: '700' }}>Salvar</Text></Pressable></View>
+              <Pressable testID="cad-edit-salvar" onPress={() => run(async () => { const nome = normNome(nomeEd); if (nome.length < 1) throw new Error('Informe o nome.'); await m.editar.mutateAsync({ id: x.id, nome, ...(tabela === 'tipos_equipamento' && catEd ? { categoria_id: catEd } : {}) }); setEdit(null); }, 'Alterações salvas.')} style={{ flex: 1, minHeight: 44, borderRadius: 12, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: t.onPrimary, fontWeight: '700' }}>Salvar</Text></Pressable></View>
           </View>) : (<View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 4 }}>
             {([
               ['arrow-up', 'Subir', () => run(() => m.ordenar.mutateAsync(mover(doEscopo, x.id, -1))), t.fg],
@@ -62,9 +62,9 @@ export function CadastroCrud({ tabela, cor, icone, singular, escopo, tiposVincul
               <Pressable key={rot} testID={`cad-${rot.toLowerCase()}-${x.nome}`} accessibilityRole="button" accessibilityLabel={`${rot} ${x.nome}`} onPress={fn} style={{ width: 48, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name={ic} size={21} color={c} /></Pressable>))}
           </View>)}
+          {tabela === 'tipos_equipamento' && edit !== x.id ? <AcessoriosVinculados tipoId={x.id} categoriaId={x.categoria_id} /> : null}
         </View>))}
       {!semEscopo ? (<View style={{ gap: 8 }}>
-        {tabela === 'acessorios' ? <Vinculo sel={novoTipos} onChange={setNovoTipos} /> : null}
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
           <TextInput testID="cad-nome" accessibilityLabel={`Nome do novo ${singular}`} value={novo} onChangeText={setNovo} onSubmitEditing={adicionar} placeholder={`Nome do novo ${singular}`} placeholderTextColor={t.muted} style={{ flex: 1, minHeight: 48, borderRadius: 999, borderWidth: 1, borderColor: t.border, paddingHorizontal: 16, color: t.fg, fontSize: 16 }} />
           <Pressable testID="cad-add" accessibilityRole="button" onPress={adicionar} style={{ minHeight: 48, paddingHorizontal: 16, borderRadius: 999, backgroundColor: t.primary, flexDirection: 'row', alignItems: 'center', gap: 6 }}>

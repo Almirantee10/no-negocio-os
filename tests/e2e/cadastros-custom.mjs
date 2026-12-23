@@ -26,4 +26,16 @@ try {
   await page.getByTestId('aba-checklists').click(); check(await vis(page.getByTestId('cad-tipo-ck')), 'aba checklist com seletores');
   await page.getByTestId('cad-tipo-ck').click(); await page.getByText('Smartphone', { exact: true }).last().click();
   check(await vis(page.getByText('Identificação do IMEI')) || await vis(page.locator('input[value="Identificação do IMEI"]')), 'checklist de recebimento do Smartphone carregado');
+  // vínculo individual de acessórios
+  await page.goto(BASE + '/cadastros/equipamentos'); await page.getByTestId('cad-categoria').waitFor({ timeout: 20000 });
+  check(await vis(page.getByTestId('cad-item-Receptor GPS')), 'volta aos equipamentos agrícolas');
+  const card = page.getByTestId('cad-item-Receptor GPS'); await card.getByRole('button', { name: 'Acessórios vinculados' }).click();
+  check(await vis(card.getByText('Suporte de fixação', { exact: true })) && await card.getByText('Maleta de transporte', { exact: true }).isVisible() && !(await card.getByText('Parafusos de fixação', { exact: true }).isVisible().catch(() => false)), 'Receptor GPS tem a própria lista (5 acessórios)');
+  await card.getByRole('button', { name: 'Remover vínculo Antena' }).click();
+  await card.getByText('Antena', { exact: true }).waitFor({ state: 'detached', timeout: 8000 }); check(true, 'remover vínculo');
+  await page.getByTestId('aba-acessorios').click(); check(await vis(page.getByTestId('cad-item-Antena')), 'acessório continua no cadastro principal');
+  await page.getByTestId('aba-equipamentos').click(); const card2 = page.getByTestId('cad-item-Receptor GPS'); await card2.getByRole('button', { name: 'Acessórios vinculados' }).click();
+  await card2.getByRole('button', { name: 'Adicionar acessórios' }).click(); await page.getByTestId('vinc-busca').fill('anten');
+  await page.getByTestId('vinc-opt-Antena').click(); await page.getByTestId('vinc-salvar').click();
+  check(await vis(card2.getByText('Antena', { exact: true })), 'acessório vinculado de novo pela mini janela');
 } catch (e) { console.log('ERRO', e.message.split('\n')[0]); process.exitCode = 1; } finally { await browser.close(); }

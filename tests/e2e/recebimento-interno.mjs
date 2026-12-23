@@ -17,7 +17,7 @@ try {
   await page.getByTestId('rec-marca').click(); await page.getByText('Apple', { exact: true }).last().click();
   await page.getByTestId('rec-modelo').click(); await page.getByText('iPhone 15 Pro Max', { exact: true }).last().click();
   check(true, 'marca e modelo selecionados');
-  await page.getByTestId('rec-ac-Capinha').click(); check(await page.getByTestId('rec-ac-Capinha').isVisible(), 'acessório da categoria disponível');
+  check(await page.getByTestId('rec-ac-Capinha').isVisible() && (await page.getByTestId('rec-ac-Capinha').getAttribute('aria-selected')) !== 'true', 'acessório vinculado disponível e não marcado'); check(await page.getByTestId('rec-sem-acessorios').isVisible(), 'opção nenhum acessório recebido'); await page.getByTestId('rec-ac-Capinha').click();
   await page.getByTestId('rec-item-0').getByText('Avaria', { exact: true }).click();
   await page.getByTestId('rec-salvar').click();
   check(await page.getByText(/Descreva a avaria em: Estado da tela/).isVisible(), 'avaria exige descrição');

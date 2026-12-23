@@ -2,8 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import { useTheme } from '../lib/useTheme';
 import { useAssinaturaEntrada, useModelos, useRecebimento, useRecebimentoMut } from '../lib/queries/recebimento';
-import { useCadastro, useSemearCadastros, useTiposAtivos } from '../lib/queries/cadastros';
-import { acessoriosDoTipo, textoAcessorios, type AcessorioRec } from '../lib/cadastros';
+import { useCadastro, useSemearCadastros, useTiposAtivos, useVinculos } from '../lib/queries/cadastros';
+import { textoAcessorios, type AcessorioRec } from '../lib/cadastros';
 import { ESTADOS, itensDoModelo, mensagemRecebimento, resumoItens, validaRecebimento, type EstadoItem, type ItemChecklist } from '../lib/recebimento';
 import { whatsappLink } from '../lib/schemas/cliente';
 import { Botao, Campo, Cartao, Carregando, Chip, Erro, Sucesso, Texto, Titulo } from './ui';
@@ -15,12 +15,12 @@ import { AcoesPdf } from './AcoesPdf';
 type OsRec = { id: string; status: string; clientes: { nome: string; whatsapp: string | null } };
 // Recebimento do equipamento (assistência interna): protocolo, acessórios, checklist de entrada. Nunca guarda senha de aparelho.
 export function RecebimentoInterno({ os, empresaNome, equipamento, editavel }: { os: OsRec; empresaNome: string; equipamento: string; editavel: boolean }) {
-  useSemearCadastros(); const t = useTheme(); const rec = useRecebimento(os.id); const assinar = useAssinaturaEntrada(os.id); const modelos = useModelos(); const { tipos: tiposCad } = useTiposAtivos(); const acCad = useCadastro('acessorios'); const tiposTodos = useCadastro('tipos_equipamento'); const [acSel, setAcSel] = useState<AcessorioRec[]>([]); const catsQ = useCadastro('categorias_equipamento'); const marcasQ = useCadastro('marcas_equipamento'); const modelosQ = useCadastro('modelos_equipamento'); const [catSel, setCatSel] = useState<string | null>(null); const [marca, setMarca] = useState<string | null>(null); const [modelo, setModelo] = useState<string | null>(null); const { salvar } = useRecebimentoMut();
+  useSemearCadastros(); const t = useTheme(); const rec = useRecebimento(os.id); const assinar = useAssinaturaEntrada(os.id); const modelos = useModelos(); const { tipos: tiposCad } = useTiposAtivos(); const acCad = useCadastro('acessorios'); const tiposTodos = useCadastro('tipos_equipamento'); const [acSel, setAcSel] = useState<AcessorioRec[]>([]); const vinc = useVinculos(); const [semAc, setSemAc] = useState(false); const catsQ = useCadastro('categorias_equipamento'); const marcasQ = useCadastro('marcas_equipamento'); const modelosQ = useCadastro('modelos_equipamento'); const [catSel, setCatSel] = useState<string | null>(null); const [marca, setMarca] = useState<string | null>(null); const [modelo, setModelo] = useState<string | null>(null); const { salvar } = useRecebimentoMut();
   const [tipo, setTipo] = useState<string | null>(null); const [acess, setAcess] = useState(''); const [bloq, setBloq] = useState(false); const [obsB, setObsB] = useState(''); const [geral, setGeral] = useState('');
   const [itens, setItens] = useState<ItemChecklist[]>([]); const [erro, setErro] = useState<string | null>(null); const [ok, setOk] = useState<string | null>(null); const [pronto, setPronto] = useState(false);
   useEffect(() => {
     if (rec.isLoading || pronto) return;
-    if (rec.data) { setTipo(rec.data.tipo_equipamento); setAcess(rec.data.acessorios_itens?.length ? '' : (rec.data.acessorios ?? '')); setAcSel((rec.data.acessorios_itens ?? []) as AcessorioRec[]); setMarca(rec.data.marca ?? null); setModelo(rec.data.modelo ?? null); setBloq(rec.data.bloqueio_tela); setObsB(rec.data.obs_bloqueio ?? ''); setGeral(rec.data.estado_geral ?? ''); setItens(rec.data.itens); setPronto(true); }
+    if (rec.data) { setTipo(rec.data.tipo_equipamento); setSemAc(rec.data.acessorios === 'Nenhum acessório recebido'); setAcess(rec.data.acessorios_itens?.length || rec.data.acessorios === 'Nenhum acessório recebido' ? '' : (rec.data.acessorios ?? '')); setAcSel((rec.data.acessorios_itens ?? []) as AcessorioRec[]); setMarca(rec.data.marca ?? null); setModelo(rec.data.modelo ?? null); setBloq(rec.data.bloqueio_tela); setObsB(rec.data.obs_bloqueio ?? ''); setGeral(rec.data.estado_geral ?? ''); setItens(rec.data.itens); setPronto(true); }
     else setPronto(true);
   }, [rec.isLoading, rec.data, pronto]);
   if (rec.isLoading || modelos.isLoading) return <Carregando />;
@@ -32,7 +32,7 @@ export function RecebimentoInterno({ os, empresaNome, equipamento, editavel }: {
   async function gravar() {
     setErro(null); setOk(null);
     const e = validaRecebimento({ tipo_equipamento: tipo ?? '', itens, bloqueio_tela: bloq }); if (e) return setErro(e);
-    try { await salvar.mutateAsync({ os_id: os.id, existe: !!rec.data, tipo_equipamento: tipo!, acessorios: textoAcessorios(acSel, acess), acessorios_itens: acSel, marca, modelo, bloqueio_tela: bloq, obs_bloqueio: obsB.trim() || null, estado_geral: geral.trim() || null, itens }); setOk('Recebimento salvo.'); }
+    try { await salvar.mutateAsync({ os_id: os.id, existe: !!rec.data, tipo_equipamento: tipo!, acessorios: semAc ? 'Nenhum acessório recebido' : textoAcessorios(acSel, acess), acessorios_itens: semAc ? [] : acSel, marca, modelo, bloqueio_tela: bloq, obs_bloqueio: obsB.trim() || null, estado_geral: geral.trim() || null, itens }); setOk('Recebimento salvo.'); }
     catch (x: any) { setErro(x.message); }
   }
   const r = resumoItens(itens);
@@ -53,8 +53,16 @@ export function RecebimentoInterno({ os, empresaNome, equipamento, editavel }: {
         </>); })()}
       {tipo ? <>
         <Texto style={{ fontWeight: '800' }}>Acessórios recebidos</Texto>
-        <Texto muted>Opcional: marque o que veio junto com o equipamento. Sem acessórios, deixe em branco.</Texto>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{acessoriosDoTipo((acCad.data ?? []).filter((a) => !a.categoria_id || a.categoria_id === tiposTodos.data?.find((x) => x.nome === tipo)?.categoria_id), tiposTodos.data?.find((x) => x.nome === tipo)?.id ?? null).map((a) => <Chip key={a.id} testID={`rec-ac-${a.nome}`} rotulo={a.nome} ativo={acSel.some((x) => x.id === a.id)} onPress={() => setAcSel((l) => (l.some((x) => x.id === a.id) ? l.filter((x) => x.id !== a.id) : [...l, { id: a.id, nome: a.nome, qtd: 1 }]))} />)}</View>
+        {(() => {
+          const tid = tiposTodos.data?.find((x) => x.nome === tipo)?.id; const ids = (vinc.data ?? []).filter((v) => v.tipo_id === tid).sort((p, q) => p.ordem - q.ordem).map((v) => v.acessorio_id);
+          const lista = ids.map((id) => (acCad.data ?? []).find((x) => x.id === id)).filter((x): x is NonNullable<typeof x> => !!x && x.ativo);
+          if (!lista.length) return <Texto muted>Este equipamento não tem acessórios vinculados. Use o campo livre abaixo, se precisar.</Texto>;
+          return (<>
+            <Texto muted>Marque somente o que realmente veio junto com o equipamento (nada vem marcado).</Texto>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              <Chip testID="rec-sem-acessorios" rotulo="Nenhum acessório recebido" ativo={semAc} onPress={() => { setSemAc(!semAc); setAcSel([]); setAcess(''); }} />
+              {lista.map((a) => <Chip key={a.id} testID={`rec-ac-${a.nome}`} rotulo={a.nome} ativo={acSel.some((x) => x.id === a.id)} onPress={() => { setSemAc(false); setAcSel((l) => (l.some((x) => x.id === a.id) ? l.filter((x) => x.id !== a.id) : [...l, { id: a.id, nome: a.nome, qtd: 1 }])); }} />)}
+            </View></>); })()}
         {acSel.map((a) => (<Cartao key={a.id}><Texto style={{ fontWeight: '700' }}>{a.nome}</Texto>
           <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ width: 90 }}><Campo rotulo="Qtd." value={String(a.qtd)} keyboardType="number-pad" onChangeText={(v) => setAcSel((l) => l.map((x) => (x.id === a.id ? { ...x, qtd: Math.max(1, Math.min(999, parseInt(v.replace(/\D/g, '') || '1', 10))) } : x)))} /></View>
             <View style={{ flex: 1 }}><Campo rotulo="Observação" value={a.obs ?? ''} onChangeText={(v) => setAcSel((l) => l.map((x) => (x.id === a.id ? { ...x, obs: v } : x)))} /></View></View></Cartao>))}

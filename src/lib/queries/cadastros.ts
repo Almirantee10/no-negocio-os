@@ -39,3 +39,20 @@ export function useTiposAtivos() {
   const usaPadrao = !q.isLoading && todos.length === 0;
   return { isLoading: q.isLoading || c.isLoading, usaPadrao, tipos: usaPadrao ? TIPOS_EQUIPAMENTO.map((n) => ({ id: n, nome: n, ordem: 0, ativo: true, categoria_id: null as string | null })) : ativos };
 }
+
+// Vínculo individual equipamento ↔ acessório (um acessório pode estar em vários equipamentos).
+export type Vinculo = { tipo_id: string; acessorio_id: string; ordem: number };
+export function useVinculos() {
+  const { empresa } = useSessao();
+  return useQuery({ queryKey: ['cad', 'vinculos', empresa?.id], enabled: !!empresa, queryFn: async () => {
+    const { data, error } = await supabase.from('tipo_acessorios').select('tipo_id,acessorio_id,ordem').order('ordem'); if (error) throw error; return (data ?? []) as Vinculo[]; } });
+}
+export function useVinculosMut() {
+  const { empresa } = useSessao(); const qc = useQueryClient(); const inv = () => qc.invalidateQueries({ queryKey: ['cad'] });
+  const adicionar = useMutation({ mutationFn: async (v: { tipo_id: string; ids: string[]; ordemInicial: number }) => {
+    if (!v.ids.length) return; const { error } = await supabase.from('tipo_acessorios').upsert(v.ids.map((id, i) => ({ empresa_id: empresa!.id, tipo_id: v.tipo_id, acessorio_id: id, ordem: v.ordemInicial + i })), { ignoreDuplicates: true, onConflict: 'tipo_id,acessorio_id' });
+    if (error) throw new Error('Não foi possível salvar os vínculos.'); }, onSuccess: inv });
+  const remover = useMutation({ mutationFn: async (v: { tipo_id: string; acessorio_id: string }) => { const { error } = await supabase.from('tipo_acessorios').delete().eq('tipo_id', v.tipo_id).eq('acessorio_id', v.acessorio_id); if (error) throw new Error('Não foi possível remover o vínculo.'); }, onSuccess: inv });
+  const ordenar = useMutation({ mutationFn: async (v: { tipo_id: string; lista: { acessorio_id: string; ordem: number }[] }) => { for (const x of v.lista) { const { error } = await supabase.from('tipo_acessorios').update({ ordem: x.ordem }).eq('tipo_id', v.tipo_id).eq('acessorio_id', x.acessorio_id); if (error) throw new Error('Não foi possível reordenar.'); } }, onSuccess: inv });
+  return { adicionar, remover, ordenar };
+}

@@ -5,8 +5,8 @@ export const ETAPAS: { id: Etapa; rotulo: string }[] = [
   { id: 'entrada', rotulo: 'Recebimento / entrada' }, { id: 'diagnostico', rotulo: 'Diagnóstico' }, { id: 'reparo', rotulo: 'Reparo' },
   { id: 'qualidade', rotulo: 'Testes e qualidade' }, { id: 'entrega', rotulo: 'Entrega / saída' },
 ];
-type Acc = { nome: string; tipos?: string[] };
-type Cat = { nome: string; tipos: string[]; acessorios: Acc[]; base: Partial<Record<Etapa, string[]>>; checklists?: Record<string, Partial<Record<Etapa, string[]>>>; marcas?: { nome: string; modelos?: string[] }[] };
+type Acc = { nome: string };
+type Cat = { vinculos?: Record<string, string[]>; nome: string; tipos: string[]; acessorios: Acc[]; base: Partial<Record<Etapa, string[]>>; checklists?: Record<string, Partial<Record<Etapa, string[]>>>; marcas?: { nome: string; modelos?: string[] }[] };
 
 const FOTO = 'Registro fotográfico';
 const DIAG = ['Defeito relatado reproduzido', 'Causa provável identificada', 'Peças necessárias levantadas', 'Necessita de orçamento'];
@@ -18,7 +18,9 @@ const marcasOutras = [{ nome: 'Outras' }];
 export const CATALOGO: Cat[] = [
   { nome: 'Agrícola',
     tipos: ['Receptor GPS', 'Antena GPS', 'Chicote elétrico', 'Monitor de plantio', 'Monitor de pulverização', 'Monitor de colheita', 'Módulo eletrônico', 'Controlador eletrônico', 'Sensor de sementes', 'Sensor de velocidade', 'Sensor de pressão', 'Sensor de nível', 'Placa eletrônica', 'Joystick', 'Piloto automático', 'Motor elétrico', 'Válvula solenoide', 'Atuador elétrico', 'Central eletrônica'],
-    acessorios: [{ nome: 'Chicote elétrico' }, { nome: 'Cabo de alimentação' }, { nome: 'Cabo de comunicação' }, { nome: 'Antena', tipos: ['Receptor GPS', 'Antena GPS', 'Piloto automático'] }, { nome: 'Suporte de fixação' }, { nome: 'Conectores' }, { nome: 'Adaptadores' }, { nome: 'Fonte de alimentação' }, { nome: 'Maleta de transporte' }, { nome: 'Parafusos de fixação' }, { nome: 'Cartão de memória', tipos: ['Receptor GPS', 'Monitor de plantio', 'Monitor de pulverização', 'Monitor de colheita'] }],
+    acessorios: ['Cabo de alimentação', 'Chicote de comunicação', 'Cabo de comunicação', 'Antena', 'Suporte de fixação', 'Suporte de cabine', 'Conectores', 'Adaptadores', 'Terminais', 'Cabo de extensão', 'Fonte de alimentação', 'Maleta de transporte', 'Parafusos de fixação', 'Cartão de memória', 'Chicote elétrico'].map((nome) => ({ nome })),
+    // Cada equipamento tem a sua lista (demais tipos recebem todos os acessórios da categoria como ponto de partida editável).
+    vinculos: { 'Receptor GPS': ['Cabo de alimentação', 'Chicote de comunicação', 'Suporte de fixação', 'Antena', 'Maleta de transporte'], 'Monitor de plantio': ['Cabo de alimentação', 'Chicote de comunicação', 'Suporte de cabine', 'Cartão de memória'], 'Chicote elétrico': ['Conectores', 'Adaptadores', 'Terminais', 'Cabo de extensão'] },
     base: comum(['Estado físico da carcaça', 'Integridade dos conectores', 'Presença de oxidação', 'Sinais de umidade', 'Sinais de curto-circuito', 'Lacres violados', 'Identificação do número de série', 'Equipamento liga normalmente', 'Sinais de reparos anteriores'], ['Alimentação elétrica', 'Comunicação eletrônica', 'Estabilidade de funcionamento', 'Resultado final do teste']),
     checklists: {
       'Receptor GPS': comum(['Estado físico da carcaça', 'Integridade dos conectores', 'Presença de oxidação', 'Sinais de umidade', 'Lacres violados', 'Identificação do número de série', 'Estado do suporte de fixação', 'Sinais de impacto', 'Sinais de reparos anteriores'], ['Alimentação elétrica', 'Comunicação CAN', 'Comunicação com o monitor', 'Recepção de sinal GPS', 'Reconhecimento de satélites', 'Precisão do posicionamento', 'Estabilidade de funcionamento', 'Atualização de firmware', 'Resultado final do teste']),
@@ -68,5 +70,5 @@ export const CATALOGO: Cat[] = [
 
 // Payload enviado à RPC.
 export function montarSemente() {
-  return { categorias: CATALOGO.map((c) => ({ nome: c.nome, tipos: c.tipos, acessorios: c.acessorios.map((a) => ({ nome: a.nome, tipos: a.tipos ?? null })), base: c.base, checklists: c.checklists ?? {}, marcas: (c.marcas ?? []).map((m) => ({ nome: m.nome, modelos: m.modelos ?? [] })) })) };
+  return { categorias: CATALOGO.map((c) => ({ nome: c.nome, tipos: c.tipos, acessorios: c.acessorios.map((a) => ({ nome: a.nome })), vinculos: c.vinculos ?? {}, base: c.base, checklists: c.checklists ?? {}, marcas: (c.marcas ?? []).map((m) => ({ nome: m.nome, modelos: m.modelos ?? [] })) })) };
 }

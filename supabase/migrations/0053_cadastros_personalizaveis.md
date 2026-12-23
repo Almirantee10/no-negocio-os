@@ -10,3 +10,7 @@
 - `checklist_modelos.finalidade`: entrada, diagnostico, reparo, qualidade (Testes e qualidade), entrega.
 - `os_recebimento.marca/modelo` (opcionais). `empresas.cadastros_semeados_em`.
 - RPC `cadastros_semear(p_empresa, p_dados)`: copia o catálogo padrão (src/lib/catalogoPadrao.ts) UMA vez por empresa; nunca restaura itens excluídos/desativados.
+
+# 0055 — vínculo individual tipo ↔ acessório (migração tipo_acessorios_vinculo_individual)
+- `tipo_acessorios (tipo_id, acessorio_id, ordem)` N:N por empresa (RLS config.editar). Migrou os vínculos antigos (`acessorios.tipos_ids`; sem vínculo = todos os tipos da categoria). `acessorios.tipos_ids` ficou obsoleto.
+- `cadastros_semear` agora cria os vínculos (listas próprias para Receptor GPS, Monitor de plantio e Chicote elétrico).
