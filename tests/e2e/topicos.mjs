@@ -30,7 +30,7 @@ try {
   check(true, 'cronômetro iniciado com KM pendente');
   await page.getByTestId('topico-pecas').click(); check(await page.getByTestId('cronometro').isVisible(), 'cronômetro visível em Peças');
   await page.getByRole('button', { name: '+ Adicionar peça' }).click(); await page.getByLabel('Descrição').last().fill('Capacitor E2E'); await page.getByLabel('Valor unitário (R$)').last().fill('30');
-  await page.getByText(/Salvo às/).waitFor({ timeout: 15000 }); check(true, 'peça adicionada com cronômetro ativo');
+  await page.getByText(/Salvo (às )?\d/).waitFor({ timeout: 15000 }); check(true, 'peça adicionada com cronômetro ativo');
   await page.getByTestId('topico-fotos').click(); check(await page.getByTestId('cronometro').isVisible(), 'cronômetro visível em Fotos');
   await page.getByTestId('topico-diagnostico').click(); await page.getByTestId('f-diagnostico').fill('Diag E2E'); await page.waitForTimeout(2200);
   await page.reload(); await page.getByTestId('topicos').waitFor({ timeout: 20000 });

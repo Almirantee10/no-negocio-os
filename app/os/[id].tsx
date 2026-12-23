@@ -22,6 +22,7 @@ import { AcoesPdf } from '../../src/components/AcoesPdf';
 import { Recolhivel } from '../../src/components/Recolhivel';
 import { MenuAcoes } from '../../src/components/MenuAcoes';
 import { BotaoExcluir } from '../../src/components/BotaoExcluir';
+import { CabecalhoOs } from '../../src/components/CabecalhoOs';
 import { Botao, Cabecalho, Campo, Cartao, Carregando, Chip, Erro, Sucesso, Tela, Texto, Titulo } from '../../src/components/ui';
 
 const hoje = () => new Date().toISOString().slice(0, 10);
@@ -94,18 +95,8 @@ export default function OsDetalhe() {
   return (
     <Tela>
       <Cabecalho titulo={`O.S. #${os.numero}`} direita={<MenuAcoes itens={pode('os.ver_todas') && pode('os.editar') ? [{ rotulo: 'Excluir O.S.', perigo: true, onPress: () => setExcluindo(true) }] : []} />} />
-      <Cartao>
-        <Texto style={{ fontWeight: '700' }}>{os.clientes.nome}</Texto>
-        <Texto muted>{ROTULO_STATUS[os.status]} · prioridade {os.prioridade}</Texto>
-        {pode('financeiro.ver') ? <Texto muted testID="status-financeiro">Situação financeira: {ROTULO_STATUS_FIN[statusFinDaConta(conta as any, os.status)] ?? '—'}</Texto> : null}
-        {os.equipamentos ? <Texto muted>{os.equipamentos.nome} {os.equipamentos.marca ?? ''} {os.equipamentos.modelo ?? ''}</Texto> : null}
-        {os.descricao ? <Texto>{os.descricao}</Texto> : null}
-        {os.defeito ? <Texto muted>Defeito informado: {os.defeito}</Texto> : null}
-        <Texto muted>Início: {fmt(os.iniciado_em)} · Fim: {fmt(os.finalizado_em)}</Texto>
-        {os.clientes.whatsapp ? <Botao titulo="WhatsApp do cliente" variante="secundario" onPress={() => Linking.openURL(whatsappLink(os.clientes.whatsapp!))} style={{ minHeight: 44, marginTop: 6 }} /> : null}
-      </Cartao>
+      <CabecalhoOs os={os} conta={conta as any} tipo={(data as any).tipo} endereco={(data as any).endereco ? [(data as any).endereco.logradouro, (data as any).endereco.numero, (data as any).endereco.bairro, [(data as any).endereco.cidade, (data as any).endereco.uf].filter(Boolean).join('/')].filter(Boolean).join(', ') : null} />
       {(os as any).tipo_negocio === 'interna' && os.status !== 'cancelada' ? <AcompanhamentoCliente os={os as any} /> : null}
-      <RegistroAutoria os={os} />
       {!final ? <>
         <ContaDoDocumento tabela="ordens_servico" id={os.id} atual={(os as any).dados_pagamento_id ?? null} />
         {msg ? <Sucesso mensagem={msg} /> : null}{erro ? <Erro mensagem={erro} /> : null}

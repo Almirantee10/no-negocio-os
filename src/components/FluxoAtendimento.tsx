@@ -262,16 +262,6 @@ export function FluxoAtendimento(p: Props) {
   const conteudo = (() => {
     switch (topico) {
       case 'geral': return <>
-        <Cartao>
-          <Texto style={{ fontWeight: '800', fontSize: 18 }}>O.S. #{os.numero}</Texto>
-          <Texto>Cliente: {os.clientes.nome}</Texto>
-          <Texto>Equipamento: {eq ?? '—'}</Texto>
-          <Texto>Técnico responsável: {tecnico}</Texto>
-          <Texto>Endereço: {end ?? '—'}</Texto>
-          <Texto>Tipo de serviço: {data.tipo ?? '—'}</Texto>
-          <Texto>Solicitação: {os.descricao ?? '—'}</Texto>
-          {os.defeito ? <Texto muted>Defeito informado: {os.defeito}</Texto> : null}
-        </Cartao>
         {!interna && editavelOs && permiteHoraCorrida(os.tipo_negocio) ? <Cartao testID="bloco-modalidade">
           <Texto style={{ fontWeight: '700' }}>Modalidade de cobrança</Texto>
           <View style={{ flexDirection: 'row', gap: 8 }}>{[['hora_corrida', 'Hora e KM'], ['valor_fechado', 'Valor fechado']].map(([id, r]) => <Botao key={id} titulo={r} variante={os.modalidade === id ? 'primario' : 'secundario'} style={{ flex: 1 }} testID={`modalidade-${id}`} onPress={() => { if (id === os.modalidade) { setNovaMod(null); return; } const tem = ctx.temHoras || ctx.temKm || ctx.temServicos; if (tem) setNovaMod(id); else void p.run(() => m.atualizar.mutateAsync({ id: os.id, campos: { modalidade: id } }), 'Modalidade alterada.'); }} />)}</View>
@@ -458,7 +448,7 @@ export function FluxoAtendimento(p: Props) {
   return (
     <View style={{ gap: 12 }}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }} testID="topicos">{botoesTopicos}</ScrollView>
-      <Texto muted style={{ fontSize: 12 }} testID="status-salvamento">{salvoTxt}</Texto>
+      <View testID="status-salvamento" accessibilityLabel={salvoTxt} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-end' }}><Ionicons name={p.salvando ? 'sync-outline' : (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'cloud-offline-outline' : 'checkmark-circle-outline'} size={14} color={tema.muted} /><Texto muted style={{ fontSize: 11 }}>{p.salvando ? 'Salvando…' : (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'Sem internet' : p.salvoEm ? `Salvo ${p.salvoEm.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : 'Salvo'}</Texto></View>
       {aviso ? <Erro mensagem={aviso} /> : null}
       {barras}
       {finalizar ? painelFinal : <>{conteudo}{botaoFinal}</>}

@@ -38,7 +38,7 @@ export async function concluirNoFluxo(page, { item, valor, parcelas = '1', ate, 
   await page.getByTestId('topico-servicos').click();
   await page.getByRole('button', { name: '+ Adicionar serviço' }).click();
   await page.getByLabel('Descrição').last().fill(item); await page.getByLabel('Valor unitário (R$)').last().fill(valor);
-  await page.getByText(/Salvo às/).waitFor({ timeout: 15000 });
+  await page.getByText(/Salvo (às )?\d/).waitFor({ timeout: 15000 });
   if (horas) { await page.getByTestId('topico-horas').click(); await page.getByTestId('encerrar-atendimento').click(); await page.getByTestId('resumo-horas').waitFor({ timeout: 15000 }); }
   await page.getByTestId('topico-assinaturas').click();
   if (ate === 8) return;
@@ -67,4 +67,11 @@ export async function definirDespesas(page, ligado) {
 // Nova interface: + Apontar mão de obra > Apontamento automático > Iniciar apontamento
 export async function iniciarHoras(page) {
   await page.getByTestId('apontar-horas').click(); await page.getByTestId('opt-horas-auto').click(); await page.getByTestId('cron-minimizar').waitFor({ timeout: 15000 }); await page.getByTestId('cron-minimizar').click(); await page.getByTestId('cron-expandir').waitFor({ timeout: 5000 });
+}
+
+// Abre a área recolhida do cabeçalho da O.S. (situação financeira, responsáveis etc.), se ainda estiver fechada.
+export async function expandirOs(page) {
+  await page.getByTestId('os-expandir').waitFor({ timeout: 15000 });
+  if (!(await page.getByTestId('os-detalhes').isVisible().catch(() => false))) await page.getByTestId('os-expandir').click();
+  await page.getByTestId('os-detalhes').waitFor({ timeout: 5000 });
 }

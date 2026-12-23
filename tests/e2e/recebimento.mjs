@@ -1,4 +1,4 @@
-import { abrir, entrar, check, BASE, concluirNoFluxo, escolherCliente } from './lib.mjs';
+import { abrir, entrar, check, BASE, concluirNoFluxo, escolherCliente, expandirOs } from './lib.mjs';
 const { browser, page } = await abrir();
 const esperar = async (fn, ms = 10000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await page.waitForTimeout(250); } return false; };
 try {
@@ -19,6 +19,7 @@ try {
   await page.getByRole('button', { name: 'Abrir O.S.' }).click();
   await page.getByText(/^O\.S\. #\d+/).first().waitFor({ timeout: 15000 });
   await concluirNoFluxo(page, { item: 'Serviço', valor: '200', parcelas: '1' });
+  await expandirOs(page);
   await page.getByText(/Situação financeira: A receber/).waitFor({ timeout: 15000 }); check(true, 'status financeiro A receber na O.S. (operacional concluída)');
 
   await page.getByRole('button', { name: 'Registrar recebimento' }).first().click();
@@ -38,6 +39,7 @@ try {
   await page.getByText('Recebimento registrado.').waitFor({ timeout: 10000 });
   await page.getByText(/desconto R\$\s?20,00/).first().waitFor({ timeout: 10000 }); check(true, 'histórico mostra desconto');
   check(await page.getByText(/juros\/multa R\$\s?10,00/).first().isVisible(), 'histórico mostra juros');
+  await expandirOs(page);
   await page.getByText(/Situação financeira: Parcialmente recebido/).waitFor({ timeout: 10000 }); check(true, 'status Parcialmente recebido');
   check(await page.getByText(/A receber R\$\s?90,00/).first().isVisible(), 'saldo a receber = 200 - (100-10+20) = 90');
 
@@ -65,6 +67,7 @@ try {
   await page.getByText('Estorno registrado.').waitFor({ timeout: 10000 });
   await page.getByText(/Estorno de R\$\s?100,00 — Lançado no valor errado/).waitFor({ timeout: 10000 }); check(true, 'estorno aparece no histórico');
   check(await esperar(async () => await page.getByText(/A receber R\$\s?200,00/).first().isVisible().catch(() => false)), 'após estorno, volta a receber 200 (parcela quitada reabre)');
+  await expandirOs(page);
   check(await page.getByText(/Situação financeira: (A receber|Estornado)/).first().isVisible(), 'status financeiro após estorno');
 
   // conta bancária mostra recebimento líquido 0 após estorno

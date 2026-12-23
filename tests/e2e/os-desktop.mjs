@@ -12,7 +12,7 @@ try {
   check((await page.getByTestId('topico-geral').boundingBox()).y < (await page.getByTestId('topico-servicos').boundingBox()).y, 'menu de tópicos em coluna');
   await page.getByTestId('topico-servicos').click(); await page.getByRole('button', { name: '+ Adicionar serviço' }).click();
   await page.getByLabel('Descrição').last().fill('Visita E2E'); await page.getByLabel('Valor unitário (R$)').last().fill('120');
-  await page.getByText(/Salvo às/).waitFor({ timeout: 15000 });
+  await page.getByText(/Salvo (às )?\d/).waitFor({ timeout: 15000 });
   check(/120/.test(await page.getByTestId('resumo-lateral').innerText()), 'resumo lateral atualiza com o valor');
   await page.getByTestId('finalizar-os').click(); await page.getByTestId('pendencias').waitFor();
   check(await page.getByTestId('resumo-lateral').isVisible(), 'resumo continua visível ao finalizar');
