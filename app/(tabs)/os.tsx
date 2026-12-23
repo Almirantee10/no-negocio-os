@@ -18,20 +18,16 @@ type Modo = 'kanban' | 'lista' | 'calendario';
 const FILTROS0: FiltrosKanban = { busca: '', prioridade: null, modalidade: null, tipo: null, atrasadas: false, minhas: false, periodo: 'tudo' };
 const PRIO = [{ id: 'baixa', rotulo: 'Baixa' }, { id: 'normal', rotulo: 'Normal' }, { id: 'alta', rotulo: 'Alta' }, { id: 'urgente', rotulo: 'Urgente' }];
 
+import { CartaoOs } from '../../src/components/CartaoOs';
+import { useNomesEquipe } from '../../src/lib/queries/equipe';
 export default function PainelOs() {
   const t = useTheme(); const { session, empresa } = useSessao() as any; const mostraCobranca = empresaUsaHoraCorrida(tiposDaEmpresa(empresa)); const [modo, setModo] = usePreferencia<Modo>('os_visao', 'kanban'); const { modo: modoApp } = useModoApp(); const [f, setF] = useState<FiltrosKanban>(FILTROS0); const meu = modoApp === 'meu';
   const q = useKanban(); const tc = useTiposECategorias(); const L = useLayout();
   const itens = useMemo(() => filtrar(q.data ?? [], { ...f, minhas: f.minhas || meu }, session?.user?.id), [q.data, f, meu, session?.user?.id]);
   const set = (p: Partial<FiltrosKanban>) => setF((x) => ({ ...x, ...p }));
   const porDia = useMemo(() => { const m = new Map<string, typeof itens>(); for (const o of itens.filter((x) => x.previsto_em && x.status !== 'cancelada')) { const d = new Date(o.previsto_em!).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }); m.set(d, [...(m.get(d) ?? []), o]); } return [...m.entries()]; }, [itens]);
-  const Linha = ({ o }: { o: (typeof itens)[number] }) => (
-    <Cartao onPress={() => router.push(`/os/${o.id}`)}>
-      <Texto style={{ fontWeight: '700' }}>#{o.numero} · {o.clientes?.nome}</Texto>
-      {o.descricao ? <Texto muted>{String(o.descricao).slice(0, 80)}</Texto> : null}
-      <Texto muted>{ROTULO_STATUS[o.status as StatusOs] ?? o.status} · {ROTULO_MODALIDADE[o.modalidade]}{o.previsto_em ? ` · ${new Date(o.previsto_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}` : ''}</Texto>
-      {o.status_fin ? <Texto muted>Financeiro: {ROTULO_STATUS_FIN[o.status_fin] ?? o.status_fin}</Texto> : null}
-      {atrasada(o.previsto_em, o.status) ? <Text style={{ color: t.danger, fontWeight: '800' }}>Atrasada</Text> : null}
-    </Cartao>);
+  const nomeEq = useNomesEquipe();
+  const Linha = ({ o }: { o: (typeof itens)[number] }) => <CartaoOs o={o} tecnico={o.tecnico_id === session?.user?.id ? 'Você' : nomeEq(o.tecnico_id)} atrasada={atrasada(o.previsto_em, o.status)} onPress={() => router.push(`/os/${o.id}`)} />;
   const dataFmt = (v?: string | null) => (v ? new Date(v).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
   const TabelaOs = () => (
     <Tabela testID="tabela-os" linhas={itens as any[]} onAbrir={(o: any) => router.push(`/os/${o.id}`)} rotuloAbrir="Abrir O.S." ordemInicial={{ coluna: 'numero', desc: true }}
