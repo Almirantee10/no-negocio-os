@@ -11,7 +11,7 @@ import { Campo, Carregando, Chip, Erro, Sucesso, Texto } from './ui';
 export function CadastroCrud({ tabela, cor, icone, singular, escopo, tiposVinculo, filtro, titulo }: { tabela: Tabela; cor: string; icone: any; singular: string; escopo?: { col: 'categoria_id' | 'marca_id'; valor: string | null }; tiposVinculo?: CadItem[]; filtro?: (x: CadItem) => boolean; titulo?: string }) {
   const t = useTheme(); const q = useCadastro(tabela); const m = useCadastroMut(tabela); const claro = t.bg === '#FFFFFF';
   const [busca, setBusca] = useState(''); const [estado, setEstado] = useState<'todos' | 'ativos' | 'inativos'>('todos');
-  const [novo, setNovo] = useState(''); const [novoTipos, setNovoTipos] = useState<string[]>([]); const [edit, setEdit] = useState<string | null>(null); const [nomeEd, setNomeEd] = useState(''); const [tiposEd, setTiposEd] = useState<string[]>([]);
+  const catsQ = useCadastro('categorias_equipamento'); const [catEd, setCatEd] = useState<string | null>(null); const [novo, setNovo] = useState(''); const [novoTipos, setNovoTipos] = useState<string[]>([]); const [edit, setEdit] = useState<string | null>(null); const [nomeEd, setNomeEd] = useState(''); const [tiposEd, setTiposEd] = useState<string[]>([]);
   const [erro, setErro] = useState<string | null>(null); const [ok, setOk] = useState<string | null>(null);
   const doEscopo = (q.data ?? []).filter((x) => !escopo || (x as any)[escopo.col] === escopo.valor); // ordem e posições valem dentro do escopo
   const lista = filtrarCad(doEscopo.filter((x) => !filtro || filtro(x)), busca, estado);
@@ -48,14 +48,15 @@ export function CadastroCrud({ tabela, cor, icone, singular, escopo, tiposVincul
           {edit === x.id ? (<View style={{ gap: 8 }}>
             <Campo rotulo="Nome" value={nomeEd} onChangeText={setNomeEd} testID="cad-edit-nome" />
             {tabela === 'acessorios' ? <Vinculo sel={tiposEd} onChange={setTiposEd} /> : null}
+            {tabela === 'tipos_equipamento' ? <View style={{ gap: 6 }}><Texto muted>Categoria:</Texto><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{(catsQ.data ?? []).filter((c) => c.ativo).map((c) => <Chip key={c.id} testID={`cad-cat-${c.nome}`} rotulo={c.nome} ativo={catEd === c.id} onPress={() => setCatEd(c.id)} />)}</View></View> : null}
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Pressable onPress={() => setEdit(null)} style={{ flex: 1, minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: t.border, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: t.fg, fontWeight: '700' }}>Cancelar</Text></Pressable>
-              <Pressable testID="cad-edit-salvar" onPress={() => run(async () => { const nome = normNome(nomeEd); if (nome.length < 1) throw new Error('Informe o nome.'); await m.editar.mutateAsync({ id: x.id, nome, ...(tabela === 'acessorios' ? { tipos_ids: tiposEd } : {}) }); setEdit(null); }, 'Alterações salvas.')} style={{ flex: 1, minHeight: 44, borderRadius: 12, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: t.onPrimary, fontWeight: '700' }}>Salvar</Text></Pressable></View>
+              <Pressable testID="cad-edit-salvar" onPress={() => run(async () => { const nome = normNome(nomeEd); if (nome.length < 1) throw new Error('Informe o nome.'); await m.editar.mutateAsync({ id: x.id, nome, ...(tabela === 'acessorios' ? { tipos_ids: tiposEd } : {}), ...(tabela === 'tipos_equipamento' && catEd ? { categoria_id: catEd } : {}) }); setEdit(null); }, 'Alterações salvas.')} style={{ flex: 1, minHeight: 44, borderRadius: 12, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: t.onPrimary, fontWeight: '700' }}>Salvar</Text></Pressable></View>
           </View>) : (<View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 4 }}>
             {([
               ['arrow-up', 'Subir', () => run(() => m.ordenar.mutateAsync(mover(doEscopo, x.id, -1))), t.fg],
               ['arrow-down', 'Descer', () => run(() => m.ordenar.mutateAsync(mover(doEscopo, x.id, 1))), t.fg],
-              ['create-outline', 'Editar', () => { setEdit(x.id); setNomeEd(x.nome); setTiposEd(x.tipos_ids ?? []); }, t.fg],
+              ['create-outline', 'Editar', () => { setEdit(x.id); setNomeEd(x.nome); setTiposEd(x.tipos_ids ?? []); setCatEd(x.categoria_id ?? null); }, t.fg],
               ['trash-outline', 'Excluir', () => run(() => m.excluir.mutateAsync(x.id), 'Cadastro excluído.'), t.fg],
             ] as [any, string, () => void, string][]).map(([ic, rot, fn, c]) => (
               <Pressable key={rot} testID={`cad-${rot.toLowerCase()}-${x.nome}`} accessibilityRole="button" accessibilityLabel={`${rot} ${x.nome}`} onPress={fn} style={{ width: 48, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' }}>

@@ -18,7 +18,7 @@ const msg = (e: any, pad: string) => (e?.code === '23505' ? 'Já existe um cadas
 export function useCadastroMut(tabela: Tabela) {
   const { empresa } = useSessao(); const qc = useQueryClient(); const inv = () => qc.invalidateQueries({ queryKey: ['cad'] });
   const criar = useMutation({ mutationFn: async (v: Record<string, unknown>) => { const { error } = await supabase.from(tabela).insert({ ...v, empresa_id: empresa!.id }); if (error) throw new Error(msg(error, 'Não foi possível salvar.')); }, onSuccess: inv });
-  const editar = useMutation({ mutationFn: async (v: { id: string; nome?: string; ativo?: boolean; tipos_ids?: string[] }) => { const { id, ...c } = v; const { error } = await supabase.from(tabela).update(c).eq('id', id); if (error) throw new Error(msg(error, 'Não foi possível salvar.')); }, onSuccess: inv });
+  const editar = useMutation({ mutationFn: async (v: { id: string; nome?: string; ativo?: boolean; tipos_ids?: string[]; categoria_id?: string }) => { const { id, ...c } = v; const { error } = await supabase.from(tabela).update(c).eq('id', id); if (error) throw new Error(msg(error, 'Não foi possível salvar.')); }, onSuccess: inv });
   const ordenar = useMutation({ mutationFn: async (v: { id: string; ordem: number }[]) => { for (const x of v) { const { error } = await supabase.from(tabela).update({ ordem: x.ordem }).eq('id', x.id); if (error) throw new Error('Não foi possível reordenar.'); } }, onSuccess: inv });
   const excluir = useMutation({ mutationFn: async (id: string) => { const { error } = await supabase.from(tabela).delete().eq('id', id); if (error) throw new Error(msg(error, 'Não foi possível excluir.')); }, onSuccess: inv });
   return { criar, editar, ordenar, excluir };
