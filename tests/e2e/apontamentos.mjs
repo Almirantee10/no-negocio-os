@@ -25,8 +25,12 @@ try {
   // segundo deslocamento (automático, pendente) com valor padrão
   await page.getByTestId('apontar-km').click(); await page.getByTestId('opt-km-auto').click();
   check((await page.getByTestId('ap-valor-km').inputValue()) === '2,5', 'valor padrão não foi alterado pelo apontamento anterior');
-  await page.getByTestId('km-ini').fill('500'); await page.getByTestId('iniciar-desl').click();
-  await page.getByTestId('km-banner-pendente').waitFor({ timeout: 10000 }); check(await page.getByTestId('pendente-km').isVisible(), 'ponto pulsante na aba KM');
+  await page.getByTestId('km-ini').fill('500');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.getByTestId('foto-km-ini-galeria').click()]); await fc.setFiles({ name: 'painel.png', mimeType: 'image/png', buffer: png });
+  await page.getByTestId('foto-km-ini').getByText('Remover foto').waitFor({ timeout: 5000 }); check(true, 'foto do painel anexada (KM inicial)');
+  await page.getByTestId('iniciar-desl').click();
+  await page.getByTestId('km-banner-pendente').waitFor({ timeout: 10000 }); check(/há \d\d:\d\d:\d\d/.test(await page.getByTestId('km-decorrido').innerText()), 'tempo decorrido do deslocamento'); check(await page.getByTestId('pendente-km').isVisible(), 'ponto pulsante na aba KM');
   await page.getByTestId('topico-diagnostico').click(); check(await page.getByTestId('pendente-km').isVisible(), 'indicador permanece em outros tópicos');
   await page.getByTestId('pendente-km').click(); await page.getByTestId('km-banner-pendente').waitFor();
   await page.getByTestId('finalizar-desl').click(); await page.getByTestId('km-fim').fill('510'); await page.getByTestId('concluir-desl').click();
@@ -34,7 +38,6 @@ try {
   check(await page.getByTestId('pendente-km').count() === 0, 'indicador some após o KM final');
   check(/R\$\s*145,00/.test(await page.getByTestId('km-resumo-valor').innerText()), 'total KM: 120 + 25 = 145');
 
-  // Mão de obra
   await page.getByTestId('topico-horas').click(); await page.getByTestId('painel-horas').waitFor();
   await page.getByTestId('apontar-horas').click();
   check(await page.getByTestId('opt-horas-auto').isVisible() && await page.getByTestId('opt-horas-total').isVisible(), 'janela com apontamento automático e horas totais');
@@ -65,5 +68,13 @@ try {
   // remover
   await page.getByTestId('apont-remover-1').click(); await page.getByTestId('apont-remover-1').click(); await page.getByTestId('horas-resumo-valor').getByText(/630,00/).waitFor({ timeout: 10000 }).catch(() => {});
   check(/R\$\s*630,00/.test(await page.getByTestId('horas-resumo-valor').innerText()), 'remoção recalcula: R$ 630,00');
+  // Mão de obra: um Play já inicia e abre o relógio
+  await page.getByTestId('topico-horas').click(); await page.getByTestId('apontar-horas').click(); await page.getByTestId('opt-horas-auto').click();
+  await page.getByTestId('relogio-janela').waitFor({ timeout: 15000 }); check(await page.getByTestId('relogio-pausar').isVisible() && await page.getByTestId('relogio-encerrar').isVisible(), 'Play inicia e abre o relógio com Pausar/Encerrar');
+  await page.getByTestId('relogio-pausar').click(); await page.getByTestId('relogio-retomar').waitFor({ timeout: 8000 }); check(true, 'pausar mostra Retomar');
+  await page.getByTestId('relogio-retomar').click(); await page.getByTestId('relogio-pausar').waitFor({ timeout: 8000 });
+  await page.getByTestId('relogio-minimizar').click(); await page.getByTestId('relogio-janela').waitFor({ state: 'detached', timeout: 5000 }); check(await page.getByTestId('cronometro').isVisible(), 'minimizar mantém o cronômetro na O.S.');
+  await page.getByTestId('apontar-horas').click(); check(await page.getByTestId('opt-horas-auto').count() === 0, 'sem segundo Play enquanto há apontamento ativo'); await page.getByTestId('folha-fechar').click();
+  await page.getByTestId('encerrar-atendimento').click(); await page.getByTestId('resumo-horas').waitFor({ timeout: 15000 }); check(await page.getByTestId('horas-ativo').count() === 0, 'encerrar remove o indicador de apontamento ativo');
   console.log('OK apontamentos');
 } finally { await browser.close(); }

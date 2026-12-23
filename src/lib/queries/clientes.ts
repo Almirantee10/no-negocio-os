@@ -80,3 +80,17 @@ export function useSalvarEndereco(clienteId: string) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['cliente', clienteId] }),
   });
 }
+
+// Lista geral de equipamentos da empresa (com o cliente), para a tela Equipamentos.
+export function useEquipamentos(busca: string) {
+  const { empresa } = useSessao();
+  return useQuery({
+    queryKey: ['equipamentos-lista', empresa?.id, busca], enabled: !!empresa,
+    queryFn: async () => {
+      const b = busca.trim().replace(/[%,()]/g, ' ');
+      let q = supabase.from('equipamentos').select('id,nome,marca,modelo,cliente_id,clientes(nome)').order('nome').limit(300);
+      if (b) q = q.or(`nome.ilike.%${b}%,marca.ilike.%${b}%,modelo.ilike.%${b}%`);
+      const { data, error } = await q; if (error) throw error; return (data ?? []) as any[];
+    },
+  });
+}

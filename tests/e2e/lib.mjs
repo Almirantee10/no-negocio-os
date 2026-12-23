@@ -66,5 +66,5 @@ export async function definirDespesas(page, ligado) {
 
 // Nova interface: + Apontar mão de obra > Apontamento automático > Iniciar apontamento
 export async function iniciarHoras(page) {
-  await page.getByTestId('apontar-horas').click(); await page.getByTestId('opt-horas-auto').click(); await page.getByTestId('iniciar-apontamento').click();
+  await page.getByTestId('apontar-horas').click(); await page.getByTestId('opt-horas-auto').click(); await page.getByTestId('relogio-janela').waitFor({ timeout: 15000 }); await page.getByTestId('relogio-minimizar').click(); await page.getByTestId('relogio-janela').waitFor({ state: 'detached', timeout: 5000 });
 }

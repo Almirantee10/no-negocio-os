@@ -30,7 +30,7 @@ import { usaHorasKm } from '../lib/tiposNegocio';
 import { RecebimentoInterno } from './RecebimentoInterno';
 import { Diagnostico } from './Diagnostico';
 import { Qualidade } from './Qualidade';
-import { PainelKm, PainelHoras, PontoPendente } from './Apontar';
+import { PainelKm, PainelHoras, PontoPendente, Folha } from './Apontar';
 import { CampoUnitario, DeslocamentoKm, EditorHoras, EditorPausa, OPCOES_HORAS, fmtHoras } from './HorasKm';
 import { topicosDisponiveis, usaHoras as ctxHoras, usaKm as ctxKm, pendenciasFinalizacao, kmPendente, type TopicoId } from '../lib/topicos';
 import { useLayout } from '../lib/useLayout';
@@ -231,11 +231,23 @@ export function FluxoAtendimento(p: Props) {
       </View>
     </Cartao>);
 
+  const [relogioAberto, setRelogioAberto] = useState(false);
   const horasNovo = os.modalidade === 'hora_corrida' && !interna;
   const novoHoras = (<>
     {emAndamento ? <Botao titulo="Encerrar apontamento" onPress={encerrar} carregando={m.encerrar.isPending} style={{ minHeight: 56 }} testID="encerrar-atendimento" /> : null}
     <PainelHoras os={os} apontamentos={apont} totalSeg={efSeg ?? 0} valorHora={vHora != null ? Number(vHora) : null} tecnico={tecnico} rodando={emAndamento} travado={!editavelOs} cobrar={cobrarHora}
-      onIniciarAuto={() => (os.iniciado_em && os.encerrado_em ? novoApont() : iniciar())} />
+      onAbrirRelogio={() => setRelogioAberto(true)} onIniciarAuto={async () => { if (emAndamento) return; await (os.iniciado_em && os.encerrado_em ? novoApont() : iniciar()); setRelogioAberto(true); }} />
+    {relogioAberto && emAndamento ? <Folha titulo="Mão de obra" onFechar={() => setRelogioAberto(false)} testID="relogio-janela">
+      <View style={{ alignItems: 'center' }}><RelogioCircular semId seg={estSeg ?? efSeg ?? 0} estado={os.pausado_em ? 'pausado' : 'andamento'} tamanho={170} /></View>
+      <Texto style={{ textAlign: 'center' }}>Tempo trabalhado: <Texto style={{ fontWeight: '800' }}>{formatDuracao(estSeg ?? efSeg ?? 0)}</Texto></Texto>
+      <Texto style={{ textAlign: 'center', fontWeight: '800', fontSize: 20 }} testID="relogio-valor">{vHora != null ? formatBRL(valorMaoObra(estSeg ?? efSeg ?? 0, Number(vHora))) : 'Informe o valor da hora'}</Texto>
+      <CampoUnitario rotulo="Valor da hora técnica (R$)" salvo={vHora != null ? Number(vHora) : null} testID="relogio-valor-hora" onSalvar={(x) => m.configKm.mutate({ id: os.id, valor_hora: x })} />
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {os.pausado_em ? <Botao titulo="Retomar" icone="play" onPress={() => p.run(() => m.retomar.mutateAsync(os.id), 'Atendimento retomado.')} style={{ flex: 1 }} testID="relogio-retomar" /> : <Botao titulo="Pausar" icone="pause" variante="secundario" onPress={() => p.run(() => m.pausar.mutateAsync({ id: os.id }), 'Atendimento pausado.')} style={{ flex: 1 }} testID="relogio-pausar" />}
+        <Botao titulo="Encerrar" icone="stop" onPress={async () => { setRelogioAberto(false); await encerrar(); }} style={{ flex: 1 }} testID="relogio-encerrar" />
+      </View>
+      <Botao titulo="Minimizar" icone="chevron-down" variante="secundario" onPress={() => setRelogioAberto(false)} testID="relogio-minimizar" />
+    </Folha> : null}
     {outroAtivo ? <Cartao testID="outro-ativo"><Texto style={{ fontWeight: '800', color: tema.danger }}>Você já tem um apontamento em andamento na O.S. {outroAtivo.numero}.</Texto>
       <Botao titulo={`Voltar à O.S. ${outroAtivo.numero}`} variante="secundario" onPress={() => router.push(`/os/${outroAtivo.id}` as any)} testID="outro-ativo-voltar" />
       <Botao titulo="Pausar o outro apontamento" variante="secundario" onPress={async () => { await m.pausar.mutateAsync({ id: outroAtivo.id }); setOutroAtivo(null); }} testID="outro-ativo-pausar" />

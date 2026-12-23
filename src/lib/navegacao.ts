@@ -15,6 +15,7 @@ export const ITENS_NAV: ItemNav[] = [
   { id: 'orcamentos', nome: 'Orçamentos', icone: 'document-text-outline', rota: '/orcamentos', categoria: 'Operacional' },
   { id: 'agenda', nome: 'Agenda', icone: 'calendar-outline', rota: '/agenda', categoria: 'Operacional' },
   { id: 'clientes', nome: 'Clientes e equipamentos', icone: 'people-outline', rota: '/clientes', categoria: 'Operacional' },
+  { id: 'equipamentos', nome: 'Equipamentos', icone: 'hardware-chip-outline', rota: '/equipamentos', categoria: 'Operacional' },
   { id: 'garantias', nome: 'Garantias', icone: 'shield-checkmark-outline', rota: '/garantias', categoria: 'Operacional' },
 
   { id: 'financeiro', nome: 'Financeiro', icone: 'wallet-outline', rota: '/financeiro', categoria: 'Gestão', perm: 'financeiro.ver' },

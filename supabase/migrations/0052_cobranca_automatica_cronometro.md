@@ -15,3 +15,8 @@
 - `os_valores_historico` + triggers (deslocamento, apontamento, O.S.): registram alteração de valor unitário.
 - RPCs: `os_apontar_horas` (horas totais, sem cronômetro), `os_apontamento_editar`, `os_apontamento_excluir`; `os_novo_apontamento` guarda o valor da hora vigente.
 - PDF (edge function v12): soma linhas de mão de obra/deslocamento com valores diferentes.
+
+## 0055 — Início rápido (Play) e foto do painel
+- `os_deslocamentos.foto_ini_path/foto_ini_em/foto_fim_path/foto_fim_em` (foto do painel ligada ao deslocamento); `empresas.km_foto_obrigatoria` (Atendimento > "Exigir foto do painel").
+- Play de mão de obra inicia direto e abre a janela do relógio (Pausar/Retomar/Encerrar/Minimizar).
+- Nova tela Equipamentos (`/equipamentos`).

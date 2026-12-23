@@ -15,7 +15,7 @@ export type Os = { tipo_negocio?: string; modalidade?: string; id: string; numer
 export type Pausa = { id: string; inicio: string; fim: string | null; motivo: string | null; user_id: string | null };
 export type Alteracao = { id: string; campo: string; antes: string | null; depois: string | null; justificativa: string | null; em: string; user_id: string | null };
 export type Apontamento = { id: string; inicio: string; fim: string; pausa_seg: number; trabalhado_seg: number; tipo: 'automatico' | 'manual'; valor_hora: number | null; obs: string | null };
-export type Deslocamento = { id: string; veiculo: string | null; km_ini: number | null; km_fim: number | null; km_total: number; valor_km: number | null; obs: string | null; criado_em: string };
+export type Deslocamento = { id: string; veiculo: string | null; km_ini: number | null; km_fim: number | null; km_total: number; valor_km: number | null; obs: string | null; criado_em: string; foto_ini_path: string | null; foto_ini_em: string | null; foto_fim_path: string | null; foto_fim_em: string | null };
 export type Ajuste = { id: string; campo: string; antes: string | null; depois: string; justificativa: string; em: string };
 
 export function useListaOs(status: string | null, busca: string) {
@@ -49,7 +49,7 @@ export function useOs(id?: string) {
         supabase.from('os_ajustes_tempo').select('id,campo,antes,depois,justificativa,em').eq('os_id', id!).order('em', { ascending: false }),
         supabase.from('os_versoes').select('id,versao,motivo,em').eq('os_id', id!).order('versao', { ascending: false }),
         supabase.from('os_alteracoes').select('id,campo,antes,depois,justificativa,em,user_id').eq('os_id', id!).order('em', { ascending: false }),
-        supabase.from('os_deslocamentos').select('id,veiculo,km_ini,km_fim,km_total,valor_km,obs,criado_em').eq('os_id', id!).order('criado_em'),
+        supabase.from('os_deslocamentos').select('id,veiculo,km_ini,km_fim,km_total,valor_km,obs,criado_em,foto_ini_path,foto_ini_em,foto_fim_path,foto_fim_em').eq('os_id', id!).order('criado_em'),
         supabase.from('os_apontamentos').select('id,inicio,fim,pausa_seg,trabalhado_seg,tipo,valor_hora,obs').eq('os_id', id!).order('inicio'),
       ]);
       if (o.error) throw o.error;
@@ -123,6 +123,12 @@ export function useOsMutations() {
         const up = await supabase.storage.from('midias').upload(path, buf, { contentType: mime }); if (up.error) throw new Error('Falha ao enviar o arquivo.');
         const { error } = await supabase.from('os_midias').insert({ empresa_id: empresa!.id, os_id: os, tipo, fase, path, legenda: legenda?.trim() || null }); if (error) throw new Error('Arquivo enviado, mas não foi vinculado à O.S.');
       }, onSuccess: inval }),
+    fotoPainel: useMutation({
+      mutationFn: async ({ os, uri, mime }: { os: string; uri: string; mime: string }) => {
+        const buf = await (await fetch(uri)).arrayBuffer(); const ext = mime.split('/')[1]?.split(';')[0] ?? 'jpg'; const path = `${empresa!.id}/${os}/${uuid()}.${ext}`;
+        const up = await supabase.storage.from('midias').upload(path, buf, { contentType: mime }); if (up.error) throw new Error('Falha ao enviar a foto do painel.');
+        return path;
+      } }),
     iniciar: useMutation({
       mutationFn: async ({ id, lat, lng }: { id: string; lat?: number | null; lng?: number | null }) => {
         const { error } = await supabase.rpc('os_iniciar', { p_os: id, p_lat: lat ?? null, p_lng: lng ?? null }); if (error) throw new Error('Não foi possível iniciar o atendimento.');
@@ -158,7 +164,7 @@ export function useOsMutations() {
       onMutate: (a) => { const { id, ...resto } = a; qc.setQueryData(['os', id], (d: any) => (d ? { ...d, os: { ...d.os, ...resto } } : d)); },
       onSuccess: inval }),
     salvarDesl: useMutation({
-      mutationFn: async (a: { id?: string; empresa_id: string; os_id: string; veiculo: string | null; km_ini: number | null; km_fim: number | null; km_total: number; valor_km?: number | null; obs?: string | null }) => {
+      mutationFn: async (a: { id?: string; empresa_id: string; os_id: string; veiculo: string | null; km_ini: number | null; km_fim: number | null; km_total: number; valor_km?: number | null; obs?: string | null; foto_ini_path?: string | null; foto_ini_em?: string | null; foto_fim_path?: string | null; foto_fim_em?: string | null }) => {
         const { id, ...row } = a; const r = id ? await supabase.from('os_deslocamentos').update(row).eq('id', id) : await supabase.from('os_deslocamentos').insert(row);
         if (r.error) throw new Error(/km_ordem/.test(r.error.message) ? 'O KM final não pode ser menor que o KM inicial.' : 'Não foi possível salvar o deslocamento.');
       }, onSuccess: inval }),
