@@ -6,9 +6,9 @@ import { tiposDaEmpresa, type TipoNegocio } from '../tiposNegocio';
 
 const vale = (g: string[] | null | undefined, ativos: string[]) => !g || g.length === 0 || g.some((x) => ativos.includes(x));
 
-export type TipoAt = { id: string; nome: string; ativo: boolean; ordem: number; segmentos: string[] };
+export type TipoAt = { id: string; nome: string; ativo: boolean; ordem: number; segmentos: string[]; categorias_ids?: string[]; tipos_equipamento_ids?: string[] };
 export type CategoriaSv = { id: string; nome: string; ativo: boolean; ordem: number; segmentos: string[] };
-export type ServicoCat = { id: string; categoria_id: string | null; tipos_equipamento_ids: string[]; nome: string; descricao: string | null; tipos_ids: string[]; unidade: 'servico' | 'hora'; valor_padrao: number; custo_estimado: number | null; garantia_dias: number; segmentos: string[]; ativo: boolean; ordem: number };
+export type ServicoCat = { id: string; categoria_id: string | null; tipos_equipamento_ids: string[]; categorias_ids?: string[]; nome: string; descricao: string | null; tipos_ids: string[]; unidade: 'servico' | 'hora'; valor_padrao: number; custo_estimado: number | null; garantia_dias: number; segmentos: string[]; ativo: boolean; ordem: number };
 
 export function useEstruturaCatalogo() {
   const { empresa } = useSessao();
@@ -16,7 +16,7 @@ export function useEstruturaCatalogo() {
     queryKey: ['estrutura-cat', empresa?.id, (empresa as any)?.tipos_negocio?.join(',')], enabled: !!empresa,
     queryFn: async () => {
       const [t, c, s] = await Promise.all([
-        supabase.from('tipos_atendimento').select('id,nome,ativo,ordem,segmentos').order('ordem').order('nome'),
+        supabase.from('tipos_atendimento').select('id,nome,ativo,ordem,segmentos,categorias_ids,tipos_equipamento_ids').order('ordem').order('nome'),
         supabase.from('categorias_servico').select('id,nome,ativo,ordem,segmentos').order('ordem').order('nome'),
         supabase.from('servicos_catalogo').select('*').order('ordem').order('nome'),
       ]);

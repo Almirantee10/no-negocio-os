@@ -8,15 +8,16 @@ import { Seletor } from './Seletor';
 import { Botao, Campo, Erro } from './ui';
 
 // Cadastro de equipamento do cliente em janela sobreposta (sem sair da tela de origem). Categoria, tipo, marca e modelo vêm dos cadastros da empresa.
-export function EquipamentoClienteModal({ clienteId, aberto, onFechar, onSalvo }: { clienteId: string; aberto: boolean; onFechar: () => void; onSalvo: (id: string) => void }) {
+export function EquipamentoClienteModal({ clienteId, aberto, onFechar, onSalvo, categoriaInicial }: { categoriaInicial?: string | null; clienteId: string; aberto: boolean; onFechar: () => void; onSalvo: (id: string) => void }) {
   useSemearCadastros(); const t = useTheme(); const salvarEq = useSalvarEquipamento(clienteId);
   const { tipos } = useTiposAtivos(); const tiposTodos = useCadastro('tipos_equipamento'); const catsQ = useCadastro('categorias_equipamento'); const marcasQ = useCadastro('marcas_equipamento'); const modelosQ = useCadastro('modelos_equipamento');
   const [cat, setCat] = useState<string | null>(null); const [tipo, setTipo] = useState<string | null>(null); const [marca, setMarca] = useState<string | null>(null); const [modelo, setModelo] = useState<string | null>(null);
   const [serie, setSerie] = useState(''); const [ident, setIdent] = useState(''); const [ano, setAno] = useState(''); const [local, setLocal] = useState(''); const [erro, setErro] = useState<string | null>(null);
   const catsOk = (catsQ.data ?? []).filter((c) => c.ativo && tipos.some((x) => x.categoria_id === c.id));
-  const marcasDaCat = (marcasQ.data ?? []).filter((x) => x.ativo && x.categoria_id === cat); const marcaId = marcasDaCat.find((x) => x.nome === marca)?.id ?? null;
+  const marcasDaCat = (marcasQ.data ?? []).filter((x) => x.ativo && x.categoria_id === cat && !!tipo && ((x as any).tipos_ids ?? []).includes(tipo)); const marcaId = marcasDaCat.find((x) => x.nome === marca)?.id ?? null;
   const modelosDaMarca = (modelosQ.data ?? []).filter((x) => x.ativo && x.marca_id === marcaId);
-  React.useEffect(() => { if (catsOk.length === 1 && !cat) setCat(catsOk[0].id); }, [catsOk.map((c) => c.id).join(',')]);
+  React.useEffect(() => { if (!cat && categoriaInicial && catsOk.some((c) => c.id === categoriaInicial)) setCat(categoriaInicial); else if (catsOk.length === 1 && !cat) setCat(catsOk[0].id); }, [categoriaInicial, aberto]);
+  React.useEffect(() => { if (false) setCat(null); }, [catsOk.map((c) => c.id).join(',')]);
   const tiposDaCat = tipos.filter((x) => !catsOk.length || x.categoria_id === cat);
   function limpar() { setCat(null); setTipo(null); setMarca(null); setModelo(null); setSerie(''); setIdent(''); setAno(''); setLocal(''); setErro(null); }
   async function salvar() {

@@ -7,8 +7,8 @@ const escolher = async (testId, nome) => { await page.getByTestId(testId).click(
 try {
   await entrar(page); await page.getByText('Olá,').waitFor({ timeout: 20000 });
   // 1) serviços provisionados no cadastro (urbano + interna)
-  await page.goto(BASE + '/cadastros/servicos'); await page.getByTestId('srv-novo').waitFor({ timeout: 20000 }); await page.getByText('Instalação de ar-condicionado', { exact: true }).waitFor({ timeout: 20000 });
-  check(await page.getByTestId('srv-Troca de tela').isVisible() && await page.getByTestId('srv-Troca de disjuntor').isVisible(), 'serviços sugeridos de assistência e urbano criados no cadastro');
+  await page.goto(BASE + '/cadastros/servicos'); await page.getByTestId('srv-novo').waitFor({ timeout: 20000 }); await escolher('cad-categoria', 'Celulares'); await page.getByText('Instalação de ar-condicionado', { exact: true }).waitFor({ timeout: 20000 });
+  await page.getByTestId('srv-Troca de tela').waitFor({ timeout: 15000 }).catch(() => {}); check(await page.getByTestId('srv-Troca de tela').isVisible() && await page.getByTestId('srv-Troca de disjuntor').isVisible(), 'serviços sugeridos de assistência e urbano criados no cadastro');
   check(await page.getByTestId('srv-Calibração de pulverizador').count() === 0, 'serviços de agro não aparecem para quem não escolheu agro');
   // 2) duplicado recusado
   await page.getByTestId('srv-novo').click(); await page.getByTestId('srv-nome').fill('Troca de tela');
@@ -25,8 +25,10 @@ try {
   await page.goto(BASE + '/os/nova'); await page.getByTestId('sel-tipo').waitFor({ timeout: 20000 });
   const lt = await opcoes('sel-tipo'); check(lt.includes('Instalação') && lt.includes('Visita técnica') && !lt.includes('Reparo'), 'O.S. urbana vê só os tipos do urbano'); await page.getByLabel('Fechar painel').click(); await page.getByTestId('seletor-painel').waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
   await escolher('os-tipo-negocio', 'Assistência técnica interna');
-  const li = await opcoes('sel-tipo'); check(li.includes('Reparo') && !li.includes('Vistoria') && !li.includes('Retorno técnico'), 'trocar para assistência mostra os tipos da assistência'); await page.getByLabel('Fechar painel').click(); await page.getByTestId('seletor-painel').waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
-  const ls = await opcoes('sel-servico'); check(ls.includes('Troca de tela'), 'serviços do catálogo disponíveis na O.S.'); await page.getByLabel('Fechar painel').click(); await page.getByTestId('seletor-painel').waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+  await escolherCliente(page); await escolher('os-eq-categoria', 'Celulares'); await escolher('os-eq-tipo', 'Smartphone');
+  const li = await opcoes('sel-tipo'); check(li.includes('Substituição de componentes') && !li.includes('Reparo mecânico') && !li.includes('Vistoria'), 'tipos de atendimento só do equipamento escolhido'); await page.getByLabel('Fechar painel').click(); await page.getByTestId('seletor-painel').waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+  await escolher('sel-tipo', 'Substituição de componentes');
+  const ls = await opcoes('sel-servico'); check(ls.includes('Troca de tela') && !ls.includes('Reparo de comunicação CAN') && !ls.includes('Troca de disjuntor'), 'serviços só do equipamento e do tipo de atendimento'); await page.getByLabel('Fechar painel').click(); await page.getByTestId('seletor-painel').waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
   await escolher('sel-servico', 'Troca de tela');
   check((await page.getByTestId('os-desc').inputValue()) === 'Troca de tela', 'serviço preenche a descrição');
   // 6) cadastro rápido de tipo sem perder o formulário
@@ -35,6 +37,6 @@ try {
   await page.getByTestId('novo-nome').fill('E2E Tipo rápido'); await page.getByTestId('novo-salvar').click();
   await page.getByText('E2E Tipo rápido').first().waitFor({ timeout: 15000 }); await page.getByTestId('seletor-painel').waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
   check((await page.getByTestId('os-desc').inputValue()) === 'Tela quebrada do cliente', 'cadastro rápido de tipo não perde o que foi digitado');
-  await page.waitForTimeout(500); await escolherCliente(page); await page.getByRole('button', { name: 'Abrir O.S.' }).click(); await page.waitForURL(/\/os\/[0-9a-f-]{36}/, { timeout: 20000 });
+  await page.waitForTimeout(500); await page.getByRole('button', { name: 'Abrir O.S.' }).click(); await page.waitForURL(/\/os\/[0-9a-f-]{36}/, { timeout: 20000 });
   check(true, 'O.S. criada com serviço do catálogo');
 } catch (e) { console.log('ERRO', e.message.split('\n')[0]); process.exitCode = 1; } finally { await browser.close(); }

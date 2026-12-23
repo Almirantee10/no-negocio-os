@@ -52,7 +52,8 @@ export function RecebimentoInterno({ os, empresaNome, equipamento, editavel }: {
       {(() => {
         const tc = tiposTodos.data ?? []; const catDoTipo = tc.find((x) => x.nome === tipo)?.categoria_id ?? null; const cat = catSel ?? catDoTipo;
         const catsComTipos = (catsQ.data ?? []).filter((c) => c.ativo && tiposCad.some((x) => x.categoria_id === c.id));
-        const marcasDaCat = (marcasQ.data ?? []).filter((x) => x.ativo && x.categoria_id === cat); const marcaId = marcasDaCat.find((x) => x.nome === marca)?.id ?? null;
+        const tipoIdSel = tc.find((x) => x.nome === tipo)?.id ?? null;
+        const marcasDaCat = (marcasQ.data ?? []).filter((x) => x.ativo && x.categoria_id === cat && (x.nome === marca || (!!tipoIdSel && ((x as any).tipos_ids ?? []).includes(tipoIdSel)))); const marcaId = marcasDaCat.find((x) => x.nome === marca)?.id ?? null;
         const modelosDaMarca = (modelosQ.data ?? []).filter((x) => x.ativo && x.marca_id === marcaId);
         return (<>
           {catsComTipos.length ? <Seletor rotulo="Categoria" titulo="Categoria" opcoes={catsComTipos.map((c) => ({ id: c.id, rotulo: c.nome }))} valor={cat} onChange={(v) => { if (v === cat) return; pedir(() => { setCatSel(v); if (v !== catDoTipo && !rec.data) { setTipo(null); setItens([]); setAcSel([]); } setMarca(null); setModelo(null); }); }} testID="rec-categoria" /> : null}

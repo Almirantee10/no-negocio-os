@@ -5,7 +5,7 @@ import { useCadastro, useSemearCadastros } from '../lib/queries/cadastros';
 import { Cabecalho, Chip, Texto } from './ui';
 import { Seletor } from './Seletor';
 
-const ABAS = [['equipamentos', 'Equipamentos'], ['acessorios', 'Acessórios'], ['marcas', 'Marcas e modelos'], ['checklists', 'Checklist'], ['categorias', 'Categorias']] as const;
+const ABAS = [['categorias', 'Categoria principal'], ['equipamentos', 'Equipamentos'], ['marcas', 'Marcas e modelos'], ['tipos', 'Atendimentos'], ['servicos', 'Serviços'], ['acessorios', 'Acessórios'], ['checklists', 'Checklist']] as const;
 // Categoria escolhida fica na URL (?cat=) e acompanha o usuário entre as abas.
 export function useCategoriaSel() {
   const { cat } = useLocalSearchParams<{ cat?: string }>(); const q = useCadastro('categorias_equipamento');

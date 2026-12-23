@@ -5,6 +5,7 @@ import { useTheme } from '../lib/useTheme';
 import { useCadastro, useCadastroMut, type Tabela } from '../lib/queries/cadastros';
 import { filtrarCad, mover, normNome, type CadItem } from '../lib/cadastros';
 import { AcessoriosVinculados } from './AcessoriosVinculados';
+import { VinculosEquipamento } from './VinculosEquipamento';
 import { Campo, Carregando, Chip, Erro, Sucesso, Texto } from './ui';
 
 // Lista padrão dos cadastros (cartões): registros da categoria/escopo, ativar, subir, descer, editar, excluir e adicionar.
@@ -62,7 +63,7 @@ export function CadastroCrud({ tabela, cor, icone, singular, escopo, tiposVincul
               <Pressable key={rot} testID={`cad-${rot.toLowerCase()}-${x.nome}`} accessibilityRole="button" accessibilityLabel={`${rot} ${x.nome}`} onPress={fn} style={{ width: 48, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name={ic} size={21} color={c} /></Pressable>))}
           </View>)}
-          {tabela === 'tipos_equipamento' && edit !== x.id ? <AcessoriosVinculados tipoId={x.id} categoriaId={x.categoria_id} /> : null}
+          {tabela === 'tipos_equipamento' && edit !== x.id ? <><VinculosEquipamento tipoId={x.id} tipoNome={x.nome} categoriaId={x.categoria_id} /><AcessoriosVinculados tipoId={x.id} categoriaId={x.categoria_id} /></> : null}
         </View>))}
       {!semEscopo ? (<View style={{ gap: 8 }}>
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>

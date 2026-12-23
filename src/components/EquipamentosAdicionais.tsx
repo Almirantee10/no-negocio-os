@@ -20,7 +20,8 @@ function Card({ osId, row, ordem, editavel, onFeito, onCancelar }: { osId: strin
   const [erro, setErro] = useState<string | null>(null); const [ok, setOk] = useState(false); const [conf, setConf] = useState<null | (() => void)>(null);
   const tid = (tiposTodos.data ?? []).find((x) => x.nome === tipo)?.id ?? null; const catDoTipo = (tiposTodos.data ?? []).find((x) => x.nome === tipo)?.categoria_id ?? null; const cat = catSel ?? catDoTipo;
   const catsOk = (catsQ.data ?? []).filter((c) => c.ativo && tipos.some((x) => x.categoria_id === c.id));
-  const marcasDaCat = (marcasQ.data ?? []).filter((x) => x.ativo && x.categoria_id === cat); const marcaId = marcasDaCat.find((x) => x.nome === marca)?.id ?? null;
+  const tipoIdSel = (tiposTodos.data ?? []).find((x) => x.nome === tipo)?.id ?? null;
+  const marcasDaCat = (marcasQ.data ?? []).filter((x) => x.ativo && x.categoria_id === cat && (x.nome === marca || (!!tipoIdSel && ((x as any).tipos_ids ?? []).includes(tipoIdSel)))); const marcaId = marcasDaCat.find((x) => x.nome === marca)?.id ?? null;
   const modelosDaMarca = (modelosQ.data ?? []).filter((x) => x.ativo && x.marca_id === marcaId);
   const acLista = !tid ? [] : (vinc.data ?? []).filter((v) => v.tipo_id === tid).sort((a, b) => a.ordem - b.ordem).map((v) => (acCad.data ?? []).find((x) => x.id === v.acessorio_id)).filter((x): x is NonNullable<typeof x> => !!x && x.ativo);
   const preenchido = ac.length > 0 || itens.some((i) => i.estado !== 'nao_testado' || !!i.obs);
