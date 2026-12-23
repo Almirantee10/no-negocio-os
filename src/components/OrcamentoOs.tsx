@@ -21,7 +21,7 @@ export function VincularOrcamento({ osId, clienteId, temItens, onFeito, antes }:
     const ids = (data ?? []).map((o: any) => o.id); const { data: tot } = ids.length ? await supabase.from('orcamentos_totais').select('orcamento_id,total').in('orcamento_id', ids) : { data: [] as any[] };
     const m = new Map((tot ?? []).map((x: any) => [x.orcamento_id, Number(x.total)])); return (data ?? []).map((o: any) => ({ ...o, total: m.get(o.id) ?? 0 })) as Livre[]; } });
   const vincular = useMutation({ mutationFn: async (orc: string) => { if (antes) await antes(); const { error } = await supabase.rpc('os_vincular_orcamento', { p_os: osId, p_orc: orc }); if (error) throw new Error(error.message.replace(/^.*?: /, '').slice(0, 140) || 'Não foi possível vincular.'); },
-    onSuccess: () => { setAberto(false); setConf(null); for (const k of ['orcs-os', 'orcs-livres', 'os', 'orcamentos']) void qc.invalidateQueries({ queryKey: [k] }); onFeito?.(); }, onError: (e: any) => { setConf(null); setErro(e.message); } });
+    onSuccess: () => { setAberto(false); setConf(null); for (const k of ['orcs-os', 'orcs-os-lista', 'orcs-livres', 'os', 'orcamentos']) void qc.invalidateQueries({ queryKey: [k] }); onFeito?.(); }, onError: (e: any) => { setConf(null); setErro(e.message); } });
   const escolher = (id: string) => { setErro(null); if (temItens) setConf(id); else vincular.mutate(id); };
   return (<>
     <Pressable onPress={() => { setErro(null); setConf(null); setAberto(true); }} accessibilityRole="button" testID="vincular-orcamento" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: t.muted, textDecorationLine: 'underline' }}>Vincular orçamento existente</Text></Pressable>
@@ -55,9 +55,9 @@ export function OrcamentoOs({ os, itens, desconto, editavel, empresaNome, salvar
     const total = (its ?? []).reduce((a: number, i: any) => a + Number(i.qtd) * Number(i.valor_unit), 0) - Number(o.desconto ?? 0);
     return { ...o, its: its ?? [], total } as any; } });
   const gerar = useMutation({ mutationFn: async () => { await salvarAgora(); const { data, error } = await supabase.rpc('os_orcamento_gerar', { p_os: os.id }); if (error) throw new Error(error.message.replace(/^.*?: /, '').slice(0, 140) || 'Não foi possível gerar o orçamento.'); return data as string; },
-    onSuccess: () => { setErro(null); for (const k of ['orcs-os', 'orcamentos', 'orcamento']) void qc.invalidateQueries({ queryKey: [k] }); }, onError: (e: any) => setErro(e.message) });
+    onSuccess: () => { setErro(null); for (const k of ['orcs-os', 'orcs-os-lista', 'orcamentos', 'orcamento']) void qc.invalidateQueries({ queryKey: [k] }); }, onError: (e: any) => setErro(e.message) });
   if (!pode('orcamento.criar') && !q.data) return null;
-  const o = q.data as any; const defasado = !!o && (sig(o.its) !== sig(itens) || Math.abs(Number(o.desconto ?? 0) - desconto) > 0.004);
+  const o = q.data as any; const defasado = !!o && (sig(o.its ?? []) !== sig(itens ?? []) || Math.abs(Number(o.desconto ?? 0) - desconto) > 0.004);
   return (
     <View style={{ gap: 8 }} testID="orcamento-os">
       {erro ? <Erro mensagem={erro} /> : null}

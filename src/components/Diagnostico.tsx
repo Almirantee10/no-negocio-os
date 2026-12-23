@@ -19,14 +19,14 @@ type Orc = { id: string; numero: number; status: string; tipo: string; versao: n
 export function Diagnostico({ os, editavel, cliente }: { os: { id: string; numero: number; clientes: { nome: string; whatsapp: string | null } }; editavel: boolean; cliente: string }) {
   const { empresa, pode } = useSessao() as any; const router = useRouter(); const qc = useQueryClient();
   const dq = useQuery({ queryKey: ['diagnostico', os.id], queryFn: async () => { const { data, error } = await supabase.from('os_diagnostico').select('defeito_constatado,causa_provavel,solucao_proposta,prazo_dias,cobra_diagnostico,valor_diagnostico,resultado').eq('os_id', os.id).maybeSingle(); if (error) throw error; return data as Diag | null; } });
-  const oq = useQuery({ queryKey: ['orcs-os', os.id], queryFn: async () => {
+  const oq = useQuery({ queryKey: ['orcs-os-lista', os.id], queryFn: async () => {
     const { data, error } = await supabase.from('orcamentos').select('id,numero,status,tipo,versao').eq('os_id', os.id).order('numero'); if (error) throw error;
     const ids = (data ?? []).map((o: any) => o.id); const { data: tot } = ids.length ? await supabase.from('orcamentos_totais').select('orcamento_id,total').in('orcamento_id', ids) : { data: [] as any[] };
     const m = new Map((tot ?? []).map((t: any) => [t.orcamento_id, Number(t.total)])); return (data ?? []).map((o: any) => ({ ...o, total: m.get(o.id) ?? 0 })) as Orc[]; } });
   const [f, setF] = useState({ defeito: '', causa: '', solucao: '', prazo: '', cobra: false, valor: '', resultado: null as string | null }); const [pronto, setPronto] = useState(false);
   const [erro, setErro] = useState<string | null>(null); const [ok, setOk] = useState<string | null>(null);
   useEffect(() => { if (dq.isLoading || pronto) return; const d = dq.data; if (d) setF({ defeito: d.defeito_constatado ?? '', causa: d.causa_provavel ?? '', solucao: d.solucao_proposta ?? '', prazo: d.prazo_dias == null ? '' : String(d.prazo_dias), cobra: d.cobra_diagnostico, valor: d.valor_diagnostico ? Number(d.valor_diagnostico).toFixed(2).replace('.', ',') : '', resultado: d.resultado }); setPronto(true); }, [dq.isLoading, dq.data, pronto]);
-  const inval = () => { void qc.invalidateQueries({ queryKey: ['diagnostico', os.id] }); void qc.invalidateQueries({ queryKey: ['orcs-os', os.id] }); void qc.invalidateQueries({ queryKey: ['os'] }); void qc.invalidateQueries({ queryKey: ['orcamentos'] }); };
+  const inval = () => { void qc.invalidateQueries({ queryKey: ['diagnostico', os.id] }); void qc.invalidateQueries({ queryKey: ['orcs-os-lista', os.id] }); void qc.invalidateQueries({ queryKey: ['os'] }); void qc.invalidateQueries({ queryKey: ['orcamentos'] }); };
   const salvar = useMutation({ mutationFn: async () => {
     const valor = f.cobra ? parseBRL(f.valor) : 0; if (f.cobra && !(valor > 0)) throw new Error('Informe o valor do diagnóstico ou desmarque a cobrança.');
     const prazo = f.prazo.trim() === '' ? null : Number(f.prazo); if (prazo != null && !(Number.isInteger(prazo) && prazo >= 0)) throw new Error('Prazo em dias inválido.');
