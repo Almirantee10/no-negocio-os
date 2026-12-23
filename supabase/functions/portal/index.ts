@@ -16,13 +16,20 @@ function limitado(ip: string) {
   h.n++; return h.n > 30;
 }
 
+// SVG vindo do navegador do cliente: só traços simples; rejeita qualquer coisa executável.
+function svgSeguro(s: string) {
+  if (typeof s !== 'string' || s.length < 40 || s.length > 200_000) return false;
+  if (!/^\s*<svg[\s>]/i.test(s)) return false;
+  return !/<script|<foreignObject|<iframe|<image|<use|javascript:|\bon\w+\s*=|<!ENTITY|<!DOCTYPE/i.test(s);
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
   if (req.method !== 'POST') return json({ erro: 'método não permitido' }, 405);
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0] ?? 'x';
   if (limitado(ip)) return json({ erro: 'muitas tentativas' }, 429);
 
-  let body: { token?: string; acao?: string; nome?: string };
+  let body: { token?: string; acao?: string; nome?: string; svg?: string };
   try { body = await req.json(); } catch { return json({ erro: 'requisição inválida' }, 400); }
   const token = typeof body.token === 'string' ? body.token : '';
   if (token.length < 32 || token.length > 128) return json({ erro: 'não encontrado' }, 404);
@@ -31,6 +38,18 @@ Deno.serve(async (req) => {
   let res;
   if (body.acao === 'ver') res = await db.rpc('portal_orcamento', { p_token: token });
   else if (body.acao === 'acompanhar') res = await db.rpc('portal_acompanhar', { p_token: token });
+  else if (body.acao === 'os_ver') res = await db.rpc('portal_os_final', { p_token: token });
+  else if (body.acao === 'os_assinar') {
+    if (!svgSeguro(body.svg ?? '')) return json({ erro: 'assinatura inválida' }, 400);
+    const alvo = await db.rpc('portal_os_assinar_alvo', { p_token: token });
+    if (alvo.error) return json({ erro: 'falha ao processar' }, 500);
+    if (!alvo.data) return json({ erro: 'não encontrado' }, 404);
+    const path = `${alvo.data.empresa_id}/${alvo.data.os_id}/assinatura-cliente-remota-${Date.now()}.svg`;
+    const up = await db.storage.from('midias').upload(path, new Blob([body.svg!], { type: 'image/svg+xml' }), { contentType: 'image/svg+xml' });
+    if (up.error) return json({ erro: 'falha ao processar' }, 500);
+    res = await db.rpc('portal_os_assinar', { p_token: token, p_nome: (body.nome ?? '').slice(0, 120), p_path: path });
+    if (res.error || !res.data) await db.storage.from('midias').remove([path]);
+  }
   else if (body.acao === 'aprovar' || body.acao === 'recusar')
     res = await db.rpc('portal_decidir_orcamento', { p_token: token, p_aprovar: body.acao === 'aprovar', p_nome: (body.nome ?? '').slice(0, 120) || null });
   else return json({ erro: 'ação inválida' }, 400);

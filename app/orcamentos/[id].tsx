@@ -60,6 +60,7 @@ export default function OrcamentoDetalhe() {
           <AprovacaoOrcamento orcId={orc.id} cliente={orc.clientes.nome} onFeito={(m) => { setErro(null); setMsg(m); }} />
           <Botao titulo="Marcar como recusado" variante="secundario" onPress={() => run(() => acao.status.mutateAsync({ id: orc.id, status: 'recusado' }), 'Orçamento recusado.')} /></> : null}
       </> : null}
+      {!editavel && pode('orcamento.criar') && ['recusado', 'vencido', 'aprovado'].includes(orc.status) ? <Botao titulo="Reabrir orçamento" variante="secundario" testID="reabrir-orcamento" onPress={() => run(() => acao.status.mutateAsync({ id: orc.id, status: 'rascunho' }), 'Orçamento reaberto: você pode editar, atualizar valores e reenviar.')} /> : null}
       {orc.status === 'aprovado' && !orc.os_id ? <Botao titulo="Converter em O.S." onPress={() => run(async () => { const os = await acao.converter.mutateAsync(orc.id); router.replace(`/os/${os}`); })} carregando={acao.converter.isPending} /> : null}
       {pode('os.ver_todas') && pode('os.editar') && excluindo ? <BotaoExcluir inicial semBotao onCancelar={() => setExcluindo(false)} rotulo="Excluir orçamento" aviso={`Excluir o orçamento #${orc.numero}? Isso não pode ser desfeito.`} onExcluir={async () => { await excluirOrc.mutateAsync(orc.id); router.replace('/orcamentos'); }} /> : null}
       {orc.os_id ? <Botao titulo="Abrir O.S." onPress={() => router.push(`/os/${orc.os_id}`)} /> : null}

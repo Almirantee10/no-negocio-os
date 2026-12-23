@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabase';
 import { useSessao } from '../lib/queries/sessao';
 import { formatBRL, parseBRL } from '../lib/money';
 import { whatsappLink } from '../lib/schemas/cliente';
+import { VincularOrcamento } from './OrcamentoOs';
 import { Botao, Campo, Cartao, Chip, Erro, Sucesso, Texto, Titulo } from './ui';
 
 export const RESULTADOS = [{ id: 'reparavel', rotulo: 'Tem reparo' }, { id: 'aguardando_pecas', rotulo: 'Aguardando peças' }, { id: 'sem_reparo', rotulo: 'Sem reparo' }] as const;
@@ -55,10 +56,11 @@ export function Diagnostico({ os, editavel, cliente }: { os: { id: string; numer
       {erro ? <Erro mensagem={erro} /> : null}{ok ? <Sucesso mensagem={ok} /> : null}
       {editavel ? <Botao titulo="Salvar diagnóstico" onPress={() => { setErro(null); setOk(null); salvar.mutate(); }} carregando={salvar.isPending} testID="diag-salvar" /> : null}
       <Titulo>Orçamento da assistência</Titulo>
-      {!orcs.length ? <Texto muted>Nenhum orçamento ainda. Salve o diagnóstico e gere o orçamento ligado a esta O.S.</Texto> : orcs.map((o) => (
+      {!orcs.length ? <Texto muted>Orçamento opcional: gere ou vincule um quando quiser, ou siga o reparo sem ele.</Texto> : orcs.map((o) => (
         <Cartao key={o.id} testID={`orc-os-${o.numero}`}><Texto style={{ fontWeight: '700' }}>Orçamento #{o.numero} · {o.tipo === 'complementar' ? 'Complementar' : 'Inicial'} · v{o.versao}</Texto><Texto muted>{ROT_STATUS[o.status] ?? o.status} · {formatBRL(o.total)}</Texto>
           <Botao titulo="Abrir orçamento" variante="secundario" onPress={() => router.push(`/orcamentos/${o.id}`)} testID={`abrir-orc-${o.numero}`} /></Cartao>))}
       {podeOrc && !inicial && f.resultado !== 'sem_reparo' ? <Botao titulo="Gerar orçamento" onPress={() => { setErro(null); gerar.mutate('inicial'); }} carregando={gerar.isPending} testID="gerar-orcamento" /> : null}
+      {podeOrc && !inicial && f.resultado !== 'sem_reparo' ? <VincularOrcamento osId={os.id} clienteId={(os as any).cliente_id} /> : null}
       {podeOrc && temAprovado ? <Botao titulo="Orçamento complementar" variante="secundario" onPress={() => { setErro(null); gerar.mutate('complementar'); }} testID="orc-complementar" /> : null}
       {os.clientes.whatsapp && (f.defeito || f.solucao) ? <Botao titulo="Enviar diagnóstico por WhatsApp" variante="secundario" onPress={() => Linking.openURL(whatsappLink(os.clientes.whatsapp ?? '', msgWhats))} testID="diag-whats" /> : null}
       {editavel && f.resultado !== 'sem_reparo' ? (confirmaSR

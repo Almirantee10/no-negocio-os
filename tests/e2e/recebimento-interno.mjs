@@ -33,7 +33,7 @@ try {
   check(!(await page.locator('body').innerText()).toLowerCase().includes('cpf'), 'sem dados desnecessários');
   // Recibo de entrada: assinatura do cliente + PDF
   await page.getByTestId('recibo-entrada').waitFor(); check(await page.getByTestId('entrada-assinada').count() === 0, 'recibo de entrada começa sem assinatura');
-  await assinarEm(page, 'Assinatura do cliente na entrada'); await page.getByTestId('entrada-assinada').waitFor({ timeout: 15000 }); check(true, 'cliente assinou o recibo de entrada');
+  await assinarEm(page, 'Assinatura do cliente na entrada (opcional)'); await page.getByTestId('entrada-assinada').waitFor({ timeout: 15000 }); check(true, 'cliente assinou o recibo de entrada');
   await page.reload(); await page.getByTestId('entrada-assinada').waitFor({ timeout: 15000 }); check(true, 'assinatura da entrada persiste após recarregar');
   const resp = page.waitForResponse((r) => r.url().includes('/functions/v1/pdf') && r.request().method() === 'POST', { timeout: 40000 });
   await page.getByTestId('recibo-entrada').getByTestId('pdf-baixar').click(); const r = await resp; check(r.status() === 200, 'PDF do recibo de entrada gerado');

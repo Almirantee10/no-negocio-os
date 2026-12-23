@@ -25,6 +25,7 @@ import { FORMAS } from './Recebimento';
 import { formasAtivas } from '../lib/formasPagamento';
 import { SeletorItens } from './SeletorItens';
 import { AssinaturaCanvas } from './AssinaturaCanvas';
+import { AssinaturaRemota } from './AssinaturaRemota';
 import { AcoesPdf } from './AcoesPdf';
 import { AntesDepois, FotosFase } from './FotosFase';
 import { Seletor } from './Seletor';
@@ -367,7 +368,8 @@ export function FluxoAtendimento(p: Props) {
       </>;
       case 'qualidade': return <Qualidade osId={os.id} />;
       case 'assinaturas': return <>
-        <Texto muted>Cada assinatura abre em tela cheia. Cliente e técnico assinam em separado.</Texto>
+        <Texto muted>Escolha: assinatura presencial na tela deste aparelho ou assinatura remota por link. Cliente e técnico assinam em separado.</Texto>
+        {!os.assinatura_cliente_path ? <AssinaturaRemota os={os as any} empresa={(emp as any)?.nome} /> : null}
         <AssinaturaCanvas titulo="Assinatura do cliente" assinada={!!os.assinatura_cliente_path} carregando={m.assinatura.isPending} onSalvar={(svg) => p.run(() => m.assinatura.mutateAsync({ os: os.id, quem: 'cliente', svg }), 'Assinatura do cliente salva.')} />
         {os.assinatura_cliente_em ? <Texto muted>Cliente assinou em {fmt(os.assinatura_cliente_em)}</Texto> : null}
         <AssinaturaCanvas titulo="Assinatura do técnico" assinada={!!os.assinatura_tecnico_path} carregando={m.assinatura.isPending} onSalvar={(svg) => p.run(() => m.assinatura.mutateAsync({ os: os.id, quem: 'tecnico', svg }), 'Assinatura do técnico salva.')} />

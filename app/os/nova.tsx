@@ -3,13 +3,13 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCliente } from '../../src/lib/queries/clientes';
 import { useOsMutations, useTiposECategorias } from '../../src/lib/queries/os';
 import { CampoCliente } from '../../src/components/CampoCliente';
-import { Botao, Cabecalho, Campo, Cartao, Erro, Secao, Tela } from '../../src/components/ui';
+import { Botao, Cabecalho, Campo, Cartao, Chip, Erro, Secao, Tela, Texto } from '../../src/components/ui';
 import { Seletor } from '../../src/components/Seletor';
 import { useEquipe } from '../../src/lib/queries/equipe';
 import { useSessao } from '../../src/lib/queries/sessao';
 import { vale } from '../../src/lib/sugestoes';
 import { supabase } from '../../src/lib/supabase';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { View } from 'react-native';
 import { TIPOS_NEGOCIO, permiteHoraCorrida, tiposDaEmpresa } from '../../src/lib/tiposNegocio';
 
@@ -35,6 +35,9 @@ export default function NovaOs() {
   const tecnicoAtual = tecnico ?? (profissionais.length <= 1 ? euId : euId); // sozinho: ele mesmo; com equipe: padrão = eu, editável
   const podeEscolher = pode('os.ver_todas') && profissionais.length > 1;
   const cd = useCliente(clienteAtual?.id);
+  const [orcOpc, setOrcOpc] = useState<'sem' | 'criar' | 'vincular'>('sem'); const [orcVinc, setOrcVinc] = useState<string | null>(null);
+  const livres = useQuery({ queryKey: ['orcs-livres', clienteAtual?.id], enabled: orcOpc === 'vincular' && !!clienteAtual, queryFn: async () => {
+    const { data, error } = await supabase.from('orcamentos').select('id,numero,status').eq('cliente_id', clienteAtual!.id).is('os_id', null).in('status', ['rascunho', 'enviado', 'visualizado', 'aprovado']).order('numero', { ascending: false }); if (error) throw error; return data ?? []; } });
   const tiposEmp = tiposDaEmpresa(empresa as any); const [tipoNeg, setTipoNeg] = useState<string | null>(r0?.tipoNeg ?? null); const tipoNegocio = tipoNeg && tiposEmp.includes(tipoNeg as any) ? tipoNeg : tiposEmp[0];
 
   // tipo -> categoria -> serviço, filtrados pelo tipo de negócio da O.S.; troca de tipo de negócio limpa o que deixou de valer
@@ -56,7 +59,7 @@ export default function NovaOs() {
   }
 
   React.useEffect(() => { rascunho = { cliente, equip, end, tipo, cat, prio, modalidade, servicoId, tipoNeg, descricao, defeito }; }, [cliente, equip, end, tipo, cat, prio, modalidade, servicoId, tipoNeg, descricao, defeito]);
-  const enviando = React.useRef(false);
+  const enviando = React.useRef(false); const modEf = permiteHoraCorrida(tipoNegocio) ? modalidade : 'valor_fechado'; const podeOrc = pode('orcamento.criar');
   async function abrir() {
     if (enviando.current) return; setErro(null); setErroCliente(null); setErroDesc(null);
     if (!clienteAtual) return setErroCliente('Escolha o cliente.');
@@ -64,7 +67,14 @@ export default function NovaOs() {
     enviando.current = true;
     try {
       const id = await criar.mutateAsync({ cliente_id: clienteAtual.id, equipamento_id: equip, endereco_id: end, tecnico_id: tecnicoAtual, tipo_id: tipoOk, categoria_id: catOk, servico_id: servicoAtual?.id ?? null, garantia_dias: servicoAtual?.garantia_dias || undefined, prioridade: prio, modalidade: permiteHoraCorrida(tipoNegocio) ? modalidade : 'valor_fechado', tipo_negocio: tipoNegocio, descricao: descricao.trim(), defeito: defeito.trim() || null } as any);
-      rascunho = null; router.replace(`/os/${id}`);
+      rascunho = null;
+      if (modEf === 'valor_fechado' && orcOpc === 'criar') {
+        const { data: oid, error: eo } = await supabase.rpc('os_gerar_orcamento', { p_os: id, p_tipo: 'inicial' });
+        if (!eo && oid) return router.replace(`/orcamentos/${oid}`);
+      } else if (modEf === 'valor_fechado' && orcOpc === 'vincular' && orcVinc) {
+        await supabase.rpc('os_vincular_orcamento', { p_os: id, p_orc: orcVinc });
+      }
+      router.replace(`/os/${id}`);
     } catch (e: any) { setErro(e.message); enviando.current = false; }
   }
   return (
@@ -91,8 +101,19 @@ export default function NovaOs() {
       <Secao titulo="Descrição" />
       <Campo rotulo="O que o cliente pediu? *" value={descricao} onChangeText={(v) => { setDescricao(v); setErroDesc(null); }} erro={erroDesc ?? undefined} multiline testID="os-desc" />
       <Campo rotulo="Defeito informado" value={defeito} onChangeText={setDefeito} multiline />
+      {modEf === 'valor_fechado' && podeOrc ? <>
+        <Secao titulo="Orçamento (opcional)" />
+        <Texto muted>Você pode criar ou vincular um orçamento agora, ou seguir sem ele e criar depois.</Texto>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <Chip rotulo="Continuar sem orçamento" ativo={orcOpc === 'sem'} onPress={() => { setOrcOpc('sem'); setOrcVinc(null); }} testID="orc-sem" />
+          <Chip rotulo="Criar orçamento" ativo={orcOpc === 'criar'} onPress={() => { setOrcOpc('criar'); setOrcVinc(null); }} testID="orc-criar" />
+          <Chip rotulo="Vincular orçamento existente" ativo={orcOpc === 'vincular'} onPress={() => setOrcOpc('vincular')} testID="orc-vincular" />
+        </View>
+        {orcOpc === 'vincular' ? (!clienteAtual ? <Texto muted>Escolha o cliente para ver os orçamentos dele.</Texto> : !(livres.data ?? []).length ? <Texto muted>Este cliente não tem orçamento livre para vincular. Você pode continuar sem orçamento.</Texto> :
+          <Seletor rotulo="Orçamento do cliente" opcoes={(livres.data ?? []).map((o: any) => ({ id: o.id, rotulo: `Orçamento #${o.numero}`, sub: o.status }))} valor={orcVinc} onChange={setOrcVinc} placeholder="Escolher orçamento" testID="sel-orc-vinc" />) : null}
+      </> : null}
       {erro ? <Erro mensagem={erro} /> : null}
-      <Botao titulo="Abrir O.S." onPress={abrir} carregando={criar.isPending} />
+      <Botao titulo="Abrir O.S." testID="abrir-os" onPress={abrir} carregando={criar.isPending} />
     </Tela>
   );
 }

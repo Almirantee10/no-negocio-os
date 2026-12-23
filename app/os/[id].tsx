@@ -10,6 +10,7 @@ import { camposFaltantes, proximosStatus, ROTULO_CAMPO, ROTULO_STATUS, type Stat
 import { formatBRL, parseBRL, totalItens, ajusteFinal, type Item } from '../../src/lib/money';
 import { whatsappLink } from '../../src/lib/schemas/cliente';
 import { SeletorItens } from '../../src/components/SeletorItens';
+import { OrcamentoOs } from '../../src/components/OrcamentoOs';
 import { AntesDepois } from '../../src/components/FotosFase';
 import { Qualidade } from '../../src/components/Qualidade';
 import { AcompanhamentoCliente } from '../../src/components/AcompanhamentoCliente';
@@ -97,6 +98,7 @@ export default function OsDetalhe() {
       <Cabecalho titulo={`O.S. #${os.numero}`} direita={<MenuAcoes itens={pode('os.ver_todas') && pode('os.editar') ? [{ rotulo: 'Excluir O.S.', perigo: true, onPress: () => setExcluindo(true) }] : []} />} />
       <CabecalhoOs os={os} conta={conta as any} tipo={(data as any).tipo} endereco={(data as any).endereco ? [(data as any).endereco.logradouro, (data as any).endereco.numero, (data as any).endereco.bairro, [(data as any).endereco.cidade, (data as any).endereco.uf].filter(Boolean).join('/')].filter(Boolean).join(', ') : null} />
       {(os as any).tipo_negocio === 'interna' && os.status !== 'cancelada' ? <AcompanhamentoCliente os={os as any} /> : null}
+      {(os as any).tipo_negocio !== 'interna' && (os as any).modalidade === 'valor_fechado' && os.status !== 'cancelada' ? <OrcamentoOs os={os as any} editavel={!final} /> : null}
       {!final ? <>
         <ContaDoDocumento tabela="ordens_servico" id={os.id} atual={(os as any).dados_pagamento_id ?? null} />
         {msg ? <Sucesso mensagem={msg} /> : null}{erro ? <Erro mensagem={erro} /> : null}
