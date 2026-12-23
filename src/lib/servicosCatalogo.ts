@@ -1,10 +1,9 @@
 import { unidadesPermitidas } from './sugestoes';
-export type FormServico = { nome: string; categoria_id: string; descricao: string; tipos_ids: string[]; unidade: 'servico' | 'hora'; valor: string; custo: string; garantia: string };
+export type FormServico = { nome: string; categoria_id?: string; tipos_equipamento_ids: string[]; descricao: string; tipos_ids: string[]; unidade: 'servico' | 'hora'; valor: string; custo: string; garantia: string };
 const num = (s: string) => Number(String(s).trim().replace(/\./g, (m, o, t) => (t.includes(',') ? '' : m)).replace(',', '.'));
-export function validaServico(f: FormServico, tiposEmpresa: string[], existentes: { id?: string; nome: string; categoria_id: string }[], idAtual?: string): string | null {
+export function validaServico(f: FormServico, tiposEmpresa: string[], existentes: { id?: string; nome: string; categoria_id?: string | null }[], idAtual?: string): string | null {
   if (f.nome.trim().length < 2) return 'Informe o nome do serviço (mínimo 2 caracteres).';
-  if (!f.categoria_id) return 'Escolha a categoria.';
-  if (existentes.some((e) => e.id !== idAtual && e.categoria_id === f.categoria_id && e.nome.trim().toLowerCase() === f.nome.trim().toLowerCase())) return 'Já existe um serviço com esse nome nessa categoria.';
+  if (existentes.some((e) => e.id !== idAtual && e.nome.trim().toLowerCase() === f.nome.trim().toLowerCase())) return 'Já existe um serviço com esse nome.';
   const v = f.valor.trim() === '' ? 0 : num(f.valor); if (!Number.isFinite(v) || v < 0) return 'Valor padrão inválido.';
   if (f.custo.trim() !== '') { const c = num(f.custo); if (!Number.isFinite(c) || c < 0) return 'Custo estimado inválido.'; }
   const g = f.garantia.trim() === '' ? 0 : Number(f.garantia); if (!Number.isInteger(g) || g < 0 || g > 3650) return 'Garantia deve ser um número de dias entre 0 e 3650.';

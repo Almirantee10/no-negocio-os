@@ -16,10 +16,9 @@ async function selecionarSegmento(seg) {
 async function verificar(seg, rotulo) {
   const e = ESPERA[seg];
   await irInterno('/os/nova'); await page.getByTestId('sel-tipo').waitFor({ timeout: 15000 }); await page.waitForTimeout(800);
-  const t = await opcoes('sel-tipo'); const c = await opcoes('sel-categoria');
+  const t = await opcoes('sel-tipo');
   check(e.tipos.every((x) => t.includes(x)), `${rotulo}: tipos do segmento aparecem (${e.tipos[0]}…)`);
-  check(e.cats.every((x) => c.includes(x)), `${rotulo}: categorias do segmento aparecem (${e.cats[0]}…)`);
-  check(!e.nao.tipos.some((x) => t.includes(x)) && !e.nao.cats.some((x) => c.includes(x)), `${rotulo}: nada do segmento anterior aparece`);
+  check(!e.nao.tipos.some((x) => t.includes(x)), `${rotulo}: nada do segmento anterior aparece`);
 }
 try {
   await entrar(page); await page.getByText('Olá,').waitFor({ timeout: 20000 });

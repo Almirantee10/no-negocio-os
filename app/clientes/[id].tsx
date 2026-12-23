@@ -2,6 +2,7 @@ import { useSessao } from '../../src/lib/queries/sessao';
 import React, { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Linking, View } from 'react-native';
+import { EquipamentoClienteModal } from '../../src/components/EquipamentoClienteModal';
 import { useCliente, useSalvarEndereco, useSalvarEquipamento } from '../../src/lib/queries/clientes';
 import { equipamentoSchema, whatsappLink } from '../../src/lib/schemas/cliente';
 import { FormCliente } from '../../src/components/FormCliente';
@@ -48,17 +49,8 @@ export default function ClienteDetalhe() {
 
       <Titulo>Equipamentos</Titulo>
       {data.equipamentos.map((e: any) => <Cartao key={e.id}><Texto style={{ fontWeight: '700' }}>{e.nome}</Texto><Texto muted>{[e.marca, e.modelo, e.serie].filter(Boolean).join(' · ') || 'Sem detalhes'}</Texto></Cartao>)}
-      {novoEq ? (<>
-        <Campo rotulo="Nome do equipamento *" value={eq.nome} onChangeText={(v) => setEq({ ...eq, nome: v })} testID="eq-nome" />
-        <Campo rotulo="Categoria" value={eq.categoria} onChangeText={(v) => setEq({ ...eq, categoria: v })} />
-        <Campo rotulo="Marca" value={eq.marca} onChangeText={(v) => setEq({ ...eq, marca: v })} />
-        <Campo rotulo="Modelo" value={eq.modelo} onChangeText={(v) => setEq({ ...eq, modelo: v })} />
-        <Campo rotulo="Número de série" value={eq.serie} onChangeText={(v) => setEq({ ...eq, serie: v })} />
-        <Campo rotulo="Ano de fabricação" value={eq.ano_fabricacao} onChangeText={(v) => setEq({ ...eq, ano_fabricacao: v })} keyboardType="number-pad" />
-        <Campo rotulo="Local de instalação" value={eq.local_instalacao} onChangeText={(v) => setEq({ ...eq, local_instalacao: v })} />
-        {erroEq ? <Erro mensagem={erroEq} /> : null}
-        <Botao titulo="Salvar equipamento" onPress={addEq} carregando={salvarEq.isPending} />
-      </>) : <Botao titulo="+ Equipamento" variante="secundario" onPress={() => setNovoEq(true)} />}
+      <Botao titulo="+ Equipamento" variante="secundario" onPress={() => setNovoEq(true)} />
+      <EquipamentoClienteModal clienteId={id} aberto={novoEq} onFechar={() => setNovoEq(false)} onSalvo={() => setNovoEq(false)} />
 
       <Titulo>Endereços</Titulo>
       {data.enderecos.map((e: any) => <Cartao key={e.id}><Texto>{[e.rotulo, e.logradouro, e.numero, e.bairro, e.cidade].filter(Boolean).join(', ')}</Texto></Cartao>)}

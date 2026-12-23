@@ -25,7 +25,6 @@ export const ITENS_NAV: ItemNav[] = [
   { id: 'manutencao', nome: 'Manutenção preventiva', icone: 'repeat-outline', rota: '/manutencao', categoria: 'Gestão' },
 
   { id: 'tipos', nome: 'Tipos de atendimento', icone: 'pricetags-outline', rota: '/cadastros/tipos', categoria: 'Cadastros', perm: 'config.editar' },
-  { id: 'categorias', nome: 'Categorias de serviço', icone: 'albums-outline', rota: '/cadastros/tipos?aba=categorias', categoria: 'Cadastros', perm: 'config.editar' },
   { id: 'servicos-cat', nome: 'Serviços específicos', icone: 'construct-outline', rota: '/cadastros/servicos', categoria: 'Cadastros', perm: 'catalogo.gerenciar' },
   { id: 'fornecedores', nome: 'Fornecedores', icone: 'business-outline', rota: '/cadastros/fornecedores', categoria: 'Cadastros', perm: 'catalogo.gerenciar' },
   { id: 'tipos-equip', nome: 'Tipos de equipamento', icone: 'hardware-chip-outline', rota: '/cadastros/equipamentos', categoria: 'Cadastros', perm: 'config.editar', segmentos: ['interna'] },

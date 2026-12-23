@@ -12,8 +12,7 @@ try {
   check(await page.getByTestId('srv-Calibração de pulverizador').count() === 0, 'serviços de agro não aparecem para quem não escolheu agro');
   // 2) duplicado recusado
   await page.getByTestId('srv-novo').click(); await page.getByTestId('srv-nome').fill('Troca de tela');
-  await page.getByTestId('srv-categoria').click(); await page.getByLabel('Pesquisar').fill('Celulares'); await page.getByTestId('seletor-painel').getByRole('button', { name: 'Celulares', exact: true }).click();
-  await page.getByTestId('srv-salvar').click(); check(await page.getByText('Já existe um serviço com esse nome nessa categoria').isVisible(), 'serviço duplicado na categoria é recusado');
+  await page.getByTestId('srv-salvar').click(); check(await page.getByText('Já existe um serviço com esse nome').isVisible(), 'serviço duplicado na categoria é recusado');
   // 3) novo serviço + valor/garantia
   await page.getByTestId('srv-nome').fill('E2E Alto-falante ' + SUF + ''); await page.getByTestId('srv-valor').fill('120,50'); await page.getByTestId('srv-garantia').fill('45');
   await page.getByTestId('srv-salvar').click(); await page.getByText('Serviço salvo.').waitFor({ timeout: 15000 }); check(true, 'novo serviço salvo');
@@ -25,12 +24,9 @@ try {
   // 5) O.S.: ordem tipo -> categoria -> serviço, filtros e preenchimento
   await page.goto(BASE + '/os/nova'); await page.getByTestId('sel-tipo').waitFor({ timeout: 20000 });
   const lt = await opcoes('sel-tipo'); check(lt.includes('Instalação') && lt.includes('Visita técnica') && !lt.includes('Reparo'), 'O.S. urbana vê só os tipos do urbano'); await page.getByLabel('Fechar painel').click(); await page.getByTestId('seletor-painel').waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
-  const lu = await opcoes('sel-categoria'); check(lu.includes('Ar-condicionado') && !lu.includes('Celulares') && !lu.includes('Plantio'), 'O.S. urbana não mistura categorias de outros segmentos'); await page.getByLabel('Fechar painel').click(); await page.getByTestId('seletor-painel').waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
   await escolher('os-tipo-negocio', 'Assistência técnica interna');
   const li = await opcoes('sel-tipo'); check(li.includes('Reparo') && !li.includes('Vistoria') && !li.includes('Retorno técnico'), 'trocar para assistência mostra os tipos da assistência'); await page.getByLabel('Fechar painel').click(); await page.getByTestId('seletor-painel').waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
-  const lc = await opcoes('sel-categoria'); check(lc.includes('Celulares') && !lc.includes('Plantio') && !lc.includes('Ar-condicionado'), 'categorias só do segmento da O.S.'); await page.getByLabel('Fechar painel').click(); await page.getByTestId('seletor-painel').waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
-  await escolher('sel-categoria', 'Celulares');
-  const ls = await opcoes('sel-servico'); check(ls.includes('Troca de tela') && !ls.includes('Troca de disjuntor'), 'serviços filtrados pela categoria escolhida'); await page.getByLabel('Fechar painel').click(); await page.getByTestId('seletor-painel').waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+  const ls = await opcoes('sel-servico'); check(ls.includes('Troca de tela'), 'serviços do catálogo disponíveis na O.S.'); await page.getByLabel('Fechar painel').click(); await page.getByTestId('seletor-painel').waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
   await escolher('sel-servico', 'Troca de tela');
   check((await page.getByTestId('os-desc').inputValue()) === 'Troca de tela', 'serviço preenche a descrição');
   // 6) cadastro rápido de tipo sem perder o formulário

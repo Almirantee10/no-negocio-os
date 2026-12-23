@@ -16,9 +16,10 @@ try {
   await page.getByText('E2E João Silva').first().waitFor({ timeout: 15000 });
   check(true, 'cliente salvo e detalhe aberto');
   await page.getByRole('button', { name: '+ Equipamento' }).click();
-  await page.getByLabel('Nome do equipamento *').fill('Split 12000 BTU');
-  await page.getByLabel('Marca').fill('LG');
-  await page.getByRole('button', { name: 'Salvar equipamento' }).click();
+  await page.getByTestId('neq-categoria').click(); await page.getByText('Eletrodomésticos', { exact: true }).last().click();
+  await page.getByTestId('neq-tipo').click(); await page.getByText('Ar-condicionado', { exact: true }).last().click();
+  await page.getByTestId('neq-ident').fill('Split 12000 BTU');
+  await page.getByTestId('neq-salvar').click();
   await page.getByText('Split 12000 BTU').waitFor({ timeout: 15000 });
   check(true, 'equipamento salvo');
   // duplicado

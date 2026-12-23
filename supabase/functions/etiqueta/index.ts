@@ -29,21 +29,27 @@ Deno.serve(async (req) => {
   const base = /^https?:\/\/[A-Za-z0-9.\-]+(:\d+)?$/.test(b.base ?? '') ? b.base! : null;
   const conteudo = base ? `${base}/os/${o.id}` : `${r.protocolo}`;
   const pdf = await PDFDocument.create(); const font = await pdf.embedFont(StandardFonts.Helvetica); const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
-  const W = 227, H = 142; const pg = pdf.addPage([W, H]);
-  const q: any = QRCode.create(conteudo, { errorCorrectionLevel: 'M' }); const n = q.modules.size; const lado = 104; const k = lado / (n + 4); const x0 = 8, y0 = (H - lado) / 2;
-  for (let rr = 0; rr < n; rr++) for (let c = 0; c < n; c++) if (q.modules.get(rr, c)) pg.drawRectangle({ x: x0 + (c + 2) * k, y: y0 + lado - (rr + 3) * k, width: k + 0.15, height: k + 0.15, color: rgb(0, 0, 0) });
-  const tx = x0 + lado + 6, max = W - tx - 6;
-  const linha = (t: string, y: number, s: number, f = font) => { let txt = seguro(t); while (txt.length > 1 && f.widthOfTextAtSize(txt, s) > max) txt = txt.slice(0, -1); pg.drawText(txt, { x: tx, y, size: s, font: f }); };
+  const W = 227, H = 142;
   const nomeCli = String((o as any).clientes?.nome ?? '').trim().split(/\s+/); const cli = nomeCli.length > 1 ? `${nomeCli[0]} ${nomeCli[nomeCli.length - 1][0]}.` : nomeCli[0] ?? '';
   const eq: any = (o as any).equipamentos;
-  linha(emp?.nome_comercial || emp?.nome || '', H - 20, 8, bold);
-  linha(r.protocolo, H - 40, 11, bold);
-  linha(`O.S. #${o.numero}`, H - 56, 10, bold);
-  linha(cli, H - 72, 9);
-  linha(r.tipo_equipamento ?? '', H - 86, 9);
-  if (eq) linha(`${eq.marca ?? ''} ${eq.modelo ?? ''}`.trim() || eq.nome, H - 99, 8);
-  linha(`Entrada ${data(r.recebido_em)}`, H - 113, 8);
-  linha('Escaneie para abrir a O.S.', H - 128, 6.5);
+  const { data: extras } = await user.from('os_equipamentos_extra').select('tipo_equipamento,marca,modelo,ordem').eq('os_id', o.id).order('ordem');
+  // Uma etiqueta por equipamento: o principal e os adicionais da mesma O.S. (mesmo protocolo e mesmo QR).
+  const lista = [{ tipo: r.tipo_equipamento ?? '', mm: eq ? (`${eq.marca ?? ''} ${eq.modelo ?? ''}`.trim() || eq.nome) : '' }, ...(extras ?? []).map((x: any) => ({ tipo: x.tipo_equipamento ?? '', mm: `${x.marca ?? ''} ${x.modelo ?? ''}`.trim() }))];
+  lista.forEach((it, idx) => {
+    const pg = pdf.addPage([W, H]);
+    const q: any = QRCode.create(conteudo, { errorCorrectionLevel: 'M' }); const n = q.modules.size; const lado = 104; const k = lado / (n + 4); const x0 = 8, y0 = (H - lado) / 2;
+    for (let rr = 0; rr < n; rr++) for (let c = 0; c < n; c++) if (q.modules.get(rr, c)) pg.drawRectangle({ x: x0 + (c + 2) * k, y: y0 + lado - (rr + 3) * k, width: k + 0.15, height: k + 0.15, color: rgb(0, 0, 0) });
+    const tx = x0 + lado + 6, max = W - tx - 6;
+    const linha = (t: string, y: number, sz: number, f = font) => { let txt = seguro(t); while (txt.length > 1 && f.widthOfTextAtSize(txt, sz) > max) txt = txt.slice(0, -1); pg.drawText(txt, { x: tx, y, size: sz, font: f }); };
+    linha(emp?.nome_comercial || emp?.nome || '', H - 20, 8, bold);
+    linha(r.protocolo, H - 40, 11, bold);
+    linha(lista.length > 1 ? `O.S. #${o.numero} - Equip. ${idx + 1}/${lista.length}` : `O.S. #${o.numero}`, H - 56, lista.length > 1 ? 8.5 : 10, bold);
+    linha(cli, H - 72, 9);
+    linha(it.tipo, H - 86, 9);
+    if (it.mm) linha(it.mm, H - 99, 8);
+    linha(`Entrada ${data(r.recebido_em)}`, H - 113, 8);
+    linha('Escaneie para abrir a O.S.', H - 128, 6.5);
+  });
   const bytes = await pdf.save();
 
   const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });

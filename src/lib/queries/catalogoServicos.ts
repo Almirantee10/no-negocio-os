@@ -8,7 +8,7 @@ const vale = (g: string[] | null | undefined, ativos: string[]) => !g || g.lengt
 
 export type TipoAt = { id: string; nome: string; ativo: boolean; ordem: number; segmentos: string[] };
 export type CategoriaSv = { id: string; nome: string; ativo: boolean; ordem: number; segmentos: string[] };
-export type ServicoCat = { id: string; categoria_id: string; nome: string; descricao: string | null; tipos_ids: string[]; unidade: 'servico' | 'hora'; valor_padrao: number; custo_estimado: number | null; garantia_dias: number; segmentos: string[]; ativo: boolean; ordem: number };
+export type ServicoCat = { id: string; categoria_id: string | null; tipos_equipamento_ids: string[]; nome: string; descricao: string | null; tipos_ids: string[]; unidade: 'servico' | 'hora'; valor_padrao: number; custo_estimado: number | null; garantia_dias: number; segmentos: string[]; ativo: boolean; ordem: number };
 
 export function useEstruturaCatalogo() {
   const { empresa } = useSessao();
@@ -70,7 +70,7 @@ export function useProvisionar() {
 export function useSalvarServicoCat() {
   const { empresa } = useSessao(); const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (s: Partial<ServicoCat> & { nome: string; categoria_id: string }) => {
+    mutationFn: async (s: Partial<ServicoCat> & { nome: string }) => {
       const { error } = await supabase.from('servicos_catalogo').upsert({ ...s, empresa_id: empresa!.id }, { onConflict: 'id' });
       if (error) throw new Error(error.code === '23505' ? 'Já existe um serviço com esse nome nessa categoria.' : error.message.includes('hora') ? 'Cobrança por hora não está disponível neste tipo de negócio.' : 'Não foi possível salvar o serviço.');
     },
