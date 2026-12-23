@@ -251,11 +251,8 @@ export function FluxoAtendimento(p: Props) {
     <EquipeTempos os={os} tempos={tempos} nome={nomeTec} euId={session?.user.id} valorHora={vHora != null ? Number(vHora) : null} mut={m} />
     <Cartao testID="cobranca-horas">
       <Texto style={{ fontWeight: '800' }}>Cobrança automática</Texto>
-      {os.orcamento_id ? <Texto muted>Esta O.S. veio de um orçamento: os valores aprovados só mudam se você ligar a cobrança abaixo.</Texto> : null}
+      {os.orcamento_id ? <Texto muted>Esta O.S. veio de um orçamento: os valores aprovados são mantidos.</Texto> : null}
       <CampoUnitario rotulo="Valor padrão da hora técnica desta O.S. (R$)" salvo={vHora != null ? Number(vHora) : null} testID="valor-hora-topico" onSalvar={(x) => m.configKm.mutate({ id: os.id, valor_hora: x })} />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        <Chip rotulo={cobrarHora ? '✔ Cobrar por hora trabalhada' : 'Não cobrar por hora'} ativo={cobrarHora} onPress={editavelOs ? () => m.configKm.mutate({ id: os.id, cobrar_hora: !cobrarHora }) : undefined} />
-      </View>
     </Cartao>
     {(os.encerrado_em && os.modo_horas === 'automatico') ? <ResumoHoras /> : null}
     {editandoHoras ? <EditorHoras os={os} pausas={pausas} modoInicial={os.modo_horas === 'sem' ? 'automatico' : os.modo_horas} onFeito={() => setEditandoHoras(false)} onCancelar={() => setEditandoHoras(false)} /> : null}
@@ -293,11 +290,8 @@ export function FluxoAtendimento(p: Props) {
         <Campo rotulo="Deslocamento (min)" value={campos.deslocamento_min} onChangeText={(v) => editar({ deslocamento_min: v })} keyboardType="number-pad" />
         <Cartao testID="cobranca-km">
           <Texto style={{ fontWeight: '800' }}>Cobrança automática</Texto>
-          {os.orcamento_id ? <Texto muted>Esta O.S. veio de um orçamento: os valores aprovados só mudam se você ligar a cobrança abaixo.</Texto> : null}
+          {os.orcamento_id ? <Texto muted>Esta O.S. veio de um orçamento: os valores aprovados são mantidos.</Texto> : null}
           <CampoUnitario rotulo="Valor padrão por km desta O.S. (R$)" salvo={vKm != null ? Number(vKm) : null} testID="valor-km" onSalvar={(x) => m.configKm.mutate({ id: os.id, valor_km: x })} />
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            <Chip rotulo={cobrarKm ? '✔ Cobrar deslocamento por km' : 'Não cobrar deslocamento'} ativo={cobrarKm} onPress={editavelOs ? () => m.configKm.mutate({ id: os.id, cobrar_km: !cobrarKm }) : undefined} />
-          </View>
         </Cartao>
       </>;
       case 'horas': if (horasNovo) return novoHoras; return <>
