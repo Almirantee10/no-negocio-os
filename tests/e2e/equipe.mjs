@@ -28,8 +28,8 @@ try {
   await page.goto(BASE + '/'); await page.getByRole('button', { name: 'Gestão do negócio' }).click();
   await page.getByTestId('tab-mais').click(); await page.getByText('Minha equipe').first().waitFor({ timeout: 10000 }); check(true, 'menu Gestão mostra Minha equipe');
   await page.getByText('Minha equipe').first().click();
-  await page.getByText(/Usuários adicionais:/).waitFor({ timeout: 15000 });
-  const txt = await page.getByTestId('vagas-texto').innerText(); check(/0 de 3/.test(txt) && /3 vagas livres/.test(txt), 'PRO: 3 vagas adicionais livres; administrador não consome vaga (' + txt + ')');
+  await page.getByText(/usuários utilizados/).waitFor({ timeout: 15000 });
+  const txt = await page.getByTestId('vagas-texto').innerText(); check(/1 de 4 usuários utilizados/.test(txt) && /3 vagas livres/.test(txt), 'PRO: 1 de 4 usuários (proprietário conta no total) (' + txt + ')');
   await page.getByText(/Carlos E2E \(você\)/).first().waitFor(); check(true, 'administrador listado como profissional');
   await page.getByText('Produtividade', { exact: true }).waitFor(); await page.getByTestId('prod-Carlos E2E').waitFor({ timeout: 10000 }); check(true, 'administrador na comparação de produtividade');
 

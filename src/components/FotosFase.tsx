@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Image, Modal, Pressable, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { urlAssinada, useOsMutations } from '../lib/queries/os';
+import { urlAssinada, useOsMutations, useFotosUso, msgLimiteFotos } from '../lib/queries/os';
+import { useRouter } from 'expo-router';
 import { Botao, Campo, Erro, Texto } from './ui';
 
 type Midia = { id: string; path: string; fase: string; tipo: string; legenda: string | null; criado_em: string };
@@ -39,7 +40,7 @@ function Salva({ m, editavel, onAmpliar }: { m: Midia; editavel: boolean; onAmpl
 // Área de fotos de uma fase (antes/depois): captura câmera/galeria, várias fotos, descrição individual,
 // pré-visualização/ampliação/exclusão ANTES de confirmar, e identificação automática da fase.
 export function FotosFase({ osId, fase, midias, editavel }: { osId: string; fase: 'antes' | 'depois' | 'outro'; midias: Midia[]; editavel: boolean }) {
-  const { midia } = useOsMutations(); const [pend, setPend] = useState<Pendente[]>([]); const [erro, setErro] = useState<string | null>(null);
+  const { midia } = useOsMutations(); const router = useRouter(); const uso = useFotosUso(osId).data; const cheio = !!uso && uso.usadas >= uso.limite; const [pend, setPend] = useState<Pendente[]>([]); const [erro, setErro] = useState<string | null>(null);
   const [zoom, setZoom] = useState<string | null>(null); const [enviando, setEnviando] = useState(false);
   const rotulo = fase === 'antes' ? 'Antes do serviço' : fase === 'outro' ? 'Durante o serviço' : 'Depois do serviço';
   const salvas = midias.filter((m) => m.fase === fase && m.tipo === 'foto');
@@ -64,7 +65,9 @@ export function FotosFase({ osId, fase, midias, editavel }: { osId: string; fase
   return (
     <View style={{ gap: 10 }} testID={`fotos-${fase}`}>
       <Texto style={{ fontWeight: '700' }}>{rotulo}</Texto>
-      {editavel ? <View style={{ flexDirection: 'row', gap: 8 }}>
+      {uso ? <Texto muted testID={`fotos-uso-${fase}`}>Fotos desta O.S.: {uso.usadas} de {uso.limite}</Texto> : null}
+      {cheio ? <View testID="fotos-limite" style={{ gap: 6 }}><Erro mensagem={msgLimiteFotos(uso!.limite, uso!.plano)} />{uso!.plano === 'pro' ? <Botao titulo="Conhecer o plano MASTER" variante="secundario" onPress={() => router.push('/assinatura')} style={{ minHeight: 44 }} testID="fotos-ver-master" /> : null}</View> : null}
+      {editavel && !cheio ? <View style={{ flexDirection: 'row', gap: 8 }}>
         <Botao titulo={`Tirar foto (${fase})`} icone="camera-outline" variante="secundario" onPress={() => adicionar(true)} carregando={enviando} style={{ flex: 1 }} testID={`foto-camera-${fase}`} />
         <Botao titulo={`Galeria (${fase})`} icone="images-outline" variante="secundario" onPress={() => adicionar(false)} carregando={enviando} style={{ flex: 1 }} testID={`foto-galeria-${fase}`} />
       </View> : null}

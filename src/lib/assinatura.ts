@@ -3,7 +3,7 @@ export type StatusAssin = 'em_teste' | 'teste_expirado' | 'aguardando_pagamento'
 export type EstadoAssin = {
   status: StatusAssin; status_gravado?: string; acesso: 'total' | 'leitura'; trial_inicio?: string | null; trial_fim?: string | null; dias_restantes?: number | null; fim?: string | null;
   proximo_vencimento?: string | null; acesso_ate?: string | null; periodo_fim?: string | null; contratada_em?: string | null; forma_pagamento?: string | null;
-  tolerancia_dias?: number; desconto_pct?: number; cancelamento_solicitado_em?: string | null; preco_final?: number; plano?: { nome: string; preco_mensal: number; max_usuarios: number };
+  tolerancia_dias?: number; desconto_pct?: number; cancelamento_solicitado_em?: string | null; preco_final?: number; plano?: { codigo?: string; nome: string; preco_mensal: number; max_usuarios: number; max_fotos_os?: number };
 };
 export const ROTULO_STATUS: Record<StatusAssin, string> = {
   em_teste: 'Em teste gratuito', teste_expirado: 'Teste expirado', aguardando_pagamento: 'Aguardando pagamento', ativa: 'Ativa', vencida: 'Pagamento vencido',

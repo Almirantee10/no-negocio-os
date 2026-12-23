@@ -42,6 +42,19 @@ export function useAjustesFin(osId?: string) {
   } });
 }
 
+
+export type FotosUso = { usadas: number; limite: number; plano: string | null };
+export const msgLimiteFotos = (limite: number, plano?: string | null) => `Limite de ${limite} fotos por O.S. atingido${plano === 'pro' ? ' no plano PRO. Contrate o plano MASTER para até 20 fotos por O.S.' : '.'} Remova uma foto para anexar outra.`;
+export function useFotosUso(osId?: string) {
+  return useQuery({ queryKey: ['os-fotos-uso', osId], enabled: !!osId, queryFn: async () => {
+    const { data, error } = await supabase.rpc('os_fotos_uso', { p_os: osId! }); if (error) throw error; const r = (data ?? [])[0]; return (r ?? null) as FotosUso | null;
+  } });
+}
+async function conferirLimiteFotos(os: string) {
+  const { data } = await supabase.rpc('os_fotos_uso', { p_os: os }); const r = (data ?? [])[0] as FotosUso | undefined;
+  if (r && r.usadas >= r.limite) throw new Error(msgLimiteFotos(r.limite, r.plano));
+}
+
 export function useOs(id?: string) {
   const { pode } = useSessao();
   return useQuery({
@@ -90,7 +103,7 @@ export function useTiposECategorias() {
 
 export function useOsMutations() {
   const { empresa, session } = useSessao(); const qc = useQueryClient();
-  const inval = () => { void qc.invalidateQueries({ queryKey: ['os'] }); void qc.invalidateQueries({ queryKey: ['timer-ativo'] }); void qc.invalidateQueries({ queryKey: ['dashboard'] }); void qc.invalidateQueries({ queryKey: ['financeiro'] }); };
+  const inval = () => { void qc.invalidateQueries({ queryKey: ['os-fotos-uso'] }); void qc.invalidateQueries({ queryKey: ['os'] }); void qc.invalidateQueries({ queryKey: ['timer-ativo'] }); void qc.invalidateQueries({ queryKey: ['dashboard'] }); void qc.invalidateQueries({ queryKey: ['financeiro'] }); };
   return {
     criar: useMutation({
       mutationFn: async (v: Partial<Os> & { cliente_id: string }) => {
@@ -126,14 +139,16 @@ export function useOsMutations() {
       }, onSuccess: inval }),
     midia: useMutation({
       mutationFn: async ({ os, uri, tipo, fase, mime, legenda }: { os: string; uri: string; tipo: 'foto' | 'audio' | 'video'; fase: 'antes' | 'depois' | 'outro'; mime: string; legenda?: string }) => {
+        if (tipo === 'foto') await conferirLimiteFotos(os);
         const buf = await (await fetch(uri)).arrayBuffer();
         const ext = mime.split('/')[1]?.split(';')[0] ?? 'bin'; const path = `${empresa!.id}/${os}/${uuid()}.${ext}`;
         const up = await supabase.storage.from('midias').upload(path, buf, { contentType: mime }); if (up.error) throw new Error('Falha ao enviar o arquivo.');
-        const { error } = await supabase.from('os_midias').insert({ empresa_id: empresa!.id, os_id: os, tipo, fase, path, legenda: legenda?.trim() || null }); if (error) throw new Error('Arquivo enviado, mas não foi vinculado à O.S.');
+        const { error } = await supabase.from('os_midias').insert({ empresa_id: empresa!.id, os_id: os, tipo, fase, path, legenda: legenda?.trim() || null });
+        if (error) { await supabase.storage.from('midias').remove([path]); throw new Error(/LOS81/.test(error.message) ? error.message.replace(/^.*LOS81: ?/, '') : 'Não foi possível vincular o arquivo à O.S.'); }
       }, onSuccess: inval }),
     fotoPainel: useMutation({
       mutationFn: async ({ os, uri, mime }: { os: string; uri: string; mime: string }) => {
-        const buf = await (await fetch(uri)).arrayBuffer(); const ext = mime.split('/')[1]?.split(';')[0] ?? 'jpg'; const path = `${empresa!.id}/${os}/${uuid()}.${ext}`;
+        await conferirLimiteFotos(os); const buf = await (await fetch(uri)).arrayBuffer(); const ext = mime.split('/')[1]?.split(';')[0] ?? 'jpg'; const path = `${empresa!.id}/${os}/${uuid()}.${ext}`;
         const up = await supabase.storage.from('midias').upload(path, buf, { contentType: mime }); if (up.error) throw new Error('Falha ao enviar a foto do painel.');
         return path;
       } }),

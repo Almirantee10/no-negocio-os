@@ -7,21 +7,20 @@ import { useAssinaturaEstado } from '../src/lib/queries/assinatura';
 import { chamarAssinatura } from '../src/lib/assinaturaApi';
 import { FORMAS, ROTULO_FORMA, ROTULO_STATUS, avisoTeste } from '../src/lib/assinatura';
 import { formatBRL } from '../src/lib/money';
+import { PlanosCards, usePlanosPublicos } from '../src/components/PlanosCards';
 import { Botao, Cabecalho, Campo, Cartao, Carregando, Chip, Erro, Sucesso, Tela, Texto, Titulo } from '../src/components/ui';
 
 const dBR = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '—');
-const RECURSOS = ['7 dias de teste grátis', 'Ordens de serviço ilimitadas', 'Orçamentos ilimitados', 'Acesso a todas as funcionalidades do segmento', 'Gestão financeira completa', 'Até 4 usuários, incluindo o proprietário',
-  'Personalização de documentos e logotipo', 'Orçamentos e assinaturas digitais', 'Gestão de clientes e equipamentos', 'Estoque e relatórios', 'Acesso pelo celular e computador'];
 const STATUS_PAG: Record<string, string> = { pendente: 'Pendente', confirmado: 'Pago', vencido: 'Vencido', estornado: 'Estornado', cancelado: 'Cancelado' };
 
 // Minha assinatura: situação, cobrança (Asaas), histórico, forma de pagamento e cancelamento.
 export default function Assinatura() {
   const { empresa, papel } = useSessao() as any; const qc = useQueryClient(); const est = useAssinaturaEstado();
-  const dono = papel === 'proprietario';
+  const dono = papel === 'proprietario'; const planosQ = usePlanosPublicos();
   const pag = useQuery({ queryKey: ['assin-pagamentos', empresa?.id], enabled: !!empresa, queryFn: async () => {
     const { data, error } = await supabase.from('assinatura_pagamentos').select('*').eq('empresa_id', empresa.id).order('criado_em', { ascending: false }).limit(50);
     if (error) throw new Error('falha'); return (data ?? []) as any[]; } });
-  const [forma, setForma] = useState<string>('PIX'); const [cupom, setCupom] = useState(''); const [ocupado, setOcupado] = useState(false);
+  const [forma, setForma] = useState<string>('PIX'); const [planoSel, setPlanoSel] = useState<string | null>(null); const [cupom, setCupom] = useState(''); const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null); const [ok, setOk] = useState<string | null>(null); const [confirmaCancel, setConfirmaCancel] = useState(false);
   const atualizar = () => { void qc.invalidateQueries({ queryKey: ['assinatura-estado'] }); void qc.invalidateQueries({ queryKey: ['assin-pagamentos'] }); };
 
@@ -29,13 +28,14 @@ export default function Assinatura() {
     setErro(null); setOk(null); setOcupado(true);
     try { const m = await fn(); if (m) setOk(m); atualizar(); } catch (e: any) { setErro(e.message ?? 'Não foi possível concluir.'); } finally { setOcupado(false); }
   }
-  const assinar = () => executar(async () => { const r = await chamarAssinatura({ acao: 'criar', forma, cupom: cupom.trim() || undefined }); if (r.url) { void Linking.openURL(r.url); return 'Cobrança gerada. Abrimos a página de pagamento; o acesso é liberado assim que o pagamento for confirmado.'; } return 'Cobrança gerada.'; });
+  const assinar = () => executar(async () => { const r = await chamarAssinatura({ acao: 'criar', forma, cupom: cupom.trim() || undefined, plano: planoSel ?? est.data?.plano?.codigo ?? 'pro' }); if (r.url) { void Linking.openURL(r.url); return 'Cobrança gerada. Abrimos a página de pagamento; o acesso é liberado assim que o pagamento for confirmado.'; } return 'Cobrança gerada.'; });
+  const trocar = (codigo: string) => executar(async () => { await chamarAssinatura({ acao: 'mudar_plano', plano: codigo }); setPlanoSel(null); return `Plano alterado para ${codigo === 'master' ? 'MASTER' : 'PRO'}. O novo valor vale a partir da próxima cobrança.`; });
   const alterar = () => executar(async () => { await chamarAssinatura({ acao: 'alterar_forma', forma }); return 'Forma de pagamento alterada.'; });
   const cancelar = () => executar(async () => { const r = await chamarAssinatura({ acao: 'cancelar' }); setConfirmaCancel(false); return r.acesso_ate ? `Assinatura cancelada. Você mantém o acesso completo até ${dBR(r.acesso_ate)}.` : 'Assinatura cancelada.'; });
 
   if (est.isLoading) return <Tela><Cabecalho titulo="Minha assinatura" /><Carregando /></Tela>;
   if (est.error || !est.data) return <Tela><Cabecalho titulo="Minha assinatura" /><Erro mensagem="Não foi possível carregar a assinatura." onTentar={() => est.refetch()} /></Tela>;
-  const e = est.data; const preco = Number(e.preco_final ?? e.plano?.preco_mensal ?? 0); const contratada = e.status === 'ativa' || (e.status === 'vencida' && !!e.contratada_em);
+  const e = est.data; const preco = Number(e.preco_final ?? e.plano?.preco_mensal ?? 0); const precoSel = planoSel && planoSel !== e.plano?.codigo ? Number(planosQ.data?.find((p) => p.codigo === planoSel)?.preco_mensal ?? preco) : preco; const contratada = e.status === 'ativa' || (e.status === 'vencida' && !!e.contratada_em);
   const podeAssinar = dono && !['ativa'].includes(e.status) && !(e.status === 'cancelada' && e.acesso === 'total') && !['cortesia', 'liberada_manual', 'suspensa'].includes(e.status);
   const teste = avisoTeste(e);
 
@@ -59,9 +59,10 @@ export default function Assinatura() {
 
       {podeAssinar ? (
         <Cartao testID="assinar-card">
-          <Titulo>NO NEGÓCIO O.S. PRO</Titulo>
-          <Texto style={{ fontSize: 32, fontWeight: '800' }} testID="assinar-preco">{formatBRL(preco)} <Texto muted>/ mês</Texto></Texto>
-          {RECURSOS.map((r) => <Texto key={r}>✓ {r}</Texto>)}
+          <Titulo>Escolha seu plano</Titulo>
+          <PlanosCards selecionado={planoSel ?? e.plano?.codigo ?? 'pro'} onSelecionar={setPlanoSel} atual={e.plano?.codigo} />
+          <Texto muted>Plano selecionado</Texto>
+          <Texto style={{ fontSize: 32, fontWeight: '800' }} testID="assinar-preco">{formatBRL(precoSel)} <Texto muted>/ mês</Texto></Texto>
           <Texto muted>Forma de pagamento</Texto>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{FORMAS.map((f) => <Chip key={f.id} rotulo={f.rotulo} ativo={forma === f.id} onPress={() => setForma(f.id)} testID={`forma-${f.id}`} />)}</View>
           <Campo rotulo="Cupom (opcional)" value={cupom} onChangeText={setCupom} autoCapitalize="characters" testID="assinar-cupom" />
@@ -72,6 +73,14 @@ export default function Assinatura() {
       ) : null}
       {!podeAssinar && (erro || ok) ? <>{erro ? <Erro mensagem={erro} /> : null}{ok ? <Sucesso mensagem={ok} /> : null}</> : null}
       {!dono ? <Texto muted>Somente o proprietário da empresa contrata ou altera a assinatura.</Texto> : null}
+
+      {dono && contratada ? (
+        <Cartao testID="trocar-plano">
+          <Titulo>{e.plano?.codigo === 'master' ? 'Plano MASTER' : 'Precisa de mais capacidade?'}</Titulo>
+          <Texto muted>{e.plano?.codigo === 'master' ? 'Você pode voltar ao PRO se a equipe tiver até 4 usuários ativos.' : 'O MASTER tem até 11 usuários e 20 fotos por O.S., com as mesmas funcionalidades.'}</Texto>
+          <PlanosCards atual={e.plano?.codigo} />
+          <Botao titulo={e.plano?.codigo === 'master' ? 'Mudar para o PRO' : 'Contratar o MASTER'} variante="secundario" onPress={() => trocar(e.plano?.codigo === 'master' ? 'pro' : 'master')} carregando={ocupado} testID="trocar-plano-btn" />
+        </Cartao>) : null}
 
       {dono && contratada ? (
         <Cartao>

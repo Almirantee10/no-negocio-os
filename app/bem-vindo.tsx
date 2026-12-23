@@ -1,3 +1,4 @@
+import { PlanosCards } from '../src/components/PlanosCards';
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Link, router } from 'expo-router';
@@ -34,6 +35,8 @@ export default function BemVindo() {
               : <View accessibilityRole="text" testID="em-breve" style={{ minHeight: 52, borderRadius: 12, backgroundColor: t.border, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: t.muted, fontWeight: '800', fontSize: 16 }}>Em breve</Text></View>}
           </View>))}
       </Grade>
+      <View style={{ gap: 6, marginTop: 14 }}><Text style={{ color: t.fg, fontSize: 22, fontWeight: '800' }} accessibilityRole="header">Planos</Text><Texto muted>As mesmas funcionalidades nos dois planos. Muda só a capacidade de usuários e de fotos por O.S.</Texto></View>
+      <PlanosCards />
       <Texto muted>Você pode mudar o segmento depois, em Meu negócio. A cobrança é só a assinatura da plataforma: não cobramos taxas sobre os seus serviços.</Texto>
     </Tela>
   );

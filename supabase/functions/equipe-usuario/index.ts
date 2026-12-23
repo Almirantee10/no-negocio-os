@@ -26,7 +26,6 @@ Deno.serve(async (req) => {
     else { const { data: pp } = await adm.from('permissoes_papel').select('chave').eq('papel', eu.papel).eq('chave', 'equipe.gerenciar'); pode = !!pp?.length; }
   }
   if (!pode) return json({ erro: 'Você não tem permissão para gerenciar usuários.' }, 403);
-  const dono = eu.papel === 'proprietario';
   // Conta sem assinatura ativa (modo somente leitura): não cria nem altera usuários.
   const { data: acesso } = await adm.rpc('assinatura_acesso_servidor', { p_empresa: empresa });
   if (acesso === 'leitura') return json({ erro: 'LOS80: Sua assinatura não está ativa. Assine o plano para continuar utilizando esta funcionalidade.' }, 403);
@@ -40,13 +39,12 @@ Deno.serve(async (req) => {
     if (!/^[a-z0-9._-]{3,30}$/.test(login)) return json({ erro: 'Login deve ter de 3 a 30 caracteres: letras minúsculas, números, ponto, hífen ou sublinhado.' }, 400);
     if (!senhaOk(senha)) return json({ erro: 'A senha inicial deve ter pelo menos 8 caracteres, com letras e números.' }, 400);
     if (!['administrador', 'tecnico', 'admin_tecnico'].includes(perfil)) return json({ erro: 'Perfil inválido.' }, 400);
-    if (perfil !== 'tecnico' && !dono) return json({ erro: 'Somente o proprietário cria usuários administradores.' }, 403);
     const contato = String(b.email_contato ?? '').trim().toLowerCase();
     if (contato && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contato)) return json({ erro: 'E-mail inválido.' }, 400);
 
     const { data: vagas } = await quem.rpc('equipe_vagas', { p_empresa: empresa });
     const v = Array.isArray(vagas) ? vagas[0] : vagas;
-    if (!v || v.restantes < 1) return json({ erro: `Limite do plano atingido (${v?.limite ?? 0} usuário(s) adicional(is)). Desative um usuário ou mude de plano.` }, 409);
+    if (!v || v.restantes < 1) return json({ erro: `Limite do plano atingido (${v?.limite ?? 0} usuários ativos). Desative um usuário ou contrate o plano MASTER.` }, 409);
 
     const { data: novo, error: e1 } = await adm.auth.admin.createUser({ email: `${login}@${DOMINIO}`, password: senha, email_confirm: true, user_metadata: { nome, precisa_senha: true } });
     if (e1 || !novo?.user) return json({ erro: /already|registered|exists/i.test(e1?.message ?? '') ? 'Este login já está em uso. Escolha outro.' : 'Não foi possível criar o usuário agora.' }, /already|registered|exists/i.test(e1?.message ?? '') ? 409 : 502);
@@ -55,7 +53,7 @@ Deno.serve(async (req) => {
     const dados = { empresa_id: empresa, user_id: novo.user.id, papel: perfil === 'tecnico' ? 'tecnico' : 'gestor', atende: perfil !== 'administrador', ativo: b.ativo === false ? false : true, nome, login,
       telefone: b.telefone || null, whatsapp: b.whatsapp || null, cargo: b.cargo || null, especialidade: b.especialidade || null, cpf: b.cpf || null, email_contato: contato || null, permissoes_extra: perm };
     const { error: e2 } = await adm.from('membros').insert(dados);
-    if (e2) { await adm.auth.admin.deleteUser(novo.user.id); return json({ erro: /Limite do plano/.test(e2.message) ? 'Limite do plano atingido. Desative um usuário ou mude de plano.' : 'Não foi possível cadastrar o usuário.' }, 409); }
+    if (e2) { await adm.auth.admin.deleteUser(novo.user.id); return json({ erro: /Limite do plano/.test(e2.message) ? 'Limite do plano atingido. Desative um usuário ou contrate o plano MASTER.' : 'Não foi possível cadastrar o usuário.' }, 409); }
     await adm.from('auditoria').insert({ empresa_id: empresa, user_id: u.user.id, tabela: 'membros', registro_id: novo.user.id, acao: 'USUARIO_CRIADO', antes: null, depois: { nome, login, perfil, permissoes: perm } });
     return json({ ok: true, user_id: novo.user.id });
   }
@@ -64,7 +62,6 @@ Deno.serve(async (req) => {
   const { data: m } = await adm.from('membros').select('papel,ativo,nome').eq('empresa_id', empresa).eq('user_id', alvo).maybeSingle();
   if (!m) return json({ erro: 'Usuário não encontrado.' }, 404);
   if (m.papel === 'proprietario') return json({ erro: 'A conta do proprietário não pode ser alterada por aqui.' }, 403);
-  if (m.papel === 'gestor' && !dono) return json({ erro: 'Somente o proprietário altera usuários administradores.' }, 403);
 
   if (acao === 'senha') {
     const senha = String(b.senha ?? ''); if (!senhaOk(senha)) return json({ erro: 'A nova senha deve ter pelo menos 8 caracteres, com letras e números.' }, 400);
@@ -76,7 +73,7 @@ Deno.serve(async (req) => {
   if (acao === 'ativo') {
     const ativo = b.ativo === true;
     const { error } = await adm.from('membros').update({ ativo }).eq('empresa_id', empresa).eq('user_id', alvo);
-    if (error) return json({ erro: /Limite do plano/.test(error.message) ? 'Limite do plano atingido. Desative outro usuário antes de reativar.' : 'Não foi possível alterar o status.' }, 409);
+    if (error) return json({ erro: /Limite do plano/.test(error.message) ? 'Limite do plano atingido. Desative outro usuário antes de reativar ou contrate o plano MASTER.' : 'Não foi possível alterar o status.' }, 409);
     await adm.auth.admin.updateUserById(alvo, { ban_duration: ativo ? 'none' : '876000h' });
     if (!ativo) await adm.auth.admin.signOut(alvo, 'global').catch(() => {});
     await adm.from('auditoria').insert({ empresa_id: empresa, user_id: u.user.id, tabela: 'membros', registro_id: alvo, acao: ativo ? 'USUARIO_ATIVADO' : 'USUARIO_DESATIVADO', antes: null, depois: { usuario: m.nome } });

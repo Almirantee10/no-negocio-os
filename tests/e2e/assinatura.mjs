@@ -16,14 +16,14 @@ try {
     check(await page.getByTestId('janela-expirada').count() === 0, 'sem janelas durante o teste');
     await page.goto(BASE + '/assinatura'); await page.getByTestId('assinatura-dias').waitFor({ timeout: 15000 });
     check((await page.getByTestId('assinatura-status').innerText()).includes('Em teste gratuito'), 'Minha assinatura: status em teste');
-    check((await page.getByTestId('assinar-preco').innerText()).includes('99,99'), 'Minha assinatura: valor R$ 99,99');
+    check((await page.getByTestId('assinar-preco').innerText()).includes('99,90'), 'Minha assinatura: valor R$ 99,90');
     await page.getByTestId('assinar-agora').click(); await page.getByText(/ainda não está configurado|CPF ou CNPJ/).first().waitFor({ timeout: 15000 }); check(true, 'sem chave do Asaas, a cobrança informa que não está configurada (sem liberar acesso)');
     check((await page.getByTestId('assinatura-status').innerText()).includes('Em teste gratuito'), 'gerar cobrança não altera o acesso');
   }
   if (fase === 'expirado') {
     await page.reload(); await page.getByTestId('janela-expirada').waitFor({ timeout: 20000 });
     const txt = await page.getByTestId('janela-expirada').innerText();
-    check(txt.includes('Seu período de teste gratuito terminou.') && txt.includes('99,99'), 'tela de acesso expirado com mensagem e valor');
+    check(txt.includes('Seu período de teste gratuito terminou.') && txt.includes('99,90'), 'tela de acesso expirado com mensagem e valor');
     check(await page.getByTestId('janela-assinar').isVisible() && await page.getByTestId('janela-fechar').isVisible(), 'dois botões: Assinar agora e Continuar visualizando');
     await page.getByTestId('janela-fechar').click(); await page.getByTestId('aviso-leitura').waitFor({ timeout: 10000 }); check(true, 'após fechar, aviso discreto de somente leitura');
     await page.goto(BASE + '/clientes'); await page.getByText('E2E João Silva').first().waitFor({ timeout: 15000 }); check(true, 'dados existentes continuam visíveis');

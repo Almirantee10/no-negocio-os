@@ -21,16 +21,30 @@ Deno.serve(async (req) => {
   const url = Deno.env.get('SUPABASE_URL')!;
   const quem = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } }, auth: { persistSession: false } });
   const { data: u } = await quem.auth.getUser(); if (!u?.user) return json({ erro: 'não autenticado' }, 401);
-  let b: { acao?: string; forma?: string; cupom?: string };
+  let b: { acao?: string; forma?: string; cupom?: string; plano?: string };
   try { b = await req.json(); } catch { return json({ erro: 'requisição inválida' }, 400); }
   const db = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 
   // Só o proprietário contrata, altera ou cancela.
   const { data: m } = await db.from('membros').select('empresa_id, papel').eq('user_id', u.user.id).eq('ativo', true).eq('papel', 'proprietario').limit(1).maybeSingle();
   if (!m) return json({ erro: 'Somente o proprietário pode gerenciar a assinatura.' }, 403);
-  const { data: a } = await db.from('assinaturas').select('*, planos(preco_mensal)').eq('empresa_id', m.empresa_id).maybeSingle();
+  const { data: a } = await db.from('assinaturas').select('*, planos(codigo, nome, preco_mensal, max_usuarios)').eq('empresa_id', m.empresa_id).maybeSingle();
   const { data: e } = await db.from('empresas').select('nome, doc, email, telefone, whatsapp').eq('id', m.empresa_id).maybeSingle();
   if (!a || !e) return json({ erro: 'Assinatura não encontrada.' }, 404);
+
+
+  // Escolha/troca de plano (PRO ou MASTER). Assinaturas já contratadas só mudam de valor quando o cliente troca de plano.
+  async function trocarPlano(codigo: string) {
+    if (!['pro', 'master'].includes(codigo)) return { erro: 'Plano inválido.' };
+    const { data: novo } = await db.from('planos').select('id, codigo, nome, preco_mensal, max_usuarios').eq('codigo', codigo).eq('ativo', true).maybeSingle();
+    if (!novo) return { erro: 'Plano indisponível.' };
+    if (novo.id === a.plano_id) return { ok: true, plano: a.planos };
+    const { count } = await db.from('membros').select('user_id', { count: 'exact', head: true }).eq('empresa_id', m.empresa_id).eq('ativo', true);
+    if ((count ?? 0) > novo.max_usuarios) return { erro: `O plano ${novo.nome} permite ${novo.max_usuarios} usuários e a empresa tem ${count} ativos. Desative usuários antes de trocar.` };
+    await db.from('assinaturas').update({ plano_id: novo.id, valor_contratado: null, atualizada_em: new Date().toISOString() }).eq('id', a.id);
+    a.plano_id = novo.id; a.planos = novo; a.valor_contratado = null;
+    return { ok: true, plano: novo };
+  }
 
   if (b.acao === 'cancelar') {
     if (a.status === 'cancelada') return json({ erro: 'A assinatura já está cancelada.' }, 409);
@@ -42,6 +56,16 @@ Deno.serve(async (req) => {
     await db.from('assinaturas').update({ status: 'cancelada', cancelamento_solicitado_em: agora.toISOString(), periodo_fim: fim.toISOString(), atualizada_em: agora.toISOString() }).eq('id', a.id);
     await db.rpc('notificar_assinatura', { p_empresa: m.empresa_id, p_titulo: 'Assinatura cancelada', p_corpo: `Você mantém o acesso completo até ${fim.toLocaleDateString('pt-BR')}. Depois disso a conta fica em modo somente leitura.` });
     return json({ ok: true, acesso_ate: fim.toISOString() });
+  }
+
+  if (b.acao === 'mudar_plano') {
+    if (a.status === 'cancelada') return json({ erro: 'Assinatura cancelada. Contrate novamente.' }, 409);
+    const r: any = await trocarPlano(String(b.plano ?? '')); if (r.erro) return json({ erro: r.erro }, 422);
+    if (a.asaas_subscription_id && Deno.env.get('ASAAS_API_KEY')) {
+      const desc = Number(a.desconto_pct ?? 0); const valor = Math.round(Number(r.plano.preco_mensal) * (1 - desc / 100) * 100) / 100;
+      try { await asaas(`/subscriptions/${a.asaas_subscription_id}`, 'PUT', { value: valor, description: `${r.plano.nome} - assinatura mensal`, updatePendingPayments: true }); } catch { return json({ erro: 'Plano alterado, mas não foi possível atualizar a cobrança agora. Tente novamente.' }, 502); }
+    }
+    return json({ ok: true });
   }
 
   if (!Deno.env.get('ASAAS_API_KEY')) return json({ erro: 'O pagamento online ainda não está configurado. Tente novamente em breve.' }, 503);
@@ -56,6 +80,7 @@ Deno.serve(async (req) => {
 
   if (b.acao === 'criar') {
     if (a.status === 'ativa') return json({ erro: 'Sua assinatura já está ativa.' }, 409);
+    if (b.plano) { const r: any = await trocarPlano(String(b.plano)); if (r.erro) return json({ erro: r.erro }, 422); }
     const doc = (e.doc ?? '').replace(/\D/g, '');
     if (doc.length !== 11 && doc.length !== 14) return json({ erro: 'Informe o CPF ou CNPJ da empresa em "Meu negócio" para gerar a cobrança.' }, 422);
     // Já existe cobrança em aberto para esta forma? Reaproveita (evita duplicar).
@@ -81,7 +106,7 @@ Deno.serve(async (req) => {
       let sub = a.asaas_subscription_id;
       if (sub) { await asaas(`/subscriptions/${sub}`, 'PUT', { billingType: b.forma, value: valor, updatePendingPayments: true }); }
       else {
-        const s = await asaas('/subscriptions', 'POST', { customer: cliente, billingType: b.forma, value: valor, nextDueDate: hojeISO(), cycle: 'MONTHLY', description: 'NO NEGÓCIO O.S. PRO - assinatura mensal', externalReference: m.empresa_id });
+        const s = await asaas('/subscriptions', 'POST', { customer: cliente, billingType: b.forma, value: valor, nextDueDate: hojeISO(), cycle: 'MONTHLY', description: `${a.planos.nome} - assinatura mensal`, externalReference: m.empresa_id });
         sub = s.id;
       }
       const lista = await asaas(`/subscriptions/${sub}/payments`);

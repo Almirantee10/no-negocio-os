@@ -26,7 +26,7 @@ export default function Cadastro() {
     <Tela>
       <View style={{ marginTop: 12, alignItems: 'center' }}><Logo variante="vertical" largura={200} /></View>
       <Titulo>Criar conta</Titulo>
-      <Texto muted>7 dias grátis para testar tudo. Sem cartão.</Texto>
+      <Texto muted>7 dias grátis para testar tudo, com os limites do plano PRO (4 usuários e 10 fotos por O.S.). Depois: PRO R$ 99,90/mês ou MASTER R$ 189,90/mês. Sem cartão.</Texto>
       {seg ? <Texto testID="segmento-escolhido" style={{ fontWeight: '700' }}>Solução escolhida: {rotuloTipo(seg)}. Você poderá mudar na próxima etapa.</Texto> : null}
       <Campo rotulo="E-mail" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" testID="email" />
       <Campo rotulo="Senha (mín. 8 caracteres)" value={senha} onChangeText={setSenha} secureTextEntry testID="senha" />

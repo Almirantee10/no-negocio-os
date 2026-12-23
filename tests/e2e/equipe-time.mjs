@@ -18,9 +18,9 @@ try {
   await page.getByTestId('atribuir-a-mim').click(); await page.getByTestId('atribuir-a-mim').waitFor({ state: 'detached', timeout: 5000 }); check(true, 'Atribuir a mim volta o responsável para o administrador');
 
   // equipe: 1 de 3 usados; desativar libera vaga
-  await page.goto(BASE + '/equipe'); await page.getByText(/Técnicos adicionais: 1 de 3 · 2 vagas livres/).waitFor({ timeout: 15000 }); check(true, 'vagas: 1 de 3 usadas (administrador não conta)');
+  await page.goto(BASE + '/equipe'); await page.getByText(/2 de 4 usuários utilizados · 2 vagas livres/).waitFor({ timeout: 15000 }); check(true, 'vagas: 1 de 3 usadas (administrador não conta)');
   await page.getByRole('button', { name: 'Desativar' }).click(); await page.getByText(/Téo Técnico desativado/).waitFor({ timeout: 10000 });
-  await page.getByText(/Técnicos adicionais: 0 de 3/).waitFor({ timeout: 10000 }); check(true, 'desativar preserva histórico e libera vaga');
+  await page.getByText(/1 de 4 usuários utilizados/).waitFor({ timeout: 10000 }); check(true, 'desativar preserva histórico e libera vaga');
   await page.getByRole('button', { name: 'Reativar' }).click(); await page.getByText(/Téo Técnico reativado/).waitFor({ timeout: 10000 }); check(true, 'reativar');
   await page.getByTestId('editar-Téo Técnico').click(); await page.getByRole('button', { name: 'Criar O.S.' }).click(); await page.getByTestId('edit-salvar').click();
   await page.getByText('Dados salvos.').waitFor({ timeout: 10000 }); check(true, 'permissão extra salva');

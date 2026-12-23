@@ -2,6 +2,7 @@ import { CampoData } from '../../src/components/CampoData';
 import { useNegocioMut } from '../../src/lib/queries/negocio';
 import { supabase } from '../../src/lib/supabase';
 import React, { useEffect, useState } from 'react';
+import { useRouter } from 'expo-router';
 import { Text, View } from 'react-native';
 import { PERIODOS, intervalo } from '../../src/lib/periodos';
 import { useEquipe, useAtividades, useEquipeMut, useProdutividade, useVagas, type Membro } from '../../src/lib/queries/equipe';
@@ -19,7 +20,7 @@ const ROTULO_PAPEL: Record<string, string> = { proprietario: 'Proprietário (adm
 const hhmm = (h: number) => `${String(h).replace('.', ',')} h`;
 
 function CriarUsuario({ vagas, usados, limite, onFeito, onCancelar }: { vagas: number; usados: number; limite: number; onFeito: (m: string) => void; onCancelar: () => void }) {
-  const { criarUsuario } = useEquipeMut(); const { papel } = useSessao(); const dono = papel === 'proprietario';
+  const { criarUsuario } = useEquipeMut(); const { papel, pode: podeG } = useSessao(); const dono = papel === 'proprietario' || podeG('equipe.gerenciar');
   const [f, setF] = useState({ nome: '', login: '', senha: '', confirma: '', email: '', telefone: '', whatsapp: '', cpf: '', cargo: '', especialidade: '' });
   const [perfil, setPerfil] = useState<Perfil>('tecnico'); const [extras, setExtras] = useState<Record<string, boolean>>({}); const [ativo, setAtivo] = useState(true); const [erro, setErro] = useState<string | null>(null);
   const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
@@ -33,7 +34,7 @@ function CriarUsuario({ vagas, usados, limite, onFeito, onCancelar }: { vagas: n
   return (
     <Cartao testID="form-usuario">
       <Titulo>Criar usuário</Titulo>
-      <Texto muted>Plano · {usados} de {limite} vaga(s) adicional(is) utilizadas. Qualquer perfil ocupa uma vaga. O usuário entra na hora, sem convite por e-mail.</Texto>
+      <Texto muted>Plano · {usados} de {limite} usuário(s) utilizados. Qualquer perfil (administrador, técnico ou ambos) ocupa uma vaga. O usuário entra na hora, sem convite por e-mail.</Texto>
       <Campo rotulo="Nome completo *" value={f.nome} onChangeText={set('nome')} placeholder="Nome do colaborador" testID="usr-nome" />
       <Campo rotulo="Login *" value={f.login} onChangeText={(v) => set('login')(v.toLowerCase().replace(/\s/g, ''))} autoCapitalize="none" placeholder="Ex.: joao.silva" testID="usr-login" />
       <Campo rotulo="Senha inicial *" value={f.senha} onChangeText={set('senha')} secureTextEntry placeholder="Mínimo 8 caracteres, letras e números" testID="usr-senha" />
@@ -44,7 +45,7 @@ function CriarUsuario({ vagas, usados, limite, onFeito, onCancelar }: { vagas: n
       <Campo mascara="cpfcnpj" rotulo="CPF (opcional; não aparece nos documentos)" value={f.cpf} onChangeText={set('cpf')} keyboardType="number-pad" />
       <Campo rotulo="Cargo" value={f.cargo} onChangeText={set('cargo')} />
       <Campo rotulo="Especialidade" value={f.especialidade} onChangeText={set('especialidade')} />
-      {dono ? <SeletorPerfil valor={perfil} onChange={(p) => { setPerfil(p); setExtras({}); }} /> : <Texto muted>Perfil: Técnico (administradores só o proprietário cria).</Texto>}
+      {dono ? <SeletorPerfil valor={perfil} onChange={(p) => { setPerfil(p); setExtras({}); }} /> : <Texto muted>Perfil: Técnico.</Texto>}
       <SeletorPermissoes perfil={perfil} extras={extras} onChange={setExtras} ehDono={dono} />
       <View style={{ flexDirection: 'row', gap: 8 }}><Chip rotulo="Ativo" ativo={ativo} onPress={() => setAtivo(true)} /><Chip rotulo="Inativo" ativo={!ativo} onPress={() => setAtivo(false)} /></View>
       {erro ? <Erro mensagem={erro} /> : null}
@@ -55,7 +56,7 @@ function CriarUsuario({ vagas, usados, limite, onFeito, onCancelar }: { vagas: n
 }
 
 function EditarMembro({ m, onFim }: { m: Membro; onFim: (msg?: string) => void }) {
-  const { salvar, acaoUsuario } = useEquipeMut(); const dono = m.papel === 'proprietario'; const { papel: meuPapel } = useSessao(); const euDono = meuPapel === 'proprietario';
+  const { salvar, acaoUsuario } = useEquipeMut(); const dono = m.papel === 'proprietario'; const { papel: meuPapel, pode: podeG } = useSessao(); const euDono = meuPapel === 'proprietario' || podeG('equipe.gerenciar');
   const [perfil, setPerfil] = useState<Perfil>(perfilDe(m.papel, m.atende)); const [novaSenha, setNovaSenha] = useState(''); const [okSenha, setOkSenha] = useState<string | null>(null);
   const [f, setF] = useState({ nome: m.nome, telefone: m.telefone ?? '', whatsapp: m.whatsapp ?? '', cargo: m.cargo ?? '', especialidade: m.especialidade ?? '', admissao: m.admissao ?? '', cpf: m.cpf ?? '' });
   const [perm, setPerm] = useState<Record<string, boolean>>({ ...(m.permissoes_extra ?? {}) }); const [erro, setErro] = useState<string | null>(null);
@@ -112,7 +113,7 @@ function LimiteDesconto() {
     <Botao titulo="Salvar limite" variante="secundario" onPress={salvar} carregando={m.salvarEmpresa.isPending} testID="limite-salvar" /></Cartao>;
 }
 export default function MinhaEquipe() {
-  const t = useTheme(); const { pode } = useSessao(); const eq = useEquipe(); const vg = useVagas(); const { acaoUsuario } = useEquipeMut();
+  const router = useRouter(); const t = useTheme(); const { pode } = useSessao(); const eq = useEquipe(); const vg = useVagas(); const { acaoUsuario } = useEquipeMut();
   const [per, setPer] = useState('mes'); const { ini, fim } = intervalo(per); const [fCliente, setFCliente] = useState<string | null>(null); const [fTipo, setFTipo] = useState<string | null>(null); const [fTec, setFTec] = useState<string | null>(null);
   const prod = useProdutividade(ini, fim, true, fCliente, fTipo); const cls = useClientes(''); const tc = useTiposECategorias(); const ativ = useAtividades(fTec, true);
   const [conv, setConv] = useState(false); const [edit, setEdit] = useState<string | null>(null); const [ok, setOk] = useState<string | null>(null); const [erro, setErro] = useState<string | null>(null);
@@ -127,9 +128,10 @@ export default function MinhaEquipe() {
       <Cabecalho titulo="Minha equipe" />
       <Cartao testID="vagas">
         <Texto style={{ fontWeight: '800' }}>{v ? `Plano ${v.plano}` : 'Plano'}</Texto>
-        <Texto>O proprietário também atende e não ocupa vaga.</Texto>
-        <Texto testID="vagas-texto">{v ? `Usuários adicionais: ${v.usados} de ${v.limite} · ${v.restantes} vaga${v.restantes === 1 ? '' : 's'} livre${v.restantes === 1 ? '' : 's'}` : 'Carregando vagas…'}</Texto>
-        {v && restantes === 0 ? <Texto muted>Limite do plano atingido: para criar outro usuário, desative um ou mude de plano.</Texto> : null}
+        <Texto>Todos os usuários ativos ocupam vaga, qualquer que seja o perfil. Usuários desativados não ocupam vaga e mantêm o histórico.</Texto>
+        <Texto testID="vagas-texto">{v ? `${v.usados} de ${v.limite} usuários utilizados · ${v.restantes} vaga${v.restantes === 1 ? '' : 's'} livre${v.restantes === 1 ? '' : 's'}` : 'Carregando vagas…'}</Texto>
+        {v && restantes === 0 ? <Texto muted>Limite do plano atingido: para criar ou reativar outro usuário, desative um ou contrate o plano MASTER (até 11 usuários).</Texto> : null}
+        {v && restantes === 0 && !/master/i.test(v.plano) ? <Botao titulo="Conhecer o plano MASTER" variante="secundario" onPress={() => router.push('/assinatura')} testID="equipe-ver-master" style={{ minHeight: 44 }} /> : null}
       </Cartao>
       {ok ? <Sucesso mensagem={ok} /> : null}{erro ? <Erro mensagem={erro} /> : null}
       {restantes > 0 ? (conv ? <CriarUsuario vagas={restantes} usados={v?.usados ?? 0} limite={v?.limite ?? 0} onFeito={(m) => { setOk(m); setConv(false); }} onCancelar={() => setConv(false)} /> : <Botao titulo="+ Criar usuário" onPress={() => { setConv(true); setOk(null); }} testID="criar-usuario" />) : null}

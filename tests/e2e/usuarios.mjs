@@ -11,7 +11,7 @@ try {
   await page.getByTestId('usr-confirma').fill('Provisoria1');
   await page.getByTestId('perfil-tecnico').click(); await page.getByTestId('perm-os.criar').click();
   await page.getByTestId('usr-criar').click(); check(await vis(page, /criado\. Ele entra com o login "tec\.direto\.e2e"/), 'usuário criado sem convite por e-mail');
-  check(await vis(page, /Usuários adicionais: 1 de 3/), 'ocupou uma vaga adicional');
+  check(await vis(page, /2 de 4 usuários utilizados/), 'ocupou uma vaga adicional');
   check(await vis(page, /Login: tec\.direto\.e2e/) && await vis(page, /Último acesso: ainda não entrou/), 'login e último acesso aparecem');
 
   // primeiro acesso do novo usuário (outro contexto)
