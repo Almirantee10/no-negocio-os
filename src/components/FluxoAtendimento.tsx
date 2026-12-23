@@ -26,6 +26,7 @@ import { formasAtivas } from '../lib/formasPagamento';
 import { SeletorItens } from './SeletorItens';
 import { AssinaturaCanvas } from './AssinaturaCanvas';
 import { AssinaturaRemota } from './AssinaturaRemota';
+import { OrcamentoOs } from './OrcamentoOs';
 import { AcoesPdf } from './AcoesPdf';
 import { AntesDepois, FotosFase } from './FotosFase';
 import { Seletor } from './Seletor';
@@ -47,7 +48,7 @@ import { Botao, Campo, Cartao, Chip, Erro, Sucesso, Texto, Titulo } from './ui';
 export type Campos = { diagnostico: string; servico: string; relatorio: string; recomendacoes: string; km: string; deslocamento_min: string; garantia_dias: string; condicoes_pagamento: string; defeito: string; pecas_trocadas: string; materiais_usados: string; obs_tecnicas: string; servicos_adicionais: string; obs_iniciais: string };
 type Dados = NonNullable<ReturnType<typeof useOs>['data']>;
 type Props = {
-  data: Dados; campos: Campos; editar: (p: Partial<Campos>) => void; itens: Item[]; setItens: (i: Item[]) => void; desconto: string; setDesconto: (s: string) => void; negociado: string; setNegociado: (s: string) => void;
+  salvarAgora?: () => Promise<void>; data: Dados; campos: Campos; editar: (p: Partial<Campos>) => void; itens: Item[]; setItens: (i: Item[]) => void; desconto: string; setDesconto: (s: string) => void; negociado: string; setNegociado: (s: string) => void;
   salvando: boolean; salvoEm: Date | null; venc: string; setVenc: (s: string) => void; parcelas: string; setParcelas: (s: string) => void; forma: string; setForma: (s: string) => void;
   onFinalizar: () => void; finalizando: boolean; run: (fn: () => Promise<unknown>, ok?: string) => Promise<void>;
 };
@@ -363,6 +364,7 @@ export function FluxoAtendimento(p: Props) {
         {ajustesFin.data?.length ? <Cartao testID="historico-ajustes"><Texto style={{ fontWeight: '700' }}>Ajustes do valor final</Texto>
           {ajustesFin.data.map((a) => <Texto key={a.id} muted style={{ fontSize: 13 }}>{fmt(a.criado_em)} · {a.user_id === session?.user.id ? 'Você' : (nomeTec(a.user_id) ?? 'Usuário')} · {a.valor_anterior != null ? formatBRL(Number(a.valor_anterior)) : 'valor calculado'} → {a.valor_novo != null ? formatBRL(Number(a.valor_novo)) : 'valor calculado'}</Texto>)}
         </Cartao> : null}
+        {p.salvarAgora && ((os as any).tipo_negocio === 'interna' || (os as any).modalidade === 'valor_fechado') && os.status !== 'cancelada' ? <OrcamentoOs os={os as any} itens={itens} desconto={adjR.desconto} editavel salvarAgora={p.salvarAgora} empresaNome={emp?.nome} /> : null}
         {pode('financeiro.ver') ? <Texto muted>Custo interno {formatBRL(t.custo)} · Margem estimada {formatBRL(t.margem)}</Texto> : null}
         <Texto muted>Os valores são atualizados na hora. Você pode consultar sem finalizar a O.S.</Texto>
       </>;

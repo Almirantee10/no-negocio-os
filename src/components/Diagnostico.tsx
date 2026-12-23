@@ -60,7 +60,7 @@ export function Diagnostico({ os, editavel, cliente }: { os: { id: string; numer
         <Cartao key={o.id} testID={`orc-os-${o.numero}`}><Texto style={{ fontWeight: '700' }}>Orçamento #{o.numero} · {o.tipo === 'complementar' ? 'Complementar' : 'Inicial'} · v{o.versao}</Texto><Texto muted>{ROT_STATUS[o.status] ?? o.status} · {formatBRL(o.total)}</Texto>
           <Botao titulo="Abrir orçamento" variante="secundario" onPress={() => router.push(`/orcamentos/${o.id}`)} testID={`abrir-orc-${o.numero}`} /></Cartao>))}
       {podeOrc && !inicial && f.resultado !== 'sem_reparo' ? <Botao titulo="Gerar orçamento" onPress={() => { setErro(null); gerar.mutate('inicial'); }} carregando={gerar.isPending} testID="gerar-orcamento" /> : null}
-      {podeOrc && !inicial && f.resultado !== 'sem_reparo' ? <VincularOrcamento osId={os.id} clienteId={(os as any).cliente_id} /> : null}
+      {podeOrc && !inicial && f.resultado !== 'sem_reparo' ? null : null}
       {podeOrc && temAprovado ? <Botao titulo="Orçamento complementar" variante="secundario" onPress={() => { setErro(null); gerar.mutate('complementar'); }} testID="orc-complementar" /> : null}
       {os.clientes.whatsapp && (f.defeito || f.solucao) ? <Botao titulo="Enviar diagnóstico por WhatsApp" variante="secundario" onPress={() => Linking.openURL(whatsappLink(os.clientes.whatsapp ?? '', msgWhats))} testID="diag-whats" /> : null}
       {editavel && f.resultado !== 'sem_reparo' ? (confirmaSR

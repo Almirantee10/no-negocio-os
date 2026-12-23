@@ -10,7 +10,6 @@ import { camposFaltantes, proximosStatus, ROTULO_CAMPO, ROTULO_STATUS, type Stat
 import { formatBRL, parseBRL, totalItens, ajusteFinal, type Item } from '../../src/lib/money';
 import { whatsappLink } from '../../src/lib/schemas/cliente';
 import { SeletorItens } from '../../src/components/SeletorItens';
-import { OrcamentoOs } from '../../src/components/OrcamentoOs';
 import { AntesDepois } from '../../src/components/FotosFase';
 import { Qualidade } from '../../src/components/Qualidade';
 import { AcompanhamentoCliente } from '../../src/components/AcompanhamentoCliente';
@@ -79,6 +78,12 @@ export default function OsDetalhe() {
   const { os, midias, historico, conta, versoes, deslocamentos } = data; const final = os.status === 'concluida' || os.status === 'cancelada'; const t = (() => { const a = ajusteFinal(itens, parseBRL(desconto), negociado.trim() ? parseBRL(negociado) : null); const b = totalItens(itens, a.desconto); return { ...b, subtotal: a.subtotal, total: a.total, margem: a.total - b.custo }; })();
   const run = async (fn: () => Promise<unknown>, ok?: string) => { setErro(null); setMsg(null); try { await fn(); if (ok) setMsg(ok); } catch (e: any) { setErro(e.message); } };
 
+  async function salvarAgora() {
+    await m.atualizar.mutateAsync({ id: os.id, campos: camposDb() });
+    { const a = ajusteFinal(itens, parseBRL(desconto), negociado.trim() ? parseBRL(negociado) : null); await m.itens.mutateAsync({ id: os.id, itens, desconto: a.desconto, acrescimo: a.acrescimo, valor_negociado: a.negociado }); }
+    setSujo(false); void apagarRascunho(os.id);
+  }
+
   async function finalizar() {
     const obrig = empresa?.campos_obrigatorios_conclusao ?? [];
     const falta = camposFaltantes({ ...os, ...{ diagnostico: campos.diagnostico, servico: campos.servico, relatorio: campos.relatorio, recomendacoes: campos.recomendacoes, garantia_dias: campos.garantia_dias } }, obrig);
@@ -98,13 +103,12 @@ export default function OsDetalhe() {
       <Cabecalho titulo={`O.S. #${os.numero}`} direita={<MenuAcoes itens={pode('os.ver_todas') && pode('os.editar') ? [{ rotulo: 'Excluir O.S.', perigo: true, onPress: () => setExcluindo(true) }] : []} />} />
       <CabecalhoOs os={os} conta={conta as any} tipo={(data as any).tipo} endereco={(data as any).endereco ? [(data as any).endereco.logradouro, (data as any).endereco.numero, (data as any).endereco.bairro, [(data as any).endereco.cidade, (data as any).endereco.uf].filter(Boolean).join('/')].filter(Boolean).join(', ') : null} />
       {(os as any).tipo_negocio === 'interna' && os.status !== 'cancelada' ? <AcompanhamentoCliente os={os as any} /> : null}
-      {(os as any).tipo_negocio !== 'interna' && (os as any).modalidade === 'valor_fechado' && os.status !== 'cancelada' ? <OrcamentoOs os={os as any} editavel={!final} /> : null}
       {!final ? <>
         <ContaDoDocumento tabela="ordens_servico" id={os.id} atual={(os as any).dados_pagamento_id ?? null} />
         {msg ? <Sucesso mensagem={msg} /> : null}{erro ? <Erro mensagem={erro} /> : null}
         <FluxoAtendimento data={data} campos={campos} editar={editar} itens={itens} setItens={setItens} desconto={desconto} setDesconto={setDesconto} negociado={negociado} setNegociado={(v: string) => { setNegociadoS(v); setSujo(true); }}
           salvando={salvando} salvoEm={salvoEm} venc={venc} setVenc={setVenc} parcelas={parcelas} setParcelas={setParcelas} forma={forma} setForma={setForma}
-          onFinalizar={finalizar} finalizando={m.finalizar.isPending} run={run} />
+          onFinalizar={finalizar} salvarAgora={salvarAgora} finalizando={m.finalizar.isPending} run={run} />
       </> : <>
         <AcoesPdf tipo="os" id={os.id} rotulo={`Ordem de serviço #${os.numero} - ${empresa?.nome ?? ''}`} whatsapp={os.clientes.whatsapp} cliente={os.clientes.nome} numero={os.numero} empresa={empresa?.nome} />
         {msg ? <Sucesso mensagem={msg} /> : null}{erro ? <Erro mensagem={erro} /> : null}

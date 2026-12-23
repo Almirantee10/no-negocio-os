@@ -39,9 +39,9 @@ export default function NovaOs() {
   const cd = useCliente(clienteAtual?.id);
   const catsEq = useCadastro('categorias_equipamento'); const tiposEq = useCadastro('tipos_equipamento'); const marcasEq = useCadastro('marcas_equipamento'); const modelosEq = useCadastro('modelos_equipamento'); const acCad = useCadastro('acessorios'); const vinc = useVinculos(); const { tipos: tiposAtivos } = useTiposAtivos();
   const [eqCat, setEqCat] = useState<string | null>(null); const [eqTipo, setEqTipo] = useState<string | null>(null); const [eqMarca, setEqMarca] = useState<string | null>(null); const [eqModelo, setEqModelo] = useState<string | null>(null); const [eqAc, setEqAc] = useState<string[]>([]); const [eqConf, setEqConf] = useState<null | { cat?: string | null; tipo?: string | null }>(null);
-  const [orcOpc, setOrcOpc] = useState<'sem' | 'criar' | 'vincular'>('sem'); const [orcVinc, setOrcVinc] = useState<string | null>(null);
-  const livres = useQuery({ queryKey: ['orcs-livres', clienteAtual?.id], enabled: orcOpc === 'vincular' && !!clienteAtual, queryFn: async () => {
-    const { data, error } = await supabase.from('orcamentos').select('id,numero,status').eq('cliente_id', clienteAtual!.id).is('os_id', null).in('status', ['rascunho', 'enviado', 'visualizado', 'aprovado']).order('numero', { ascending: false }); if (error) throw error; return data ?? []; } });
+  const [orcVinc, setOrcVinc] = useState<string | null>(null);
+  const livres = useQuery({ queryKey: ['orcs-livres', clienteAtual?.id], enabled: !!clienteAtual, queryFn: async () => {
+    const { data, error } = await supabase.from('orcamentos').select('id,numero,status').eq('cliente_id', clienteAtual!.id).eq('tipo', 'inicial').is('os_id', null).in('status', ['rascunho', 'enviado', 'visualizado', 'aprovado']).order('numero', { ascending: false }); if (error) throw error; return data ?? []; } });
   const tiposEmp = tiposDaEmpresa(empresa as any); const [tipoNeg, setTipoNeg] = useState<string | null>(r0?.tipoNeg ?? null); const tipoNegocio = tipoNeg && tiposEmp.includes(tipoNeg as any) ? tipoNeg : tiposEmp[0];
 
   // tipo -> categoria -> serviço, filtrados pelo tipo de negócio da O.S.; troca de tipo de negócio limpa o que deixou de valer
@@ -72,10 +72,7 @@ export default function NovaOs() {
     try {
       const id = await criar.mutateAsync({ cliente_id: clienteAtual.id, equipamento_id: equip, endereco_id: end, tecnico_id: tecnicoAtual, tipo_id: tipoOk, categoria_id: catOk, servico_id: servicoAtual?.id ?? null, garantia_dias: servicoAtual?.garantia_dias || undefined, prioridade: prio, modalidade: permiteHoraCorrida(tipoNegocio) ? modalidade : 'valor_fechado', tipo_negocio: tipoNegocio, descricao: descricao.trim(), defeito: defeito.trim() || null } as any);
       rascunho = null;
-      if (modEf === 'valor_fechado' && orcOpc === 'criar') {
-        const { data: oid, error: eo } = await supabase.rpc('os_gerar_orcamento', { p_os: id, p_tipo: 'inicial' });
-        if (!eo && oid) return router.replace(`/orcamentos/${oid}`);
-      } else if (modEf === 'valor_fechado' && orcOpc === 'vincular' && orcVinc) {
+      if (modEf === 'valor_fechado' && orcVinc) {
         await supabase.rpc('os_vincular_orcamento', { p_os: id, p_orc: orcVinc });
       }
       if (tipoNegocio === 'interna' && eqTipo) {
@@ -132,17 +129,7 @@ export default function NovaOs() {
       <Secao titulo="Descrição" />
       <Campo rotulo="O que o cliente pediu? *" value={descricao} onChangeText={(v) => { setDescricao(v); setErroDesc(null); }} erro={erroDesc ?? undefined} multiline testID="os-desc" />
       <Campo rotulo="Defeito informado" value={defeito} onChangeText={setDefeito} multiline />
-      {modEf === 'valor_fechado' && podeOrc ? <>
-        <Secao titulo="Orçamento (opcional)" />
-        <Texto muted>Você pode criar ou vincular um orçamento agora, ou seguir sem ele e criar depois.</Texto>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          <Chip rotulo="Continuar sem orçamento" ativo={orcOpc === 'sem'} onPress={() => { setOrcOpc('sem'); setOrcVinc(null); }} testID="orc-sem" />
-          <Chip rotulo="Criar orçamento" ativo={orcOpc === 'criar'} onPress={() => { setOrcOpc('criar'); setOrcVinc(null); }} testID="orc-criar" />
-          <Chip rotulo="Vincular orçamento existente" ativo={orcOpc === 'vincular'} onPress={() => setOrcOpc('vincular')} testID="orc-vincular" />
-        </View>
-        {orcOpc === 'vincular' ? (!clienteAtual ? <Texto muted>Escolha o cliente para ver os orçamentos dele.</Texto> : !(livres.data ?? []).length ? <Texto muted>Este cliente não tem orçamento livre para vincular. Você pode continuar sem orçamento.</Texto> :
-          <Seletor rotulo="Orçamento do cliente" opcoes={(livres.data ?? []).map((o: any) => ({ id: o.id, rotulo: `Orçamento #${o.numero}`, sub: o.status }))} valor={orcVinc} onChange={setOrcVinc} placeholder="Escolher orçamento" testID="sel-orc-vinc" />) : null}
-      </> : null}
+      {modEf === 'valor_fechado' && podeOrc && clienteAtual && (livres.data ?? []).length ? <Seletor rotulo="Vincular orçamento existente (opcional)" titulo="Orçamento do cliente" opcoes={(livres.data ?? []).map((o: any) => ({ id: o.id, rotulo: `Orçamento #${o.numero}`, sub: o.status }))} valor={orcVinc} onChange={setOrcVinc} placeholder="Não vincular" testID="sel-orc-vinc" /> : null}
       {erro ? <Erro mensagem={erro} /> : null}
       <Botao titulo="Abrir O.S." testID="abrir-os" onPress={abrir} carregando={criar.isPending} />
     </Tela>
