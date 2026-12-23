@@ -13,6 +13,28 @@ export const SITE = {
   ids: { gtm: process.env.NEXT_PUBLIC_GTM_ID ?? '', ga: process.env.NEXT_PUBLIC_GA_ID ?? '', pixel: process.env.NEXT_PUBLIC_META_PIXEL_ID ?? '' },
 } as const;
 
+// Lançamento: a página muda sozinha quando o horário do SERVIDOR passar de `data`. Não exige nova publicação.
+export const LANCAMENTO = {
+  data: '2027-01-15T18:00:00-03:00',
+  dataTexto: '15 de janeiro de 2027, às 18h',
+  dataCurta: '15/01/2027, às 18h',
+  grupoUrl: 'https://chat.whatsapp.com/BejzbLhqeMoAGZvX8gt7xx?s=cl&p=i&iam=2', // convite do GRUPO (diferente do atendimento individual)
+  grupoVisivelAposLancamento: true,
+  pre: {
+    chamada: 'Uma nova forma de organizar seu negócio está chegando.',
+    abaixo: 'Lançamento oficial: 15 de janeiro de 2027, às 18h.',
+    botaoGrupo: 'Entrar no grupo exclusivo',
+    botaoPlano: 'Quero receber as novidades',
+    destaque: 'Condições especiais de lançamento a partir de R$ 49,99 no primeiro mês.',
+    planosTitulo: 'Condições especiais de lançamento',
+    planosNota: 'Ofertas disponíveis a partir de 15 de janeiro de 2027, às 18h.',
+    finalTitulo: 'Seu negócio está prestes a entrar em uma nova fase.',
+    finalTextos: ['Chega de papel, cobranças esquecidas, fotos espalhadas e informações perdidas.', 'Estamos preparando uma forma mais simples de organizar seus atendimentos, acompanhar seu dinheiro e profissionalizar sua prestação de serviços.', 'Entre para o nosso grupo exclusivo e acompanhe tudo em primeira mão.'],
+    finalBotao: 'Quero fazer parte do lançamento',
+  },
+  pos: { aviso: 'Já estamos disponíveis!', botaoGrupo: 'Entrar no grupo de novidades' },
+} as const;
+
 export type Plano = { id: 'pro' | 'master'; nome: string; normal: number; promo: number; usuarios: number; fotos: number };
 export const PLANOS: Plano[] = [
   { id: 'pro', nome: 'PRO', normal: 99.99, promo: 49.99, usuarios: 4, fotos: 10 },

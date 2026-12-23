@@ -1,9 +1,12 @@
 import { PLANOS, SITE, brl } from '@/lib/config';
-import { BotaoContratar, BotaoWhats, Ancora } from '@/components/Links';
 import { Calculadora } from '@/components/Calculadora';
 import { Faq, PERGUNTAS } from '@/components/Faq';
 import { Video } from '@/components/Video';
 import Image from 'next/image';
+import { LancamentoProvider, Cronometro, TopoAcao, HeroAcoes, SecaoGrupo, PlanosTitulo, PlanoBotoes, PlanosNota, Final, WhatsFlutuante } from '@/components/Lancamento';
+
+// Sempre renderizada no servidor: a hora oficial vem do servidor e a página vira "vendas ativas" sozinha no lançamento.
+export const dynamic = 'force-dynamic';
 
 const CHAMADAS = [
   ['Pare de trabalhar sem saber quanto realmente está ganhando.', 'Veja o que entrou, o que falta receber e o que cada atendimento rendeu.'],
@@ -18,21 +21,22 @@ const SEGMENTOS = ['Assistência técnica', 'Manutenção agrícola e de máquin
 const BENEF = (p: (typeof PLANOS)[number]) => [`Até ${p.usuarios} usuários ativos`, `Até ${p.fotos} fotos por O.S.`, 'Ordens de serviço ilimitadas', 'Orçamentos ilimitados', 'Todas as funcionalidades do sistema', 'Gestão financeira', 'Gestão de clientes e equipamentos', 'Gestão de equipe', 'Documentos personalizados', 'Assinatura eletrônica', 'Acesso pelo celular e computador'];
 
 export default function Home() {
+  const serverNow = Date.now();
   const jsonLd = { '@context': 'https://schema.org', '@graph': [
     { '@type': 'SoftwareApplication', name: SITE.nome, applicationCategory: 'BusinessApplication', operatingSystem: 'Web, Android, iOS', offers: PLANOS.map((p) => ({ '@type': 'Offer', name: p.nome, price: p.normal.toFixed(2), priceCurrency: 'BRL' })) },
     { '@type': 'FAQPage', mainEntity: PERGUNTAS.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
   ] };
-  return (<>
+  return (<LancamentoProvider serverNow={serverNow}>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
     <header className="topo"><div className="wrap topo-in"><span className="marca">NO NEGÓCIO <b>O.S.</b></span>
-      <nav><a href="#planos">Planos</a><a href="#duvidas">Dúvidas</a></nav></div></header>
+      <nav><a href="#planos">Planos</a><a href="#duvidas">Dúvidas</a></nav><TopoAcao /></div></header>
     <main>
       <section className="hero"><div className="wrap">
         <p className="kicker">NO NEGÓCIO O.S.</p>
         <h1>Você trabalha muito. Mas sabe quanto dinheiro está deixando de ganhar por falta de controle?</h1>
         <p className="sub">Abandone o papel, organize seus atendimentos, controle seus recebimentos e tenha mais controle sobre o dinheiro que entra e sai do seu negócio.</p>
-        <p className="destaque">Comece a organizar seu negócio por apenas <strong>{brl(PLANOS[0].promo)}</strong> no primeiro mês.</p>
-        <div className="acoes"><BotaoContratar local="hero">Quero aproveitar a oferta</BotaoContratar><Ancora to="sistema">Conhecer o sistema</Ancora></div>
+        <Cronometro />
+        <HeroAcoes />
         <p className="mini">Oferta especial no primeiro mês para novos assinantes. Nos meses seguintes, valor normal do plano. Acesso pelo celular, tablet ou computador.</p>
       </div></section>
 
@@ -55,30 +59,28 @@ export default function Home() {
         <ul className="recursos">{RECURSOS.map((r) => <li key={r}>{r}</li>)}</ul></div></section>
 
       <Video />
+      <SecaoGrupo local="apos_video" />
 
-      <section className="secao alt"><div className="wrap"><h2>Feito para quem presta serviços</h2>
+      <section className="secao"><div className="wrap"><h2>Feito para quem presta serviços</h2>
         <div className="chips">{SEGMENTOS.map((s) => <span className="chip" key={s}>{s}</span>)}</div></div></section>
 
-      <section className="secao" id="planos"><div className="wrap"><h2>Escolha seu plano</h2>
+      <section className="secao" id="planos"><div className="wrap"><PlanosTitulo />
         <p className="lead centro">Os dois planos têm as mesmas funcionalidades. A diferença está na quantidade de usuários e de fotos por O.S.</p>
         <div className="planos">{PLANOS.map((p) => (
           <article className="plano" key={p.id}><span className="selo">Oferta especial no primeiro mês</span><h3>{p.nome}</h3>
             <p className="riscado">{brl(p.normal)}</p><p className="promo">{brl(p.promo)}</p><p className="muted">No primeiro mês</p>
             <p className="seguintes">Depois, {brl(p.normal)}/mês.</p><p className="eco">Economize {brl(p.normal - p.promo)} no primeiro mês</p>
             <ul className="lista">{BENEF(p).map((b) => <li key={b}>{b}</li>)}</ul>
-            <BotaoContratar plano={p.id} local={`plano_${p.id}`}>Assinar {p.nome}</BotaoContratar></article>))}</div>
-        <p className="mini centro">Desconto aplicado somente na primeira mensalidade de novos assinantes elegíveis. O acesso é liberado após a confirmação do pagamento. Cancelamento conforme as condições apresentadas na contratação.</p>
+            <PlanoBotoes id={p.id} nome={p.nome} /></article>))}</div>
+        <PlanosNota />
       </div></section>
 
       <section className="secao alt" id="duvidas"><div className="wrap estreito"><h2>Perguntas frequentes</h2><Faq /></div></section>
 
-      <section className="final"><div className="wrap"><h2>Quanto dinheiro você ainda vai perder por falta de organização?</h2>
-        <p>Chega de papel, cobranças esquecidas, fotos espalhadas e informações perdidas.</p>
-        <p>Organize seus atendimentos, acompanhe seu dinheiro e tenha uma visão mais clara do seu negócio.</p>
-        <p>Comece com uma condição especial de primeiro mês, a partir de {brl(PLANOS[0].promo)}.</p>
-        <div className="acoes centro"><BotaoContratar local="final">Quero aproveitar a oferta</BotaoContratar><BotaoWhats local="final">Conversar pelo WhatsApp</BotaoWhats></div></div></section>
+      <Final />
     </main>
     <footer className="rodape"><div className="wrap"><span>© {new Date().getFullYear()} NO NEGÓCIO O.S. — Seu serviço organizado, seu negócio no controle.</span>
       <span>{SITE.contato.termosUrl && <a href={SITE.contato.termosUrl}>Termos</a>} {SITE.contato.privacidadeUrl && <a href={SITE.contato.privacidadeUrl}>Privacidade</a>} {SITE.contato.email && <a href={`mailto:${SITE.contato.email}`}>{SITE.contato.email}</a>}</span></div></footer>
-  </>);
+    <WhatsFlutuante />
+  </LancamentoProvider>);
 }
