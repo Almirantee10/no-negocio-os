@@ -265,7 +265,8 @@ Deno.serve(async (req) => {
     const { data: o } = await user.from('ordens_servico').select('id,empresa_id,numero,descricao,servico,garantia_dias,criado_em,documento_empresa,tipo_negocio,desconto,acrescimo,clientes(nome,doc), equipamentos(nome,marca,modelo)').eq('id', b.id).maybeSingle();
     if (!o) return json({ erro: 'sem acesso' }, 403);
     const { data: r } = await user.from('os_retirada').select('pronto_em,retirado_em,retirado_por_nome,retirado_documento,estado_conferido,obs,assinatura_path').eq('os_id', o.id).maybeSingle();
-    if (!r?.retirado_em) return json({ erro: 'a retirada ainda não foi registrada' }, 409);
+    if (!r?.pronto_em) return json({ erro: 'a retirada ainda não foi registrada' }, 409);
+    const pendenteR = !r.retirado_em; // antes do registro: termo em branco para assinatura manual
     const { data: emp0 } = await user.from('empresas').select('*').eq('id', o.empresa_id).single();
     const emp = o.documento_empresa?.empresa ?? emp0;
     const { data: dg } = await user.from('os_diagnostico').select('defeito_constatado,solucao_proposta').eq('os_id', o.id).maybeSingle();
@@ -275,19 +276,19 @@ Deno.serve(async (req) => {
     const eq: any = (o as any).equipamentos; const cl: any = (o as any).clientes;
     doc.linha(`Cliente: ${cl?.nome ?? ''}`, { b: true }); if (cl?.doc) doc.linha(`Documento: ${cl.doc}`);
     if (eq) doc.linha(`Aparelho: ${eq.nome} ${eq.marca ?? ''} ${eq.modelo ?? ''}`);
-    doc.linha(`Entrada: ${dh(o.criado_em)}  ·  Pronto em: ${dh(r.pronto_em)}  ·  Retirado em: ${dh(r.retirado_em)}`); doc.esp();
+    doc.linha(`Entrada: ${dh(o.criado_em)}  ·  Pronto em: ${dh(r.pronto_em)}${pendenteR ? '' : `  ·  Retirado em: ${dh(r.retirado_em)}`}`); doc.esp();
     for (const [rot, v] of [['Solicitação', o.descricao], ['Defeito constatado', dg?.defeito_constatado], ['Serviço realizado', o.servico || dg?.solucao_proposta]] as const) if (v) doc.linha(`${rot}: ${v}`);
     doc.esp(4); doc.regua(); doc.tabela(itens ?? []);
     const t = totais(itens ?? [], o.desconto, o.acrescimo); doc.linha(`Valor do serviço: ${brl(t.total)}`, { b: true });
     if (o.garantia_dias) doc.linha(`Garantia: ${o.garantia_dias} dias. ${emp.garantia_padrao ?? ''}`);
     doc.esp(10);
-    doc.linha(`Declaro que retirei o aparelho acima descrito em ${dh(r.retirado_em)}, que conferi o seu estado e recebi tudo o que foi entregue à assistência.`, { s: 11 }); doc.esp(4);
-    doc.linha(`Retirado por: ${r.retirado_por_nome}${r.retirado_documento ? `  ·  Documento: ${r.retirado_documento}` : ''}`, { b: true });
+    doc.linha(`Declaro que retirei o aparelho acima descrito${pendenteR ? ' em ____/____/______' : ` em ${dh(r.retirado_em)}`}, que conferi o seu estado e recebi tudo o que foi entregue à assistência.`, { s: 11 }); doc.esp(4);
+    doc.linha(pendenteR ? 'Retirado por (nome): ______________________________   Documento: ____________________' : `Retirado por: ${r.retirado_por_nome}${r.retirado_documento ? `  ·  Documento: ${r.retirado_documento}` : ''}`, { b: true });
     if (r.obs) doc.linha(`Observações: ${r.obs}`);
     doc.esp(8); doc.garantir(120);
     const baixarR = async (path?: string | null) => { if (!path || !path.startsWith(`${o.empresa_id}/`)) return null; const { data: f } = await admin.storage.from('midias').download(path); return f ? new Uint8Array(await f.arrayBuffer()) : null; };
     const svgR = r.assinatura_path ? await baixarR(r.assinatura_path) : null;
-    doc.assinatura(svgR ? new TextDecoder().decode(svgR) : null, `Retirado por: ${r.retirado_por_nome}`, dh(r.retirado_em));
+    doc.assinatura(svgR ? new TextDecoder().decode(svgR) : null, pendenteR ? 'Assinatura de quem retirou' : `Retirado por: ${r.retirado_por_nome}`, pendenteR ? '' : dh(r.retirado_em));
     doc.linha('Este documento é um termo de retirada e NÃO é nota fiscal.', { b: true });
     rod = { emp: { ...emp, doc_mostrar: { ...(emp.doc_mostrar ?? {}), pagamento: false } }, pag: null, total: undefined, cond: null };
   } else {

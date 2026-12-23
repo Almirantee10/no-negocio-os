@@ -9,3 +9,4 @@ export const portalUrl = (token: string) => `${baseWeb()}/p/${token}`;
 export const PORTAL_FN = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/portal`;
 export const acompanhamentoUrl = (token: string) => `${baseWeb()}/a/${token}`;
 export const assinaturaOsUrl = (token: string) => `${baseWeb()}/s/${token}`;
+export const assinaturaRetiradaUrl = (token: string) => `${baseWeb()}/r/${token}`;

@@ -23,7 +23,7 @@ function FundoTema({ children }: { children: React.ReactNode }) {
 function Guarda() {
   const { carregando, session, empresa } = useSessao(); const { desktop } = useLayout();
   const seg = useSegments() as string[];
-  if (seg[0] === 'p' || seg[0] === 'a' || seg[0] === 's') return <Slot />; // portal publico do cliente
+  if (seg[0] === 'p' || seg[0] === 'a' || seg[0] === 's' || seg[0] === 'r') return <Slot />; // portal publico do cliente
   if (carregando) return <TelaCarregando />;
   const noAuth = seg[0] === '(auth)';
   if (!session) {

@@ -50,6 +50,18 @@ Deno.serve(async (req) => {
     res = await db.rpc('portal_os_assinar', { p_token: token, p_nome: (body.nome ?? '').slice(0, 120), p_path: path });
     if (res.error || !res.data) await db.storage.from('midias').remove([path]);
   }
+  else if (body.acao === 'ret_ver') res = await db.rpc('portal_retirada_ver', { p_token: token });
+  else if (body.acao === 'ret_assinar') {
+    if (!svgSeguro(body.svg ?? '')) return json({ erro: 'assinatura inválida' }, 400);
+    const alvo = await db.rpc('portal_retirada_alvo', { p_token: token });
+    if (alvo.error) return json({ erro: 'falha ao processar' }, 500);
+    if (!alvo.data) return json({ erro: 'não encontrado' }, 404);
+    const path = `${alvo.data.empresa_id}/${alvo.data.os_id}/assinatura-retirada-remota-${Date.now()}.svg`;
+    const up = await db.storage.from('midias').upload(path, new Blob([body.svg!], { type: 'image/svg+xml' }), { contentType: 'image/svg+xml' });
+    if (up.error) return json({ erro: 'falha ao processar' }, 500);
+    res = await db.rpc('portal_retirada_assinar', { p_token: token, p_nome: (body.nome ?? '').slice(0, 120), p_path: path });
+    if (res.error || !res.data) await db.storage.from('midias').remove([path]);
+  }
   else if (body.acao === 'aprovar' || body.acao === 'recusar')
     res = await db.rpc('portal_decidir_orcamento', { p_token: token, p_aprovar: body.acao === 'aprovar', p_nome: (body.nome ?? '').slice(0, 120) || null });
   else return json({ erro: 'ação inválida' }, 400);
