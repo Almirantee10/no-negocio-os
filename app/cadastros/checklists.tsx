@@ -49,6 +49,7 @@ export default function Checklists() {
             <Botao titulo="↑" variante="secundario" style={{ minHeight: 44, width: 44 }} desabilitado={i === 0} onPress={() => mover(i, -1)} />
             <Botao titulo="↓" variante="secundario" style={{ minHeight: 44, width: 44 }} desabilitado={i === itens.length - 1} onPress={() => mover(i, 1)} />
             <Botao titulo={inativos.includes(it) ? 'Ativar' : 'Desativar'} variante="secundario" style={{ minHeight: 44, paddingHorizontal: 10 }} testID={`item-ativo-${i}`} onPress={() => setInativos(inativos.includes(it) ? inativos.filter((x) => x !== it) : [...inativos, it])} />
+            <Botao titulo="Excluir" variante="perigo" style={{ minHeight: 44, paddingHorizontal: 10 }} testID={`item-remover-${i}`} onPress={() => { setInativos(inativos.filter((x) => x !== it)); setItens(itens.filter((_, k) => k !== i)); }} />
           </View>))}
         <Campo rotulo="Novo item" value={novoItem} onChangeText={setNovoItem} testID="modelo-novo-item" onSubmitEditing={addItem} />
         <Botao titulo="+ Adicionar item" variante="secundario" onPress={addItem} testID="modelo-add-item" />
