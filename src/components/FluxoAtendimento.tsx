@@ -34,6 +34,7 @@ import { permiteHoraCorrida } from '../lib/tiposNegocio';
 import { usaHorasKm } from '../lib/tiposNegocio';
 import { RecebimentoInterno } from './RecebimentoInterno';
 import { RegistrarFotos } from './RegistrarFotos';
+import { ErroEtapa } from './ErroEtapa';
 import { Diagnostico } from './Diagnostico';
 import { Qualidade } from './Qualidade';
 import { PainelKm, PainelHoras, PontoPendente, Folha } from './Apontar';
@@ -119,6 +120,7 @@ function BarraTempo({ os, onPausar, onRetomar, ocupado, valorHora }: { os: Dados
   );
 }
 
+function Chama({ f }: { f: () => React.ReactNode }) { return <>{f()}</>; }
 export function FluxoAtendimento(p: Props) {
   const { data, campos, editar, itens, setItens, desconto, setDesconto, negociado, setNegociado } = p; const { os, midias, pausas, ajustes } = data;
   const m = useOsMutations(); const { empresa, pode, session } = useSessao(); const router = useRouter();
@@ -262,7 +264,7 @@ export function FluxoAtendimento(p: Props) {
     {ajusteForm}{historicoAjustes}{linhaDoTempo}
   </>);
 
-  const conteudo = (() => {
+  const renderConteudo = () => {
     switch (topico) {
       case 'geral': return <>
         {!interna && editavelOs && permiteHoraCorrida(os.tipo_negocio) ? <Cartao testID="bloco-modalidade">
@@ -381,7 +383,7 @@ export function FluxoAtendimento(p: Props) {
         {os.assinatura_cliente_path && os.assinatura_tecnico_path ? <><Texto style={{ fontWeight: '700' }}>Conferir o documento</Texto><AcoesPdf tipo="os" id={os.id} rotulo={`Ordem de serviço #${os.numero} - ${empresa?.nome ?? ''}`} whatsapp={os.clientes.whatsapp} cliente={os.clientes.nome} numero={os.numero} empresa={empresa?.nome} /></> : null}
       </>;
     }
-  })();
+  };
 
   const salvoTxt = p.salvando ? 'Salvando…' : (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'Aguardando sincronização (sem internet)' : p.salvoEm ? `Salvo às ${p.salvoEm.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : 'Salvamento automático ativo';
 
@@ -413,9 +415,9 @@ export function FluxoAtendimento(p: Props) {
   };
   const COR_STATUS = { ok: '#16A34A', pend: '#F59E0B', vazio: '#9CA3AF', verm: '#DC2626' } as const;
   const idxAtual = topicos.findIndex((x) => x.id === topico); const proximo = topicos[idxAtual + 1]; const anterior = topicos[idxAtual - 1];
-  const rolarTopo = () => { if (typeof window !== 'undefined' && (window as any).scrollTo) (window as any).scrollTo({ top: 0, behavior: 'smooth' }); };
+  const rolarTopo = () => { try { if (typeof window !== 'undefined' && (window as any).scrollTo) (window as any).scrollTo(0, 0); } catch { /* rolagem é opcional */ } };
   const [avancando, setAvancando] = useState(false);
-  const salvarEAvancar = async () => { setAvancando(true); try { await p.salvarAgora?.(); confirmar(topico); if (proximo) ir(proximo.id); else setFinalizar(true); rolarTopo(); } finally { setAvancando(false); } };
+  const salvarEAvancar = async () => { setAvancando(true); try { await p.salvarAgora?.(); } catch (e: any) { setAvancando(false); setAviso(e?.message ?? 'Não foi possível salvar esta etapa. Tente novamente.'); return; } try { confirmar(topico); if (proximo) ir(proximo.id); else setFinalizar(true); rolarTopo(); } finally { setAvancando(false); } };
   const navEtapas = !finalizar && os.status !== 'cancelada' ? (
     <View testID="nav-etapas" style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
       <Botao titulo="Voltar" variante="secundario" icone="arrow-back" onPress={() => { if (anterior) { ir(anterior.id); rolarTopo(); } }} desabilitado={!anterior} testID="etapa-voltar" style={{ flex: 1, minHeight: 52 }} />
@@ -468,7 +470,7 @@ export function FluxoAtendimento(p: Props) {
       </View>
       <View style={{ flex: 1, minWidth: 0, gap: 12 }}>
         {aviso ? <Erro mensagem={aviso} /> : null}
-        {finalizar ? painelFinal : <>{conteudo}{navEtapas}</>}
+        {finalizar ? painelFinal : <><ErroEtapa key={topico}><Chama f={renderConteudo} /></ErroEtapa>{navEtapas}</>}
       </View>
       <View style={{ width: 320, gap: 12, position: 'sticky' as any, top: 12, backgroundColor: MENU.fundo, borderRadius: 14, padding: 12 }} testID="resumo-lateral">
         <Cartao>
@@ -493,7 +495,7 @@ export function FluxoAtendimento(p: Props) {
       <View testID="status-salvamento" accessibilityLabel={salvoTxt} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-end' }}><Ionicons name={p.salvando ? 'sync-outline' : (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'cloud-offline-outline' : 'checkmark-circle-outline'} size={14} color={tema.muted} /><Texto muted style={{ fontSize: 11 }}>{p.salvando ? 'Salvando…' : (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'Sem internet' : p.salvoEm ? `Salvo ${p.salvoEm.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : 'Salvo'}</Texto></View>
       {aviso ? <Erro mensagem={aviso} /> : null}
       {barras}
-      {finalizar ? painelFinal : <>{conteudo}{navEtapas}{botaoFinal}</>}
+      {finalizar ? painelFinal : <><ErroEtapa key={topico}><Chama f={renderConteudo} /></ErroEtapa>{navEtapas}{botaoFinal}</>}
     </View>
   );
 }
