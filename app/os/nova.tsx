@@ -11,7 +11,8 @@ import { vale } from '../../src/lib/sugestoes';
 import { supabase } from '../../src/lib/supabase';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { View } from 'react-native';
-import { useCadastro, useTiposAtivos, useVinculos } from '../../src/lib/queries/cadastros';
+import { useCadastro, useSemearCadastros, useTiposAtivos, useVinculos } from '../../src/lib/queries/cadastros';
+import { CaixaAcessorios } from '../../src/components/CaixaAcessorios';
 import { guardarPreRec } from '../../src/lib/preRecebimento';
 import { TIPOS_NEGOCIO, permiteHoraCorrida, tiposDaEmpresa } from '../../src/lib/tiposNegocio';
 
@@ -37,6 +38,7 @@ export default function NovaOs() {
   const tecnicoAtual = tecnico ?? (profissionais.length <= 1 ? euId : euId); // sozinho: ele mesmo; com equipe: padrão = eu, editável
   const podeEscolher = pode('os.ver_todas') && profissionais.length > 1;
   const cd = useCliente(clienteAtual?.id);
+  useSemearCadastros();
   const catsEq = useCadastro('categorias_equipamento'); const tiposEq = useCadastro('tipos_equipamento'); const marcasEq = useCadastro('marcas_equipamento'); const modelosEq = useCadastro('modelos_equipamento'); const acCad = useCadastro('acessorios'); const vinc = useVinculos(); const { tipos: tiposAtivos } = useTiposAtivos();
   const [eqCat, setEqCat] = useState<string | null>(null); const [eqTipo, setEqTipo] = useState<string | null>(null); const [eqMarca, setEqMarca] = useState<string | null>(null); const [eqModelo, setEqModelo] = useState<string | null>(null); const [eqAc, setEqAc] = useState<string[]>([]); const [eqConf, setEqConf] = useState<null | { cat?: string | null; tipo?: string | null }>(null);
   const [orcVinc, setOrcVinc] = useState<string | null>(null);
@@ -109,9 +111,7 @@ export default function NovaOs() {
             <View style={{ flexDirection: 'row', gap: 8 }}><Botao titulo="Cancelar" variante="secundario" onPress={() => setEqConf(null)} style={{ flex: 1 }} /><Botao titulo="Trocar" onPress={() => trocar(eqConf.cat, eqConf.tipo, true)} testID="os-eq-confirmar" style={{ flex: 1 }} /></View></Cartao> : null}
           {eqTipo && marcasDaCat.length ? <Seletor rotulo="Marca (opcional)" titulo="Marca" opcoes={marcasDaCat.map((x) => ({ id: x.nome, rotulo: x.nome }))} valor={eqMarca} onChange={(v) => { setEqMarca(v); setEqModelo(null); }} placeholder="Não informar" testID="os-eq-marca" /> : null}
           {eqTipo && eqMarca && modelosDaMarca.length ? <Seletor rotulo="Modelo (opcional)" titulo="Modelo" opcoes={modelosDaMarca.map((x) => ({ id: x.nome, rotulo: x.nome }))} valor={eqModelo} onChange={setEqModelo} placeholder="Não informar" testID="os-eq-modelo" /> : null}
-          {eqTipo && acLista.length ? <><Texto style={{ fontWeight: '700' }}>Acessórios deste equipamento</Texto>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{acLista.map((a) => <Chip key={a.id} rotulo={a.nome} ativo={eqAc.includes(a.id)} onPress={() => setEqAc((l) => (l.includes(a.id) ? l.filter((x) => x !== a.id) : [...l, a.id]))} testID={`os-eq-ac-${a.nome}`} />)}</View>
-            <Texto muted>O checklist deste equipamento e os detalhes do recebimento abrem logo após criar a O.S.</Texto></> : null}
+          {eqTipo && acLista.length ? <><CaixaAcessorios lista={acLista} sel={eqAc} onChange={setEqAc} /><Texto muted>O checklist deste equipamento e os detalhes do recebimento abrem logo após criar a O.S.</Texto></> : null}
         </>; })() : null}
       <Secao titulo="Classificação" />
       <Seletor rotulo="Tipo de atendimento" opcoes={tiposVis.map((x) => ({ id: x.id, rotulo: x.nome }))} valor={tipoOk} onChange={(v) => { setTipo(v); setServicoId(null); }} placeholder="Selecionar tipo" carregando={tc.isLoading} testID="sel-tipo" onNovo={() => { setNovo('tipo'); setNomeNovo(''); setErroNovo(null); }} rotuloNovo="Cadastrar novo tipo" />
