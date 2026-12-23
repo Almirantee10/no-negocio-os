@@ -245,6 +245,14 @@ Deno.serve(async (req) => {
     const ROT: Record<string, string> = { boa: 'Boas condições', avaria: 'AVARIA', nao_testado: 'Não testado', nao_se_aplica: 'Não se aplica' };
     for (const it of (r.itens ?? []) as any[]) doc.linha(`• ${it.item}: ${ROT[it.estado] ?? it.estado}${it.obs ? ` — ${it.obs}` : ''}`);
     if (r.estado_geral) { doc.esp(4); doc.linha(`Estado geral: ${r.estado_geral}`); }
+    const { data: extras } = await user.from('os_equipamentos_extra').select('ordem,tipo_equipamento,marca,modelo,acessorios_itens,itens,estado_geral').eq('os_id', o.id).order('ordem');
+    for (const x of (extras ?? []) as any[]) {
+      doc.esp(6); doc.regua(); doc.linha(`Equipamento ${x.ordem + 1}: ${x.tipo_equipamento}${x.marca ? ` — ${x.marca}` : ''}${x.modelo ? ` ${x.modelo}` : ''}`, { b: true, s: 12 });
+      const acs = ((x.acessorios_itens ?? []) as any[]).map((a) => `${a.nome}${a.qtd > 1 ? ` (x${a.qtd})` : ''}`).join(', ');
+      doc.linha(`Acessórios recebidos: ${acs || 'nenhum informado'}`);
+      for (const it of (x.itens ?? []) as any[]) doc.linha(`• ${it.item}: ${ROT[it.estado] ?? it.estado}${it.obs ? ` — ${it.obs}` : ''}`);
+      if (x.estado_geral) doc.linha(`Estado geral: ${x.estado_geral}`);
+    }
     doc.esp(6); doc.regua();
     doc.linha('Este documento é o comprovante de recebimento do aparelho para análise. NÃO é aprovação de orçamento nem nota fiscal. O diagnóstico e o valor serão informados antes de qualquer serviço.', { s: 9, cor: 0.3 });
     doc.esp(8); doc.garantir(120);

@@ -19,7 +19,7 @@ try {
   await page.reload(); await page.getByTestId('srv-busca').waitFor({ timeout: 20000 }); await page.getByTestId('srv-busca').fill('alto-falante'); await page.getByText(/R\$ 120,50/).first().waitFor({ timeout: 15000 }); check(await page.getByText(/R\$ 120,50.*garantia 45 dias/).first().isVisible(), 'valor e garantia persistem após recarregar');
   // 4) desativar não apaga
   await page.getByTestId('srv-E2E Alto-falante ' + SUF + '').getByRole('button', { name: 'Desativar' }).click(); await page.getByText('Mostrar inativos').click();
-  await page.getByText('E2E Alto-falante ' + SUF + ' (inativo)').waitFor({ timeout: 15000 }).catch(() => {}); check(await page.getByText('E2E Alto-falante ' + SUF + ' (inativo)').isVisible(), 'serviço desativado fica no histórico como inativo');
+  await page.getByTestId('srv-ativar-E2E Alto-falante ' + SUF).waitFor({ timeout: 15000 }).catch(() => {}); check(await page.getByTestId('srv-ativar-E2E Alto-falante ' + SUF).isVisible(), 'serviço desativado fica no histórico como inativo');
   await page.getByTestId('srv-E2E Alto-falante ' + SUF + '').getByRole('button', { name: 'Ativar' }).click();
   // 5) O.S.: ordem tipo -> categoria -> serviço, filtros e preenchimento
   await page.goto(BASE + '/os/nova'); await page.getByTestId('sel-tipo').waitFor({ timeout: 20000 });

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../lib/useTheme';
+import { BotaoIcone, ToggleAtivo, type TipoAcao } from './BotaoIcone';
 import { useCadastro, useCadastroMut, type Tabela } from '../lib/queries/cadastros';
 import { filtrarCad, mover, normNome, type CadItem } from '../lib/cadastros';
 import { AcessoriosVinculados } from './AcessoriosVinculados';
@@ -44,8 +45,7 @@ export function CadastroCrud({ tabela, cor, icone, singular, escopo, tiposVincul
             <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: cor + (claro ? '1A' : '33'), alignItems: 'center', justifyContent: 'center' }}><Ionicons name={icone} size={22} color={cor} /></View>
             <View style={{ flex: 1 }}><Text style={{ color: t.fg, fontWeight: '700', fontSize: 17 }}>{x.nome}</Text>
               <Text style={{ color: x.ativo ? '#16A34A' : t.muted, fontSize: 14 }}>{x.ativo ? 'Ativo' : 'Inativo'}</Text></View>
-            <Pressable testID={`cad-${x.ativo ? 'desativar' : 'ativar'}-${x.nome}`} accessibilityRole="button" accessibilityLabel={`${x.ativo ? 'Desativar' : 'Ativar'} ${x.nome}`} onPress={() => run(() => m.editar.mutateAsync({ id: x.id, ativo: !x.ativo }))}>
-              <Ionicons name={x.ativo ? 'checkmark-circle' : 'ellipse-outline'} size={30} color={x.ativo ? '#16A34A' : t.muted} /></Pressable>
+            <ToggleAtivo ativo={x.ativo} testID={`cad-${x.ativo ? 'desativar' : 'ativar'}-${x.nome}`} rotulo={`${x.ativo ? 'Desativar' : 'Ativar'} ${x.nome}`} onPress={() => run(() => m.editar.mutateAsync({ id: x.id, ativo: !x.ativo }))} />
           </View>
           {edit === x.id ? (<View style={{ gap: 8 }}>
             <Campo rotulo="Nome" value={nomeEd} onChangeText={setNomeEd} testID="cad-edit-nome" />
@@ -55,13 +55,11 @@ export function CadastroCrud({ tabela, cor, icone, singular, escopo, tiposVincul
               <Pressable testID="cad-edit-salvar" onPress={() => run(async () => { const nome = normNome(nomeEd); if (nome.length < 1) throw new Error('Informe o nome.'); await m.editar.mutateAsync({ id: x.id, nome, ...(tabela === 'tipos_equipamento' && catEd ? { categoria_id: catEd } : {}) }); setEdit(null); }, 'Alterações salvas.')} style={{ flex: 1, minHeight: 44, borderRadius: 12, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: t.onPrimary, fontWeight: '700' }}>Salvar</Text></Pressable></View>
           </View>) : (<View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 4 }}>
             {([
-              ['arrow-up', 'Subir', () => run(() => m.ordenar.mutateAsync(mover(doEscopo, x.id, -1))), t.fg],
-              ['arrow-down', 'Descer', () => run(() => m.ordenar.mutateAsync(mover(doEscopo, x.id, 1))), t.fg],
-              ['create-outline', 'Editar', () => { setEdit(x.id); setNomeEd(x.nome); setTiposEd(x.tipos_ids ?? []); setCatEd(x.categoria_id ?? null); }, t.fg],
-              ['trash-outline', 'Excluir', () => run(() => m.excluir.mutateAsync(x.id), 'Cadastro excluído.'), t.fg],
-            ] as [any, string, () => void, string][]).map(([ic, rot, fn, c]) => (
-              <Pressable key={rot} testID={`cad-${rot.toLowerCase()}-${x.nome}`} accessibilityRole="button" accessibilityLabel={`${rot} ${x.nome}`} onPress={fn} style={{ width: 48, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' }}>
-                <Ionicons name={ic} size={21} color={c} /></Pressable>))}
+              ['subir', 'Subir', () => run(() => m.ordenar.mutateAsync(mover(doEscopo, x.id, -1)))],
+              ['descer', 'Descer', () => run(() => m.ordenar.mutateAsync(mover(doEscopo, x.id, 1)))],
+              ['editar', 'Editar', () => { setEdit(x.id); setNomeEd(x.nome); setTiposEd(x.tipos_ids ?? []); setCatEd(x.categoria_id ?? null); }],
+              ['excluir', 'Excluir', () => run(() => m.excluir.mutateAsync(x.id), 'Cadastro excluído.')],
+            ] as [TipoAcao, string, () => void][]).map(([tp, rot, fn]) => <BotaoIcone key={rot} tipo={tp} testID={`cad-${rot.toLowerCase()}-${x.nome}`} rotulo={`${rot} ${x.nome}`} onPress={fn} />)}
           </View>)}
           {tabela === 'tipos_equipamento' && edit !== x.id ? <><VinculosEquipamento tipoId={x.id} tipoNome={x.nome} categoriaId={x.categoria_id} /><AcessoriosVinculados tipoId={x.id} categoriaId={x.categoria_id} /></> : null}
         </View>))}

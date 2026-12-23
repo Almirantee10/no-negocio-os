@@ -66,6 +66,12 @@ const agricola: CategoriaV2 = {
     { nome: 'Calibração de equipamento agrícola', atend: ['Calibração'], tipos: [...GPS, ...MON, 'Sensor', 'Válvula solenoide', 'Controlador eletrônico', 'Atuador elétrico'] },
     { nome: 'Diagnóstico geral', atend: ['Diagnóstico'], tipos: AGRO_TIPOS },
     { nome: 'Revisão geral', atend: ['Revisão', 'Manutenção preventiva', 'Garantia'], tipos: AGRO_TIPOS },
+    { nome: 'Revisão do receptor GPS', atend: ['Revisão'], tipos: ['Receptor GPS', 'Antena GPS'] },
+    { nome: 'Revisão de conectores', atend: ['Revisão'], tipos: [...GPS, ...MON, ...ELE, ...CHI] },
+    { nome: 'Revisão de alimentação elétrica', atend: ['Revisão'], tipos: [...GPS, ...MON, ...ELE, ...CHI] },
+    { nome: 'Revisão de comunicação', atend: ['Revisão'], tipos: [...GPS, ...MON, ...ELE] },
+    { nome: 'Revisão do monitor', atend: ['Revisão'], tipos: MON },
+    { nome: 'Revisão do chicote elétrico', atend: ['Revisão'], tipos: CHI },
   ],
   acessorios: [
     { nome: 'Cabo de alimentação', tipos: [...GPS, ...MON, ...ELE, ...ATU] },
@@ -117,7 +123,7 @@ const celulares: CategoriaV2 = {
   ],
   atendimentos: [
     { nome: 'Diagnóstico' }, { nome: 'Reparo eletrônico' }, { nome: 'Substituição de componentes' }, { nome: 'Manutenção corretiva' },
-    { nome: 'Atualização de software', tipos: CEL_SMART }, { nome: 'Limpeza interna' }, { nome: 'Recuperação de dados', tipos: CEL_SMART }, { nome: 'Garantia' },
+    { nome: 'Atualização de software', tipos: CEL_SMART }, { nome: 'Limpeza interna' }, { nome: 'Recuperação de dados', tipos: CEL_SMART }, { nome: 'Garantia' }, { nome: 'Revisão' },
   ],
   servicos: [
     { nome: 'Troca de tela', atend: ['Substituição de componentes', 'Manutenção corretiva', 'Garantia'], tipos: CEL_ALL },
@@ -133,7 +139,10 @@ const celulares: CategoriaV2 = {
     { nome: 'Restauração de software', atend: ['Atualização de software', 'Recuperação de dados'], tipos: CEL_SMART },
     { nome: 'Reparo de biometria', atend: ['Reparo eletrônico'], tipos: CEL_SMART },
     { nome: 'Recuperação de dados do aparelho', atend: ['Recuperação de dados'], tipos: CEL_SMART },
-    { nome: 'Diagnóstico geral', atend: ['Diagnóstico'], tipos: CEL_ALL },
+    { nome: 'Diagnóstico geral (Celulares)', atend: ['Diagnóstico'], tipos: CEL_ALL },
+    { nome: 'Revisão geral do aparelho', atend: ['Revisão'], tipos: CEL_ALL },
+    { nome: 'Revisão da bateria', atend: ['Revisão'], tipos: CEL_ALL },
+    { nome: 'Revisão do conector de carga', atend: ['Revisão'], tipos: CEL_ALL },
   ],
   acessorios: ['Carregador', 'Cabo USB', 'Capinha', 'Película', 'Chip SIM', 'Cartão de memória', 'Caixa original'].map((nome) => ({ nome })),
   checklists: { Smartphone: celChk(), 'Smartphone dobrável': celChk(['Estado da dobradiça', 'Estado da tela interna e externa']), 'Celular convencional': celChk([], true) },
@@ -168,10 +177,10 @@ const eletro: CategoriaV2 = {
   atendimentos: [
     { nome: 'Diagnóstico' }, { nome: 'Reparo elétrico' }, { nome: 'Reparo eletrônico' },
     { nome: 'Reparo mecânico', tipos: [...LAV, 'Geladeira', 'Freezer', ...PEQ, 'Bebedouro', 'Purificador de água', 'Ar-condicionado'] },
-    { nome: 'Manutenção preventiva' }, { nome: 'Manutenção corretiva' }, { nome: 'Substituição de componentes' }, { nome: 'Limpeza' }, { nome: 'Garantia' }, { nome: 'Teste de funcionamento' },
+    { nome: 'Manutenção preventiva' }, { nome: 'Manutenção corretiva' }, { nome: 'Substituição de componentes' }, { nome: 'Limpeza' }, { nome: 'Garantia' }, { nome: 'Revisão' }, { nome: 'Teste de funcionamento' },
   ],
   servicos: [
-    { nome: 'Reparo de placa eletrônica', atend: ['Reparo eletrônico', 'Manutenção corretiva'], tipos: [...TV, ...LAV, 'Geladeira', 'Freezer', ...COZ, 'Ar-condicionado'] },
+    { nome: 'Reparo de placa eletrônica (Eletrodomésticos)', atend: ['Reparo eletrônico', 'Manutenção corretiva'], tipos: [...TV, ...LAV, 'Geladeira', 'Freezer', ...COZ, 'Ar-condicionado'] },
     { nome: 'Troca de fonte', atend: ['Reparo eletrônico', 'Substituição de componentes', 'Manutenção corretiva'], tipos: TV },
     { nome: 'Troca de barras de LED', atend: ['Substituição de componentes', 'Manutenção corretiva'], tipos: TV },
     { nome: 'Reparo de motor', atend: ['Reparo elétrico', 'Reparo mecânico'], tipos: [...LAV, 'Aspirador de pó', 'Liquidificador', 'Ventilador', 'Ar-condicionado'] },
@@ -184,8 +193,13 @@ const eletro: CategoriaV2 = {
     { nome: 'Reparo de sistema de refrigeração', atend: ['Reparo mecânico', 'Manutenção corretiva'], tipos: ['Geladeira', 'Freezer', 'Bebedouro', 'Ar-condicionado'] },
     { nome: 'Substituição de componentes', atend: ['Substituição de componentes', 'Manutenção corretiva', 'Garantia'], tipos: ELET_TIPOS },
     { nome: 'Limpeza interna', atend: ['Limpeza', 'Manutenção preventiva'], tipos: ELET_TIPOS },
-    { nome: 'Diagnóstico geral', atend: ['Diagnóstico', 'Teste de funcionamento'], tipos: ELET_TIPOS },
-    { nome: 'Revisão geral', atend: ['Manutenção preventiva', 'Garantia'], tipos: ELET_TIPOS },
+    { nome: 'Diagnóstico geral (Eletrodomésticos)', atend: ['Diagnóstico', 'Teste de funcionamento'], tipos: ELET_TIPOS },
+    { nome: 'Revisão geral (Eletrodomésticos)', atend: ['Revisão', 'Manutenção preventiva', 'Garantia'], tipos: ELET_TIPOS },
+    { nome: 'Revisão de Split', atend: ['Revisão'], tipos: ['Ar-condicionado'] },
+    { nome: 'Revisão do sistema de refrigeração', atend: ['Revisão'], tipos: ['Ar-condicionado', 'Geladeira', 'Freezer', 'Bebedouro'] },
+    { nome: 'Revisão dos filtros', atend: ['Revisão'], tipos: ['Ar-condicionado', 'Aspirador de pó', 'Purificador de água', 'Bebedouro', 'Air fryer'] },
+    { nome: 'Revisão das conexões elétricas', atend: ['Revisão'], tipos: ELET_TIPOS },
+    { nome: 'Revisão de motor e correias', atend: ['Revisão'], tipos: [...LAV, 'Ventilador', 'Aspirador de pó'] },
   ],
   acessorios: [
     { nome: 'Controle remoto', tipos: [...TV, 'Ar-condicionado', 'Ventilador'] }, { nome: 'Cabo de alimentação', tipos: ELET_TIPOS },
@@ -212,3 +226,8 @@ const eletro: CategoriaV2 = {
 
 export const CATALOGO_V2: CategoriaV2[] = [agricola, celulares, eletro];
 export const montarSementeV2 = () => ({ categorias: CATALOGO_V2 });
+
+// Complemento (v3): tipo de atendimento "Revisão" e serviços de revisão específicos por equipamento, para empresas que já receberam a v2.
+export const montarSementeV3 = () => ({
+  categorias: CATALOGO_V2.map((c) => ({ nome: c.nome, tipos: [] as string[], marcas: [], atendimentos: [{ nome: 'Revisão' }], servicos: c.servicos.filter((x) => x.atend.includes('Revisão')), acessorios: [], checklists: {} })),
+});

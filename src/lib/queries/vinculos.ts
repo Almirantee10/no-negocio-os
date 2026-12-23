@@ -29,3 +29,18 @@ export function useAlterarVinculo(tabela: TabVinc) {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['cad-vinc'] }); void qc.invalidateQueries({ queryKey: ['cad'] }); void qc.invalidateQueries({ queryKey: ['tipos-cat'] }); void qc.invalidateQueries({ queryKey: ['estrutura-cat'] }); },
   });
 }
+
+// Reordena os registros vinculados de um equipamento (troca a posição de um item com a do vizinho, sem tocar nos outros).
+export function useMoverVinculo(tabela: TabVinc) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { lista: LinhaVinc[]; id: string; dir: -1 | 1 }) => {
+      const i = v.lista.findIndex((x) => x.id === v.id); const j = i + v.dir; if (i < 0 || j < 0 || j >= v.lista.length) return;
+      const nova = [...v.lista]; [nova[i], nova[j]] = [nova[j], nova[i]];
+      const ords = v.lista.map((x) => x.ordem); const distintas = new Set(ords).size === ords.length;
+      const valores = distintas ? ords : ords.map((_, k) => Math.min(...ords) + k);
+      for (let k = 0; k < nova.length; k++) { if (nova[k].ordem === valores[k]) continue; const { error } = await supabase.from(tabela).update({ ordem: valores[k] }).eq('id', nova[k].id); if (error) throw new Error('Não foi possível reordenar. Verifique sua permissão.'); }
+    },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['cad-vinc'] }); void qc.invalidateQueries({ queryKey: ['cad'] }); void qc.invalidateQueries({ queryKey: ['tipos-cat'] }); },
+  });
+}

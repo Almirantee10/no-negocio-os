@@ -1,3 +1,4 @@
+import { BotaoIcone, ToggleAtivo, type TipoAcao } from '../../src/components/BotaoIcone';
 import React, { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -38,14 +39,12 @@ export default function Checklists() {
           <View key={i} testID={`item-${i}`} style={{ gap: 6, borderRadius: 14, borderWidth: 1, borderColor: t.border, backgroundColor: t.bg === '#FFFFFF' ? '#FFFFFF' : t.card, padding: 12, opacity: inativos.includes(it) ? 0.7 : 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <View style={{ flex: 1 }}><Campo rotulo={`Item ${i + 1}`} value={it} onChangeText={(v) => { if (inativos.includes(it)) setInativos(inativos.map((x) => (x === it ? v : x))); setItens(itens.map((x, k) => (k === i ? v : x))); }} /></View>
-              <Pressable testID={`item-ativo-${i}`} accessibilityRole="button" accessibilityLabel={`${inativos.includes(it) ? 'Ativar' : 'Desativar'} item ${i + 1}`} onPress={() => setInativos(inativos.includes(it) ? inativos.filter((x) => x !== it) : [...inativos, it])}>
-                <Ionicons name={inativos.includes(it) ? 'ellipse-outline' : 'checkmark-circle'} size={30} color={inativos.includes(it) ? t.muted : '#16A34A'} /></Pressable>
+              <ToggleAtivo ativo={!inativos.includes(it)} testID={`item-ativo-${i}`} rotulo={`${inativos.includes(it) ? 'Ativar' : 'Desativar'} item ${i + 1}`} onPress={() => setInativos(inativos.includes(it) ? inativos.filter((x) => x !== it) : [...inativos, it])} />
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Text style={{ color: inativos.includes(it) ? t.muted : '#16A34A', fontSize: 14 }}>{inativos.includes(it) ? 'Inativo' : 'Ativo'}</Text>
               <View style={{ flexDirection: 'row', gap: 4 }}>
-                {([['arrow-up', 'Subir', i === 0, () => mover(i, -1), `item-subir-${i}`], ['arrow-down', 'Descer', i === itens.length - 1, () => mover(i, 1), `item-descer-${i}`], ['trash-outline', 'Excluir', false, () => { setInativos(inativos.filter((x) => x !== it)); setItens(itens.filter((_, k) => k !== i)); }, `item-remover-${i}`]] as [any, string, boolean, () => void, string][]).map(([ic, rot, off, fn, tid]) => (
-                  <Pressable key={rot} testID={tid} disabled={off} accessibilityRole="button" accessibilityLabel={`${rot} item ${i + 1}`} onPress={fn} style={{ width: 48, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.3 : 1 }}><Ionicons name={ic} size={21} color={t.fg} /></Pressable>))}
+                {([['subir', 'Subir', i === 0, () => mover(i, -1), `item-subir-${i}`], ['descer', 'Descer', i === itens.length - 1, () => mover(i, 1), `item-descer-${i}`], ['excluir', 'Excluir', false, () => { setInativos(inativos.filter((x) => x !== it)); setItens(itens.filter((_, k) => k !== i)); }, `item-remover-${i}`]] as [TipoAcao, string, boolean, () => void, string][]).map(([tp, rot, off, fn, tid]) => <BotaoIcone key={rot} tipo={tp} testID={tid} desabilitado={off} rotulo={`${rot} item ${i + 1}`} onPress={fn} />)}
               </View>
             </View>
           </View>))}

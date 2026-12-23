@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useTheme } from '../../src/lib/useTheme';
+import { BotaoIcone, ToggleAtivo, type TipoAcao } from '../../src/components/BotaoIcone';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../../src/lib/supabase';
 import { useSessao } from '../../src/lib/queries/sessao';
@@ -14,7 +17,7 @@ type Item = { segmentos?: string[] | null; id: string; nome: string; ativo: bool
 export default function Atendimentos() {
   const { empresa, pode } = useSessao(); const qc = useQueryClient(); const porCat = tiposDaEmpresa(empresa).includes('interna'); const { catId } = useCategoriaSel(); const tiposEq = useCadastro('tipos_equipamento');
   const [nome, setNome] = useState(''); const [erro, setErro] = useState<string | null>(null); const [ok, setOk] = useState<string | null>(null); const [salvando, setSalvando] = useState(false); const [aberto, setAberto] = useState<string | null>(null);
-  const podeEditar = pode('config.editar');
+  const podeEditar = pode('config.editar'); const t = useTheme(); const claro = t.bg === '#FFFFFF'; const [edit, setEdit] = useState<string | null>(null); const [nomeEd, setNomeEd] = useState('');
   const { data, isLoading } = useQuery({ queryKey: ['cad', 'atend', empresa?.id], enabled: !!empresa, queryFn: async () => { const { data, error } = await supabase.from('tipos_atendimento').select('id,nome,ativo,ordem,segmentos,categorias_ids,tipos_equipamento_ids').order('ordem').order('nome'); if (error) throw error; return data as Item[]; } });
   const refresh = () => { void qc.invalidateQueries({ queryKey: ['cad'] }); void qc.invalidateQueries({ queryKey: ['tipos-cat'] }); void qc.invalidateQueries({ queryKey: ['estrutura-cat'] }); void qc.invalidateQueries({ queryKey: ['cad-vinc'] }); };
   const lista = (data ?? []).filter((i) => !porCat || !catId || !(i.segmentos ?? []).includes('interna') || i.categorias_ids.includes(catId));
@@ -39,17 +42,31 @@ export default function Atendimentos() {
       {podeEditar ? <Cartao><Campo rotulo="Novo tipo de atendimento" value={nome} onChangeText={setNome} testID="cad-nome" placeholder="Nome" />
         {erro ? <Erro mensagem={erro} /> : null}{ok ? <Sucesso mensagem={ok} /> : null}
         <Botao titulo="Salvar" onPress={salvar} carregando={salvando} testID="cad-salvar" /></Cartao> : <Texto muted>Somente quem gerencia o negócio pode cadastrar.</Texto>}
-      {isLoading ? <Carregando /> : lista.map((i) => (
-        <Cartao key={i.id} testID={`atend-${i.nome}`}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <Texto style={{ flex: 1, minWidth: 140, fontWeight: '700', opacity: i.ativo ? 1 : 0.5 }}>{i.nome}{i.ativo ? '' : ' (inativo)'}</Texto>
-          {podeEditar ? <>
-            {porCat ? <Botao titulo={`Equipamentos (${i.tipos_equipamento_ids.filter((t) => tiposDaCat.some((x) => x.id === t)).length})`} variante="secundario" onPress={() => setAberto(aberto === i.id ? null : i.id)} style={{ minHeight: 40 }} testID={`atend-eq-${i.nome}`} /> : null}
-            <Botao titulo="↑" variante="secundario" onPress={() => mover(i, -1)} style={{ minHeight: 40, minWidth: 44 }} /><Botao titulo="↓" variante="secundario" onPress={() => mover(i, 1)} style={{ minHeight: 40, minWidth: 44 }} />
-            <Botao titulo={i.ativo ? 'Desativar' : 'Ativar'} variante="secundario" onPress={() => alterar(i, { ativo: !i.ativo })} style={{ minHeight: 40 }} />
-            <Botao titulo="Excluir" variante="secundario" onPress={() => excluir(i)} style={{ minHeight: 40 }} testID={`atend-excluir-${i.nome}`} /></> : null}</View>
+      {isLoading ? <Carregando /> : lista.map((i) => { const nEq = i.tipos_equipamento_ids.filter((x) => tiposDaCat.some((e) => e.id === x)).length; return (
+        <View key={i.id} testID={`atend-${i.nome}`} style={{ borderRadius: 14, borderWidth: 1, borderColor: t.border, backgroundColor: t.card, padding: 12, gap: 8, opacity: i.ativo ? 1 : 0.7 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: '#D97706' + (claro ? '1A' : '33'), alignItems: 'center', justifyContent: 'center' }}><Ionicons name="construct-outline" size={22} color="#D97706" /></View>
+            <View style={{ flex: 1 }}><Text style={{ color: t.fg, fontWeight: '700', fontSize: 17 }}>{i.nome}</Text>
+              <Text style={{ color: i.ativo ? '#16A34A' : t.muted, fontSize: 14 }}>{i.ativo ? 'Ativo' : 'Inativo'}{porCat ? ` · ${nEq} equipamento${nEq === 1 ? '' : 's'}` : ''}</Text></View>
+            {podeEditar ? <ToggleAtivo ativo={i.ativo} testID={`atend-${i.ativo ? 'desativar' : 'ativar'}-${i.nome}`} rotulo={`${i.ativo ? 'Desativar' : 'Ativar'} ${i.nome}`} onPress={() => alterar(i, { ativo: !i.ativo })} /> : null}
+          </View>
+          {edit === i.id ? (<View style={{ gap: 8 }}>
+            <TextInput testID="atend-edit-nome" accessibilityLabel="Nome" value={nomeEd} onChangeText={setNomeEd} style={{ minHeight: 46, borderRadius: 999, borderWidth: 1, borderColor: t.border, paddingHorizontal: 16, color: t.fg, fontSize: 16 }} />
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Pressable onPress={() => setEdit(null)} style={{ flex: 1, minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: t.border, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: t.fg, fontWeight: '700' }}>Cancelar</Text></Pressable>
+              <Pressable testID="atend-edit-salvar" onPress={async () => { const n = nomeEd.trim(); if (n.length < 2) return setErro('Informe o nome (mínimo 2 caracteres).'); await alterar(i, { nome: n }); setEdit(null); }} style={{ flex: 1, minHeight: 44, borderRadius: 12, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: t.onPrimary, fontWeight: '700' }}>Salvar</Text></Pressable></View>
+          </View>) : podeEditar ? (<View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 4 }}>
+            {([
+              ...(porCat ? [['vincular', 'Equipamentos', () => setAberto(aberto === i.id ? null : i.id), `atend-eq-${i.nome}`]] : []),
+              ['subir', 'Subir', () => mover(i, -1), `atend-subir-${i.nome}`],
+              ['descer', 'Descer', () => mover(i, 1), `atend-descer-${i.nome}`],
+              ['editar', 'Editar', () => { setEdit(i.id); setNomeEd(i.nome); }, `atend-editar-${i.nome}`],
+              ['excluir', 'Excluir', () => excluir(i), `atend-excluir-${i.nome}`],
+            ] as [TipoAcao, string, () => void, string][]).map(([tp, rot, fn, tid]) => <BotaoIcone key={rot} tipo={tp} testID={tid} rotulo={`${rot} ${i.nome}`} onPress={fn} destaque={tp === 'vincular' && aberto === i.id} />)}
+          </View>) : null}
           {aberto === i.id ? <View style={{ gap: 6 }}><Texto muted>Equipamentos desta categoria que recebem este atendimento:</Texto>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{tiposDaCat.map((t) => { const on = i.tipos_equipamento_ids.includes(t.id); return <Chip key={t.id} rotulo={t.nome} ativo={on} testID={`atend-vinc-${i.nome}-${t.nome}`} onPress={() => alterar(i, { tipos_equipamento_ids: on ? i.tipos_equipamento_ids.filter((x) => x !== t.id) : [...i.tipos_equipamento_ids, t.id] })} />; })}</View></View> : null}
-        </Cartao>))}
+        </View>); })}
       {!isLoading && !lista.length ? <Texto muted>Nenhum registro vinculado a esta categoria.</Texto> : null}
     </Tela>
   );

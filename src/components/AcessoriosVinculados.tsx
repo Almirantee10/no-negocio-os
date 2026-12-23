@@ -1,3 +1,5 @@
+import { router } from 'expo-router';
+import { BotaoIcone } from './BotaoIcone';
 import React, { useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -29,8 +31,10 @@ export function AcessoriosVinculados({ tipoId, categoriaId }: { tipoId: string; 
         {!linhas.length ? <Texto muted>Nenhum acessório vinculado a este equipamento. Na O.S. nenhum acessório será oferecido.</Texto> : linhas.map(({ a }, i) => (
           <View key={a.id} testID={`vinc-${tipoId}-${a.nome}`} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, opacity: a.ativo ? 1 : 0.55 }}>
             <Text style={{ color: t.fg, fontSize: 16, flex: 1 }}>{a.nome}{a.ativo ? '' : ' (inativo)'}</Text>
-            {([['arrow-up', 'Subir', () => mover(i, -1)], ['arrow-down', 'Descer', () => mover(i, 1)], ['unlink-outline', 'Remover vínculo', () => run(() => m.remover.mutateAsync({ tipo_id: tipoId, acessorio_id: a.id }))]] as [any, string, () => any][]).map(([ic, rot, fn]) => (
-              <Pressable key={rot} testID={`vinc-${rot === 'Subir' ? 'subir' : rot === 'Descer' ? 'descer' : 'remover'}-${a.nome}`} accessibilityRole="button" accessibilityLabel={`${rot} ${a.nome}`} onPress={fn} style={{ width: 44, height: 40, alignItems: 'center', justifyContent: 'center' }}><Ionicons name={ic} size={20} color={t.fg} /></Pressable>))}
+            <BotaoIcone tipo="subir" testID={`vinc-subir-${a.nome}`} rotulo={`Subir ${a.nome}`} desabilitado={i === 0} onPress={() => mover(i, -1)} />
+            <BotaoIcone tipo="descer" testID={`vinc-descer-${a.nome}`} rotulo={`Descer ${a.nome}`} desabilitado={i === linhas.length - 1} onPress={() => mover(i, 1)} />
+            <BotaoIcone tipo="editar" testID={`vinc-editar-${a.nome}`} rotulo={`Editar ${a.nome}`} onPress={() => router.push({ pathname: '/cadastros/acessorios' as any, params: categoriaId ? { cat: categoriaId } : {} })} />
+            <BotaoIcone tipo="remover" testID={`vinc-remover-${a.nome}`} rotulo={`Remover vínculo ${a.nome}`} onPress={() => run(() => m.remover.mutateAsync({ tipo_id: tipoId, acessorio_id: a.id }))} />
           </View>))}
         <Pressable testID={`vinc-add-${tipoId}`} accessibilityRole="button" onPress={() => { setSel([]); setBusca(''); setModal(true); }} style={{ minHeight: 44, borderRadius: 999, borderWidth: 1, borderColor: t.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 4 }}>
           <Ionicons name="add" size={20} color={t.fg} /><Text style={{ color: t.fg, fontWeight: '600' }}>Adicionar acessórios</Text></Pressable>
