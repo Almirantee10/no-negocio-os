@@ -2,7 +2,7 @@ import { abrir, entrar, check, BASE } from './lib.mjs';
 const { browser, page } = await abrir();
 try {
   await page.goto(BASE + '/entrar');
-  await page.getByText('Criar conta grátis').click();
+  await page.getByText('Criar conta').click();
   await page.getByRole('button', { name: 'Criar conta' }).click();
   check(await page.getByText('Informe um e-mail válido').isVisible(), 'cadastro valida e-mail');
   await page.goto(BASE + '/entrar'); await entrar(page);

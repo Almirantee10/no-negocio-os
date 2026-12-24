@@ -20,7 +20,7 @@ export default function BemVindo() {
       </View>
       <View style={{ gap: 6, marginTop: 18 }}>
         <Text style={{ color: t.fg, fontSize: 30, fontWeight: '800' }} accessibilityRole="header">{MARCA.slogan}</Text>
-        <Texto muted>Escolha a solução desenvolvida para o seu negócio. 7 dias grátis, sem cartão.</Texto>
+        <Texto muted>Escolha a solução desenvolvida para o seu negócio.</Texto>
       </View>
       <Grade min={250} gap={14} style={{ marginTop: 8 }}>
         {SOLUCOES.map((s) => (

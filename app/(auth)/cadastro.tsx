@@ -5,6 +5,7 @@ import { Link, useLocalSearchParams } from 'expo-router';
 import { segmentoInicial } from '../../src/lib/solucoes';
 import { rotuloTipo } from '../../src/lib/tiposNegocio';
 import { supabase } from '../../src/lib/supabase';
+import { MSG_CADASTRO_FECHADO, cadastroAberto } from '../../src/lib/lancamento';
 import { Botao, Campo, Erro, Sucesso, Texto, Tela, Titulo } from '../../src/components/ui';
 
 export default function Cadastro() {
@@ -13,27 +14,28 @@ export default function Cadastro() {
   const [erro, setErro] = useState<string | null>(null); const [ok, setOk] = useState(false); const [carregando, setCarregando] = useState(false);
   async function criar() {
     setErro(null);
+    if (!cadastroAberto()) return setErro(MSG_CADASTRO_FECHADO);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setErro('Informe um e-mail válido.');
     if (senha.length < 8) return setErro('A senha precisa ter pelo menos 8 caracteres.');
     if (senha !== conf) return setErro('As senhas não conferem.');
     setCarregando(true);
     const { data, error } = await supabase.auth.signUp({ email: email.trim(), password: senha, options: seg ? { data: { tipo_negocio_inicial: seg } } : undefined });
     setCarregando(false);
-    if (error) return setErro(error.message);
+    if (error) return setErro(!cadastroAberto() || /database error|P0001|a partir de 15/i.test(error.message) ? MSG_CADASTRO_FECHADO : error.message);
     if (!data.session) setOk(true); // confirmacao de e-mail ativa
   }
   return (
     <Tela>
       <View style={{ marginTop: 12, alignItems: 'center' }}><Logo variante="vertical" largura={200} /></View>
       <Titulo>Criar conta</Titulo>
-      <Texto muted>7 dias grátis para testar tudo, com os limites do plano PRO (4 usuários e 10 fotos por O.S.). Depois: PRO R$ 99,90/mês ou MASTER R$ 189,90/mês. Sem cartão.</Texto>
+      {cadastroAberto() ? <Texto muted>Crie sua conta para organizar seus atendimentos, orçamentos e recebimentos.</Texto> : <Texto testID="cadastro-fechado" style={{ fontWeight: '700' }}>{MSG_CADASTRO_FECHADO}</Texto>}
       {seg ? <Texto testID="segmento-escolhido" style={{ fontWeight: '700' }}>Solução escolhida: {rotuloTipo(seg)}. Você poderá mudar na próxima etapa.</Texto> : null}
       <Campo rotulo="E-mail" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" testID="email" />
       <Campo rotulo="Senha (mín. 8 caracteres)" value={senha} onChangeText={setSenha} secureTextEntry testID="senha" />
       <Campo rotulo="Confirmar senha" value={conf} onChangeText={setConf} secureTextEntry testID="conf" />
       {erro ? <Erro mensagem={erro} /> : null}
       {ok ? <Sucesso mensagem="Enviamos um link de confirmação para o seu e-mail. Confirme e depois entre." /> : null}
-      <Botao titulo="Criar conta" onPress={criar} carregando={carregando} />
+      <Botao titulo="Criar conta" onPress={criar} carregando={carregando} desabilitado={!cadastroAberto()} />
       <Link href="/(auth)/entrar"><Texto>Já tenho conta. <Texto style={{ fontWeight: '700' }}>Entrar</Texto></Texto></Link>
     </Tela>
   );

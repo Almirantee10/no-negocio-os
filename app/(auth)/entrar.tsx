@@ -24,7 +24,7 @@ export default function Entrar() {
       <Campo rotulo="Senha" value={senha} onChangeText={setSenha} secureTextEntry testID="senha" onSubmitEditing={entrar} />
       {erro ? <Erro mensagem={erro} /> : null}
       <Botao titulo="Entrar" onPress={entrar} carregando={carregando} />
-      <Link href="/(auth)/cadastro"><Texto>Ainda não tem conta? <Texto style={{ fontWeight: '700' }}>Criar conta grátis</Texto></Texto></Link>
+      <Link href="/(auth)/cadastro"><Texto>Ainda não tem conta? <Texto style={{ fontWeight: '700' }}>Criar conta</Texto></Texto></Link>
     </Tela>
   );
 }
