@@ -21,6 +21,8 @@ export default function Cadastro() {
     setCarregando(true);
     const { data, error } = await supabase.auth.signUp({ email: email.trim(), password: senha, options: seg ? { data: { tipo_negocio_inicial: seg } } : undefined });
     setCarregando(false);
+    if (!error && data.user && (data.user.identities?.length ?? 1) === 0) return setErro('Este e-mail já está cadastrado. Entre na sua conta ou use "Esqueceu sua senha?" para recuperar o acesso.');
+    if (error && /already registered|already been registered|user_already_exists/i.test(error.message)) return setErro('Este e-mail já está cadastrado. Entre na sua conta ou use "Esqueceu sua senha?" para recuperar o acesso.');
     if (error) return setErro(!cadastroAberto() || /database error|P0001|a partir de 15/i.test(error.message) ? MSG_CADASTRO_FECHADO : error.message);
     if (!data.session) setOk(true); // confirmacao de e-mail ativa
   }

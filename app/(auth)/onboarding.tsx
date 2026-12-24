@@ -30,7 +30,7 @@ export default function Onboarding() {
     if (!r.success) { const e: Record<string, string> = {}; for (const i of r.error.issues) e[i.path.join('.')] = i.message; setErros(e); return; }
     setErros({}); setCarregando(true);
     const { data: id, error } = await supabase.rpc('criar_empresa', { p: r.data });
-    if (error || !id) { setCarregando(false); setErro('Não foi possível criar a empresa. Tente novamente.'); return; }
+    if (error || !id) { setCarregando(false); const dup = (error as any)?.code === '23505' || /empresas_doc_uq|duplicate key/i.test(error?.message ?? ''); if (dup) setErros({ doc: 'CPF ou CNPJ já cadastrado em outra conta.' }); setErro(dup ? 'Este CPF ou CNPJ já está cadastrado em outra conta. Entre com a conta que já existe ou confira o número digitado.' : 'Não foi possível criar a empresa. Tente novamente.'); return; }
     await supabase.from('empresas').update({ tipos_negocio: tipos }).eq('id', id as string);
     if (r.data.contatos.length) await supabase.from('empresas').update({ contatos: r.data.contatos }).eq('id', id as string);
     const cats = categoriasPorSegmento(r.data.segmento).map((nome) => ({ empresa_id: id as string, nome }));

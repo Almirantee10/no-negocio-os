@@ -115,7 +115,7 @@ Deno.serve(async (req) => {
       if (!docValido(novo)) return json({ erro: 'CPF ou CNPJ inválido. Confira os números.' }, 422);
       if (!(e.doc ?? '').replace(/\D/g, '') || !a.asaas_customer_id) {
         const { error: ed } = await db.from('empresas').update({ doc: novo, doc_tipo: novo.length === 11 ? 'cpf' : 'cnpj' }).eq('id', m.empresa_id);
-        if (ed) return json({ erro: 'Não foi possível salvar o CPF/CNPJ. Tente novamente.' }, 500);
+        if (ed) return ed.code === '23505' ? json({ erro: 'Este CPF ou CNPJ já está cadastrado em outra conta.' }, 409) : json({ erro: 'Não foi possível salvar o CPF/CNPJ. Tente novamente.' }, 500);
         e.doc = novo;
       }
     }
