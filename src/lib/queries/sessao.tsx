@@ -8,7 +8,7 @@ import { iniciarCache, restaurarCache, limparCacheOffline, salvarPerfil, lerPerf
 export type Papel = 'proprietario' | 'gestor' | 'tecnico';
 export type Empresa = { id: string; nome: string; responsavel: string; segmento: string | null; chave_pix: string | null; endereco?: Record<string, any>; logo_path: string | null; whatsapp: string | null; telefone: string | null; email: string | null; doc: string | null; garantia_padrao: string | null; campos_obrigatorios_conclusao: string[]; fotos_obrigatorias?: boolean; usar_despesas?: boolean; tipos_negocio?: string[] };
 export type Sessao = {
-  carregando: boolean; session: Session | null; empresa: Empresa | null; papel: Papel | null;
+  carregando: boolean; recuperando: boolean; session: Session | null; empresa: Empresa | null; papel: Papel | null;
   pode: (chave: string) => boolean; recarregar: () => Promise<void>; sair: () => Promise<void>;
 };
 const Ctx = createContext<Sessao | null>(null);
@@ -20,6 +20,7 @@ export function SessaoProvider({ children }: { children: React.ReactNode }) {
   const [papel, setPapel] = useState<Papel | null>(null);
   const [permissoes, setPermissoes] = useState<Set<string>>(new Set());
   const qc = useQueryClient();
+  const [recuperando, setRecuperando] = useState(false);
 
   // Sem rede: usa o último perfil salvo deste usuário (só se ainda não há empresa carregada).
   const usarPerfilSalvo = useCallback(async (uid: string) => {
@@ -47,7 +48,7 @@ export function SessaoProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let vivo = true;
     supabase.auth.getSession().then(async ({ data }) => { if (!vivo) return; setSession(data.session); if (data.session) await restaurarCache(qc, data.session.user.id); await carregarEmpresa(data.session); if (vivo) setCarregando(false); });
-    const { data: sub } = supabase.auth.onAuthStateChange((e, s) => { setSession(s); if (e !== 'TOKEN_REFRESHED') void carregarEmpresa(s); });
+    const { data: sub } = supabase.auth.onAuthStateChange((e, s) => { if (e === 'PASSWORD_RECOVERY') setRecuperando(true); if (e === 'SIGNED_OUT') setRecuperando(false); setSession(s); if (e !== 'TOKEN_REFRESHED') void carregarEmpresa(s); });
     return () => { vivo = false; sub.subscription.unsubscribe(); };
   }, [carregarEmpresa, qc]);
 
@@ -56,10 +57,10 @@ export function SessaoProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => { if (!uid) { void limparCacheOffline(); return; } return iniciarCache(qc, uid); }, [uid, qc]);
 
   const valor = useMemo<Sessao>(() => ({
-    carregando, session, empresa, papel, pode: (c) => permissoes.has(c),
-    recarregar: async () => { const { data } = await supabase.auth.getSession(); await carregarEmpresa(data.session); },
+    carregando, recuperando, session, empresa, papel, pode: (c) => permissoes.has(c),
+    recarregar: async () => { setRecuperando(false); const { data } = await supabase.auth.getSession(); await carregarEmpresa(data.session); },
     sair: async () => { await limparCacheOffline(); qc.clear(); await supabase.auth.signOut(); },
-  }), [carregando, session, empresa, papel, permissoes, carregarEmpresa]);
+  }), [carregando, recuperando, session, empresa, papel, permissoes, carregarEmpresa]);
   return <Ctx.Provider value={valor}>{children}</Ctx.Provider>;
 }
 export function useSessao(): Sessao {

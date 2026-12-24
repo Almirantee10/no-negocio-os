@@ -29,7 +29,7 @@ function FaixaSemConexao() {
 }
 
 function Guarda() {
-  const { carregando, session, empresa } = useSessao(); useSincronizador(session?.user.id); const { desktop } = useLayout();
+  const { carregando, recuperando, session, empresa } = useSessao(); useSincronizador(session?.user.id); const { desktop } = useLayout();
   const seg = useSegments() as string[];
   if (seg[0] === 'p' || seg[0] === 'a' || seg[0] === 's' || seg[0] === 'r') return <Slot />; // portal publico do cliente
   if (carregando) return <TelaCarregando />;
@@ -40,6 +40,7 @@ function Guarda() {
     if (raiz) return <Redirect href="/bem-vindo" />; // página inicial do site
     return noAuth && seg[1] !== 'onboarding' ? <Slot /> : <Redirect href="/(auth)/entrar" />;
   }
+  if (recuperando) return seg[0] === 'definir-senha' ? <Slot /> : <Redirect href="/definir-senha" />; // veio do link de recuperação de senha
   if (seg[0] === 'bem-vindo') return <Redirect href="/(tabs)" />;
   if (!empresa) return seg[1] === 'onboarding' ? <Slot /> : <Redirect href="/(auth)/onboarding" />;
   if (session.user.user_metadata?.precisa_senha === true) return seg[0] === 'definir-senha' ? <Slot /> : <Redirect href="/definir-senha" />;

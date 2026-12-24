@@ -1,16 +1,16 @@
 import React, { useState } from 'react';
-import { Logo } from '../../src/components/Logo';
+import { Text, View } from 'react-native';
 import { Link } from 'expo-router';
-import { View } from 'react-native';
 import { supabase } from '../../src/lib/supabase';
-import { Botao, Campo, Erro, Texto, Tela, Titulo } from '../../src/components/ui';
-import { MARCA } from '../../src/lib/theme';
+import { useTheme } from '../../src/lib/useTheme';
+import { AuthBotao, AuthCampo, AuthLink, AuthMsg, AuthTela } from '../../src/components/AuthUi';
 
 export default function Entrar() {
+  const t = useTheme();
   const [email, setEmail] = useState(''); const [senha, setSenha] = useState('');
   const [erro, setErro] = useState<string | null>(null); const [carregando, setCarregando] = useState(false);
   async function entrar() {
-    setErro(null);
+    if (carregando) return; setErro(null);
     if (!email.trim() || !senha) { setErro('Informe e-mail (ou login) e senha.'); return; }
     setCarregando(true);
     const { error } = await supabase.auth.signInWithPassword({ email: email.includes('@') ? email.trim() : `${email.trim().toLowerCase()}@usuarios.nonegocio.app`, password: senha });
@@ -18,13 +18,14 @@ export default function Entrar() {
     if (error) setErro(error.message === 'Invalid login credentials' ? 'Login/e-mail ou senha incorretos.' : error.message);
   }
   return (
-    <Tela>
-      <View style={{ gap: 8, marginTop: 28, marginBottom: 14, alignItems: 'center' }}><Logo variante="vertical" largura={240} testID="logo-entrar" /></View>
-      <Campo rotulo="E-mail ou login" value={email} onChangeText={setEmail} autoCapitalize="none" testID="email" />
-      <Campo rotulo="Senha" value={senha} onChangeText={setSenha} secureTextEntry testID="senha" onSubmitEditing={entrar} />
-      {erro ? <Erro mensagem={erro} /> : null}
-      <Botao titulo="Entrar" onPress={entrar} carregando={carregando} />
-      <Link href="/(auth)/cadastro"><Texto>Ainda não tem conta? <Texto style={{ fontWeight: '700' }}>Criar conta</Texto></Texto></Link>
-    </Tela>
+    <AuthTela titulo="Acesse sua conta" descricao="Bem-vindo ao NO NEGÓCIO O.S. Informe suas credenciais para acessar o sistema.">
+      <AuthCampo rotulo="E-mail ou login" placeholder="Digite seu e-mail…" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="username" textContentType="username" returnKeyType="next" testID="email" />
+      <AuthCampo rotulo="Senha" placeholder="Digite sua senha…" senha value={senha} onChangeText={setSenha} autoCapitalize="none" autoComplete="current-password" textContentType="password" returnKeyType="go" onSubmitEditing={entrar} testID="senha" />
+      <View style={{ marginTop: -6, marginBottom: 16 }}><AuthLink href="/(auth)/recuperar" align="right">Esqueceu sua senha?</AuthLink></View>
+      {erro ? <AuthMsg tipo="erro" texto={erro} /> : null}
+      <AuthBotao titulo="Entrar" onPress={entrar} carregando={carregando} testID="entrar" />
+      <View style={{ height: 1, backgroundColor: t.border, marginTop: 22, marginBottom: 18 }} />
+      <Text style={{ color: t.muted, fontSize: 14, textAlign: 'center' }}>Não possui uma conta? <Link href="/(auth)/cadastro" accessibilityRole="link"><Text style={{ color: t.primary, fontWeight: '700' }}>Cadastre-se</Text></Link></Text>
+    </AuthTela>
   );
 }
