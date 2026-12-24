@@ -9,6 +9,7 @@ import { FORMAS, ROTULO_FORMA, ROTULO_STATUS, avisoTeste } from '../src/lib/assi
 import { formatBRL } from '../src/lib/money';
 import { PlanosCards, usePlanosPublicos } from '../src/components/PlanosCards';
 import { cpfValido, cnpjValido, soDigitos } from '../src/lib/schemas/empresa';
+import { useTheme } from '../src/lib/useTheme';
 import { Botao, Cabecalho, Campo, Cartao, Carregando, Chip, Erro, Sucesso, Tela, Texto, Titulo } from '../src/components/ui';
 
 const dBR = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '—');
@@ -16,7 +17,7 @@ const STATUS_PAG: Record<string, string> = { pendente: 'Pendente', confirmado: '
 
 // Minha assinatura: situação, cobrança (Asaas), histórico, forma de pagamento e cancelamento.
 export default function Assinatura() {
-  const { empresa, papel } = useSessao() as any; const qc = useQueryClient(); const est = useAssinaturaEstado();
+  const t = useTheme(); const { empresa, papel } = useSessao() as any; const qc = useQueryClient(); const est = useAssinaturaEstado();
   const dono = papel === 'proprietario'; const planosQ = usePlanosPublicos();
   const pag = useQuery({ queryKey: ['assin-pagamentos', empresa?.id], enabled: !!empresa, queryFn: async () => {
     const { data, error } = await supabase.from('assinatura_pagamentos').select('*').eq('empresa_id', empresa.id).order('criado_em', { ascending: false }).limit(50);
@@ -52,6 +53,7 @@ export default function Assinatura() {
     <Tela colunas>
       <Cabecalho titulo="Minha assinatura" />
       <Cartao testID="assinatura-atual">
+        {e.status === 'ativa' ? <View testID="selo-plano-ativo" accessibilityRole="text" style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: t.primary, borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14 }}><Texto style={{ color: t.onPrimary, fontWeight: '800', fontSize: 16 }}>✓ Plano ativo</Texto></View> : null}
         <Texto muted>Plano contratado</Texto>
         <Texto style={{ fontWeight: '800', fontSize: 20 }}>{e.plano?.nome ?? '—'}</Texto>
         <Texto>Valor mensal: {formatBRL(preco)}{(e.desconto_pct ?? 0) > 0 ? ` (desconto de ${e.desconto_pct}%)` : ''}</Texto>
