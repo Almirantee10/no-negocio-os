@@ -2,6 +2,9 @@ import { PLANOS, SITE, brl } from '@/lib/config';
 import { Calculadora } from '@/components/Calculadora';
 import { Faq, PERGUNTAS } from '@/components/Faq';
 import { Video } from '@/components/Video';
+import { Demonstracoes, HeroVisual, VideoPlaceholder } from '@/components/Telas';
+import { Segmentos } from '@/components/Segmentos';
+import { Galeria } from '@/components/Galeria';
 import Image from 'next/image';
 import { LancamentoProvider, Cronometro, TopoAcao, HeroAcoes, SecaoGrupo, PlanosTitulo, PlanoBotoes, PlanosNota, Final, WhatsFlutuante } from '@/components/Lancamento';
 
@@ -28,17 +31,17 @@ export default function Home() {
   ] };
   return (<LancamentoProvider serverNow={serverNow}>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-    <header className="topo"><div className="wrap topo-in"><span className="marca">NO NEGÓCIO <b>O.S.</b></span>
+    <header className="topo"><div className="wrap topo-in"><a className="marca" href="#" aria-label="No Negócio O.S."><Image src="/logo-icone.png" alt="" width={36} height={36} priority /><span><strong>No Negócio</strong> <b>O.S.</b><small>Gestão mais eficiente</small></span></a>
       <nav><a href="#planos">Planos</a><a href="#duvidas">Dúvidas</a></nav><TopoAcao /></div></header>
     <main>
-      <section className="hero"><div className="wrap">
+      <section className="hero"><div className="wrap hero-g"><div className="hero-t">
         <p className="kicker">NO NEGÓCIO O.S.</p>
         <h1>Você trabalha muito. Mas sabe quanto dinheiro está deixando de ganhar por falta de controle?</h1>
         <p className="sub">Abandone o papel, organize seus atendimentos, controle seus recebimentos e tenha mais controle sobre o dinheiro que entra e sai do seu negócio.</p>
         <Cronometro />
         <HeroAcoes />
         <p className="mini">Oferta especial no primeiro mês para novos assinantes. Nos meses seguintes, valor normal do plano. Acesso pelo celular, tablet ou computador.</p>
-      </div></section>
+      </div><HeroVisual /></div></section>
 
       <section className="secao" id="perdas"><div className="wrap duas">
         <div><h2>Quanto você deixa na mesa todo mês?</h2><p className="lead">Horas trabalhadas e não cobradas, quilômetros rodados, peças e serviços esquecidos. Coloque os seus números e veja uma estimativa.</p>
@@ -52,14 +55,16 @@ export default function Home() {
           <div className="cartao"><h3 className="bom">Com o NO NEGÓCIO O.S.</h3><ul className="lista">{DEPOIS.map((i) => <li key={i}>{i}</li>)}</ul></div></div>
       </div></section>
 
-      {SITE.telas.length > 0 && <section className="secao"><div className="wrap"><h2>O sistema por dentro</h2>
-        <div className="telas">{SITE.telas.map((t) => <figure key={t.src}><Image src={t.src} alt={t.alt} width={t.w} height={t.h} sizes="(max-width: 700px) 90vw, 320px" /><figcaption>{t.legenda}</figcaption></figure>)}</div></div></section>}
+      <Demonstracoes />
 
       <section className="secao"><div className="wrap"><h2>Tudo o que o seu atendimento precisa</h2>
         <ul className="recursos">{RECURSOS.map((r) => <li key={r}>{r}</li>)}</ul></div></section>
 
-      <Video />
+      {SITE.videoUrl ? <Video /> : <VideoPlaceholder />}
       <SecaoGrupo local="apos_video" />
+
+      <Segmentos />
+      <Galeria />
 
       <section className="secao"><div className="wrap"><h2>Feito para quem presta serviços</h2>
         <div className="chips">{SEGMENTOS.map((s) => <span className="chip" key={s}>{s}</span>)}</div></div></section>
@@ -79,7 +84,7 @@ export default function Home() {
 
       <Final />
     </main>
-    <footer className="rodape"><div className="wrap"><span>© {new Date().getFullYear()} NO NEGÓCIO O.S. — Seu serviço organizado, seu negócio no controle.</span>
+    <footer className="rodape"><div className="wrap"><span className="rod-marca"><Image src="/logo-horizontal.png" alt="No Negócio — Gestão mais eficiente" width={180} height={38} /><span>© {new Date().getFullYear()} NO NEGÓCIO O.S. — Seu serviço organizado, seu negócio no controle.</span></span>
       <span>{SITE.contato.termosUrl && <a href={SITE.contato.termosUrl}>Termos</a>} {SITE.contato.privacidadeUrl && <a href={SITE.contato.privacidadeUrl}>Privacidade</a>} {SITE.contato.email && <a href={`mailto:${SITE.contato.email}`}>{SITE.contato.email}</a>}</span></div></footer>
     <WhatsFlutuante />
   </LancamentoProvider>);
