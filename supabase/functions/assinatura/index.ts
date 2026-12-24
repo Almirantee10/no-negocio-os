@@ -28,7 +28,7 @@ Deno.serve(async (req) => {
   // Só o proprietário contrata, altera ou cancela.
   const { data: m } = await db.from('membros').select('empresa_id, papel').eq('user_id', u.user.id).eq('ativo', true).eq('papel', 'proprietario').limit(1).maybeSingle();
   if (!m) return json({ erro: 'Somente o proprietário pode gerenciar a assinatura.' }, 403);
-  const { data: a } = await db.from('assinaturas').select('*, planos(codigo, nome, preco_mensal, max_usuarios)').eq('empresa_id', m.empresa_id).maybeSingle();
+  const { data: a } = await db.from('assinaturas').select('*, planos(codigo, nome, preco_mensal, preco_promo, max_usuarios)').eq('empresa_id', m.empresa_id).maybeSingle();
   const { data: e } = await db.from('empresas').select('nome, doc, email, telefone, whatsapp').eq('id', m.empresa_id).maybeSingle();
   if (!a || !e) return json({ erro: 'Assinatura não encontrada.' }, 404);
 
@@ -36,7 +36,7 @@ Deno.serve(async (req) => {
   // Escolha/troca de plano (PRO ou MASTER). Assinaturas já contratadas só mudam de valor quando o cliente troca de plano.
   async function trocarPlano(codigo: string) {
     if (!['pro', 'master'].includes(codigo)) return { erro: 'Plano inválido.' };
-    const { data: novo } = await db.from('planos').select('id, codigo, nome, preco_mensal, max_usuarios').eq('codigo', codigo).eq('ativo', true).maybeSingle();
+    const { data: novo } = await db.from('planos').select('id, codigo, nome, preco_mensal, preco_promo, max_usuarios').eq('codigo', codigo).eq('ativo', true).maybeSingle();
     if (!novo) return { erro: 'Plano indisponível.' };
     if (novo.id === a.plano_id) return { ok: true, plano: a.planos };
     const { count } = await db.from('membros').select('user_id', { count: 'exact', head: true }).eq('empresa_id', m.empresa_id).eq('ativo', true);
@@ -62,10 +62,25 @@ Deno.serve(async (req) => {
     if (a.status === 'cancelada') return json({ erro: 'Assinatura cancelada. Contrate novamente.' }, 409);
     const r: any = await trocarPlano(String(b.plano ?? '')); if (r.erro) return json({ erro: r.erro }, 422);
     if (a.asaas_subscription_id && Deno.env.get('ASAAS_API_KEY')) {
-      const desc = Number(a.desconto_pct ?? 0); const valor = Math.round(Number(r.plano.preco_mensal) * (1 - desc / 100) * 100) / 100;
+      const desc = Number(a.desconto_pct ?? 0); const promoAberta = !!a.promo_primeiro_mes && !a.promo_encerrada && r.plano.preco_promo != null;
+      const valor = promoAberta ? Number(r.plano.preco_promo) : Math.round(Number(r.plano.preco_mensal) * (1 - desc / 100) * 100) / 100;
       try { await asaas(`/subscriptions/${a.asaas_subscription_id}`, 'PUT', { value: valor, description: `${r.plano.nome} - assinatura mensal`, updatePendingPayments: true }); } catch { return json({ erro: 'Plano alterado, mas não foi possível atualizar a cobrança agora. Tente novamente.' }, 502); }
     }
     return json({ ok: true });
+  }
+
+  // Cupom: 'percentual' (desconto fixo) ou 'primeiro_mes' (preço promocional só na 1ª mensalidade; depois, preço normal).
+  async function cupomValido(cod: string): Promise<any> {
+    const { data: c } = await db.from('cupons').select('*').eq('codigo', cod.trim().toUpperCase()).maybeSingle();
+    if (!c || !c.ativo || (c.valido_ate && new Date(c.valido_ate) < new Date()) || (c.max_usos != null && c.usos >= c.max_usos && a.cupom !== c.codigo)) return null;
+    if (c.tipo === 'primeiro_mes' && (a.promo_encerrada || a.status === 'ativa')) return 'usado';
+    return c;
+  }
+  if (b.acao === 'validar_cupom') {
+    const c = await cupomValido(String(b.cupom ?? '')); if (!c) return json({ erro: 'Cupom inválido ou expirado.' }, 422);
+    if (c === 'usado') return json({ erro: 'Este cupom vale só para a primeira mensalidade e já foi utilizado por esta empresa.' }, 422);
+    const { data: ps } = await db.from('planos').select('codigo, preco_mensal, preco_promo').in('codigo', ['pro', 'master']);
+    return json({ ok: true, tipo: c.tipo, desconto_pct: c.desconto_pct, planos: (ps ?? []).map((p: any) => ({ codigo: p.codigo, normal: Number(p.preco_mensal), primeiro_mes: c.tipo === 'primeiro_mes' ? Number(p.preco_promo ?? p.preco_mensal) : Math.round(Number(p.preco_mensal) * (1 - Number(c.desconto_pct) / 100) * 100) / 100 })) });
   }
 
   if (!Deno.env.get('ASAAS_API_KEY')) return json({ erro: 'O pagamento online ainda não está configurado. Tente novamente em breve.' }, 503);
@@ -84,19 +99,25 @@ Deno.serve(async (req) => {
     const doc = (e.doc ?? '').replace(/\D/g, '');
     if (doc.length !== 11 && doc.length !== 14) return json({ erro: 'Informe o CPF ou CNPJ da empresa em "Meu negócio" para gerar a cobrança.' }, 422);
     // Já existe cobrança em aberto para esta forma? Reaproveita (evita duplicar).
-    if (a.asaas_subscription_id && a.forma_pagamento === b.forma) {
+    if (a.asaas_subscription_id && a.forma_pagamento === b.forma && !(b.cupom && b.cupom.trim().toUpperCase() !== a.cupom)) {
       const { data: aberta } = await db.from('assinatura_pagamentos').select('fatura_url').eq('empresa_id', m.empresa_id).in('status', ['pendente', 'vencido']).order('criado_em', { ascending: false }).limit(1).maybeSingle();
       if (aberta?.fatura_url) return json({ url: aberta.fatura_url, reaproveitada: true });
     }
-    let desconto = Number(a.desconto_pct ?? 0); let cupom: string | null = a.cupom ?? null;
+    let desconto = Number(a.desconto_pct ?? 0); let cupom: string | null = a.cupom ?? null; let promo = !!a.promo_primeiro_mes && !a.promo_encerrada;
     if (b.cupom) {
-      const cod = b.cupom.trim().toUpperCase();
-      const { data: c } = await db.from('cupons').select('*').eq('codigo', cod).maybeSingle();
-      if (!c || !c.ativo || (c.valido_ate && new Date(c.valido_ate) < new Date()) || (c.max_usos != null && c.usos >= c.max_usos)) return json({ erro: 'Cupom inválido ou expirado.' }, 422);
-      desconto = Math.max(desconto, Number(c.desconto_pct)); cupom = cod;
-      await db.from('cupons').update({ usos: c.usos + 1 }).eq('id', c.id);
+      const c = await cupomValido(b.cupom);
+      if (!c) return json({ erro: 'Cupom inválido ou expirado.' }, 422);
+      if (c === 'usado') return json({ erro: 'Este cupom vale só para a primeira mensalidade e já foi utilizado por esta empresa.' }, 422);
+      if (a.cupom !== c.codigo) {   // conta o uso uma única vez por empresa, sem corrida entre tentativas simultâneas
+        const { data: ok } = await db.from('cupons').update({ usos: c.usos + 1 }).eq('id', c.id).eq('usos', c.usos).select('id');
+        if (!ok?.length) return json({ erro: 'Não foi possível aplicar o cupom agora. Tente novamente.' }, 409);
+      }
+      if (c.tipo === 'primeiro_mes') promo = true; else desconto = Math.max(desconto, Number(c.desconto_pct));
+      cupom = c.codigo;
     }
-    const valor = Math.round(Number(a.planos.preco_mensal) * (1 - desconto / 100) * 100) / 100;
+    // Sem cupom: preço normal. Com cupom de 1º mês: preço promocional agora; o webhook volta ao normal após o 1º pagamento.
+    const normal = Math.round(Number(a.planos.preco_mensal) * (1 - desconto / 100) * 100) / 100;
+    const valor = promo && a.planos.preco_promo != null ? Number(a.planos.preco_promo) : normal;
     try {
       let cliente = a.asaas_customer_id;
       if (!cliente) {
@@ -111,7 +132,7 @@ Deno.serve(async (req) => {
       }
       const lista = await asaas(`/subscriptions/${sub}/payments`);
       const p = (lista?.data ?? []).find((x: any) => ['PENDING', 'OVERDUE'].includes(x.status)) ?? lista?.data?.[0];
-      await db.from('assinaturas').update({ asaas_customer_id: cliente, asaas_subscription_id: sub, forma_pagamento: b.forma, desconto_pct: desconto, cupom, status: 'aguardando_pagamento', atualizada_em: new Date().toISOString() }).eq('id', a.id);
+      await db.from('assinaturas').update({ asaas_customer_id: cliente, asaas_subscription_id: sub, forma_pagamento: b.forma, desconto_pct: desconto, cupom, promo_primeiro_mes: promo, status: 'aguardando_pagamento', atualizada_em: new Date().toISOString() }).eq('id', a.id);
       if (p) await db.from('assinatura_pagamentos').upsert({ empresa_id: m.empresa_id, asaas_payment_id: p.id, asaas_subscription_id: sub, valor: p.value, forma: p.billingType, status: 'pendente', vencimento: p.dueDate, fatura_url: p.invoiceUrl ?? p.bankSlipUrl ?? null }, { onConflict: 'asaas_payment_id' });
       return json({ url: p?.invoiceUrl ?? p?.bankSlipUrl ?? null });
     } catch (x) { return json({ erro: 'Não foi possível gerar a cobrança. Confira os dados da empresa e tente novamente.' }, 502); }

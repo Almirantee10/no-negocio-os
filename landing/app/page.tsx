@@ -41,7 +41,7 @@ export default function Home() {
         <p className="sub">Abandone o papel, organize seus atendimentos, controle seus recebimentos e tenha mais controle sobre o dinheiro que entra e sai do seu negócio.</p>
         <Cronometro />
         <HeroAcoes />
-        <p className="mini">Oferta especial no primeiro mês para novos assinantes. Nos meses seguintes, valor normal do plano. Acesso pelo celular, tablet ou computador.</p>
+        <p className="mini">Oferta no primeiro mês para quem usar o cupom exclusivo do nosso grupo de WhatsApp. Sem cupom, vale o valor normal do plano; a partir do segundo mês, o valor normal para todos. Acesso pelo celular, tablet ou computador.</p>
       </div><HeroVisual /></div></section>
 
       <section className="secao" id="perdas"><div className="wrap duas">
@@ -73,9 +73,9 @@ export default function Home() {
       <section className="secao" id="planos"><div className="wrap"><PlanosTitulo />
         <p className="lead centro">Os dois planos têm as mesmas funcionalidades. A diferença está na quantidade de usuários e de fotos por O.S.</p>
         <div className="planos">{PLANOS.map((p) => (
-          <article className="plano" key={p.id}><span className="selo">Oferta especial no primeiro mês</span><h3>{p.nome}</h3>
-            <p className="riscado">{brl(p.normal)}</p><p className="promo">{brl(p.promo)}</p><p className="muted">No primeiro mês</p>
-            <p className="seguintes">Depois, {brl(p.normal)}/mês.</p><p className="eco">Economize {brl(p.normal - p.promo)} no primeiro mês</p>
+          <article className="plano" key={p.id}><span className="selo">Com o cupom do grupo: oferta no primeiro mês</span><h3>{p.nome}</h3>
+            <p className="riscado">{brl(p.normal)}</p><p className="promo">{brl(p.promo)}</p><p className="muted">No primeiro mês, com o cupom do grupo</p>
+            <p className="seguintes">Depois, {brl(p.normal)}/mês.</p><p className="eco">Com o cupom, economize {brl(p.normal - p.promo)} no primeiro mês</p>
             <ul className="lista">{BENEF(p).map((b) => <li key={b}>{b}</li>)}</ul>
             <PlanoBotoes id={p.id} nome={p.nome} /></article>))}</div>
         <PlanosNota />

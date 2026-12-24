@@ -3,6 +3,7 @@ import { createClient } from 'jsr:@supabase/supabase-js@2';
 // Recebe os avisos do Asaas. O acesso só é liberado aqui, após a confirmação REAL do pagamento — nunca ao gerar boleto ou Pix.
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
 function igual(a: string, b: string) { if (a.length !== b.length) return false; let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0; }
+const ASAAS = () => (Deno.env.get('ASAAS_AMBIENTE') === 'producao' ? 'https://api.asaas.com/v3' : 'https://api-sandbox.asaas.com/v3');
 const mesSeguinte = (dueDate: string) => { const d = new Date(dueDate + 'T23:59:59-03:00'); d.setMonth(d.getMonth() + 1); return d.toISOString(); };
 
 Deno.serve(async (req) => {
@@ -39,6 +40,14 @@ Deno.serve(async (req) => {
       if (st === 'confirmado' && a.status !== 'suspensa') {
         const primeira = !a.contratada_em; const estava = a.status;
         await db.from('assinaturas').update({ status: 'ativa', contratada_em: a.contratada_em ?? agora, proximo_vencimento: mesSeguinte(p.dueDate), forma_pagamento: p.billingType, periodo_fim: null, cancelamento_solicitado_em: null, avisos: {}, atualizada_em: agora }).eq('id', a.id);
+        // Cupom de 1º mês: após o 1º pagamento confirmado a assinatura volta ao preço normal. Se falhar, o Asaas reenvia o aviso.
+        if (a.promo_primeiro_mes && !a.promo_encerrada && subId && Deno.env.get('ASAAS_API_KEY')) {
+          const { data: pl } = await db.from('planos').select('preco_mensal').eq('id', a.plano_id).maybeSingle();
+          const normal = Math.round(Number(pl?.preco_mensal ?? 0) * (1 - Number(a.desconto_pct ?? 0) / 100) * 100) / 100;
+          const r = normal > 0 ? await fetch(`${ASAAS()}/subscriptions/${subId}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', access_token: Deno.env.get('ASAAS_API_KEY')!, 'User-Agent': 'no-negocio-os' }, body: JSON.stringify({ value: normal, updatePendingPayments: true }) }).catch(() => null) : null;
+          if (!r?.ok) { await db.from('webhook_eventos').delete().eq('id', idEvento); console.error('promo: falha ao voltar ao preço normal', subId); return json({ erro: 'tente novamente' }, 502); }
+          await db.from('assinaturas').update({ promo_encerrada: true }).eq('id', a.id);
+        }
         if (primeira) await notificar('Assinatura contratada', 'Obrigado por assinar o NO NEGÓCIO O.S.! Todos os recursos estão liberados.');
         await notificar('Pagamento confirmado', `Recebemos seu pagamento de R$ ${Number(p.value).toFixed(2).replace('.', ',')}.`);
         if (['teste_expirado', 'vencida', 'cancelada'].includes(estava) || (estava === 'aguardando_pagamento' && a.trial_fim && new Date(a.trial_fim) < new Date())) await notificar('Acesso reativado', 'Seu acesso completo foi liberado automaticamente.');

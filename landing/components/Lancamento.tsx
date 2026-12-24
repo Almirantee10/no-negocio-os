@@ -51,7 +51,7 @@ export function TopoAcao() {
 export function HeroAcoes() {
   const { lancado } = useLancamento();
   return (<>
-    <p className="destaque">{lancado ? <>Comece a organizar seu negócio por apenas <strong>{brl(PLANOS[0].promo)}</strong> no primeiro mês.</> : L.pre.destaque}</p>
+    <p className="destaque">{lancado ? <>Comece a organizar seu negócio por apenas <strong>{brl(PLANOS[0].promo)}</strong> no primeiro mês, com o cupom do grupo.</> : L.pre.destaque}</p>
     <div className="acoes">{lancado ? <BotaoContratar local="hero">Quero aproveitar a oferta</BotaoContratar> : <BotaoGrupo local="hero">{L.pre.botaoGrupo}</BotaoGrupo>}
       <BotaoSistema local="hero">Conhecer o sistema</BotaoSistema></div></>);
 }
@@ -80,13 +80,13 @@ export function PlanoBotoes({ id, nome }: { id: 'pro' | 'master'; nome: string }
 }
 export function PlanosNota() {
   const { lancado } = useLancamento();
-  return <p className="mini centro">{lancado ? '' : `${L.pre.planosNota} `}Desconto aplicado somente na primeira mensalidade de novos assinantes elegíveis. O acesso é liberado após a confirmação do pagamento. Cancelamento conforme as condições apresentadas na contratação.</p>;
+  return <p className="mini centro">{lancado ? '' : `${L.pre.planosNota} `}Preço promocional exclusivo para quem usar o cupom de lançamento do grupo de WhatsApp, válido somente na primeira mensalidade. Sem cupom, vale o preço normal do plano. O acesso é liberado após a confirmação do pagamento. Cancelamento conforme as condições apresentadas na contratação.</p>;
 }
 export function Final() {
   const { lancado } = useLancamento();
   if (lancado) return (<section className="final"><div className="wrap"><h2>Quanto dinheiro você ainda vai perder por falta de organização?</h2>
     <p>Chega de papel, cobranças esquecidas, fotos espalhadas e informações perdidas.</p><p>Organize seus atendimentos, acompanhe seu dinheiro e tenha uma visão mais clara do seu negócio.</p>
-    <p>Comece com uma condição especial de primeiro mês, a partir de {brl(PLANOS[0].promo)}.</p>
+    <p>Comece com a condição especial de primeiro mês do cupom do grupo, a partir de {brl(PLANOS[0].promo)}.</p>
     <div className="acoes centro"><BotaoContratar local="final">Quero aproveitar a oferta</BotaoContratar><BotaoWhats local="final">Falar com nossa equipe</BotaoWhats></div></div></section>);
   return (<section className="final"><div className="wrap"><h2>{L.pre.finalTitulo}</h2>{L.pre.finalTextos.map((t) => <p key={t}>{t}</p>)}
     <div className="acoes centro"><BotaoGrupo local="final">{L.pre.finalBotao}</BotaoGrupo><BotaoSistema local="final">Conhecer o sistema</BotaoSistema></div></div></section>);

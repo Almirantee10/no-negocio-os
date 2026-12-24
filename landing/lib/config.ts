@@ -26,7 +26,7 @@ export const LANCAMENTO = {
     abaixo: 'Lançamento oficial: 15 de janeiro de 2027, às 18h.',
     botaoGrupo: 'Entrar no grupo exclusivo',
     botaoPlano: 'Quero receber as novidades',
-    destaque: 'Condições especiais de lançamento a partir de R$ 49,99 no primeiro mês.',
+    destaque: 'Condições especiais de lançamento a partir de R$ 49,99 no primeiro mês, com o cupom exclusivo do grupo.',
     planosTitulo: 'Condições especiais de lançamento',
     planosNota: 'Ofertas disponíveis a partir de 15 de janeiro de 2027, às 18h.',
     finalTitulo: 'Seu negócio está prestes a entrar em uma nova fase.',
