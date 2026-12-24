@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type DragEvent, type FormEvent } from 're
 
 const dt = (v?: string | null) => (v ? new Date(v).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
 const dia = (v?: string | null) => (v ? new Date(v).toLocaleDateString('pt-BR') : '—');
-const fone = (w: string) => (w?.length === 13 ? `(${w.slice(2, 4)}) ${w.slice(4, 9)}-${w.slice(9)}` : w);
+const fone = (w: string | null) => (!w ? 'sem WhatsApp' : w.length === 13 ? `(${w.slice(2, 4)}) ${w.slice(4, 9)}-${w.slice(9)}` : w);
 const brl = (n: number | null | undefined) => (n == null ? '—' : n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
 const paraLocal = (v?: string | null) => { if (!v) return ''; const d = new Date(v); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
 const MODELOS: [string, string][] = [['assinatura_mensal', 'Assinatura mensal'], ['assinatura_anual', 'Assinatura anual'], ['venda_avulsa', 'Venda avulsa'], ['desenvolvimento_personalizado', 'Desenvolvimento personalizado'], ['prestacao_servicos', 'Prestação de serviços'], ['valor_negociavel', 'Valor negociável']];
@@ -93,7 +93,7 @@ export function FichaCentral({ id, api, pode, fechar, aviso, produtos, atendimen
   return (<div className="drawer-fundo" onClick={fechar}><aside className="drawer" onClick={(e) => e.stopPropagation()}><button className="b2 fecha" onClick={fechar}>Fechar</button>
     {!d || !f ? <Carrega d={d} erro={erro} /> : (<>
       <h2>{d.cliente.nome}</h2><p className="mut">{fone(d.cliente.whatsapp)} · cliente desde {dia(d.cliente.cadastrado_em)} · origem: {d.cliente.origem ?? '—'}{d.cliente.campanha ? ` · campanha ${d.cliente.campanha}` : ''}</p>
-      <p><a className="b1" href={`https://wa.me/${d.cliente.whatsapp}`} target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a> <button className="b2" onClick={() => atendimento(id)}>Atendimento completo</button></p>
+      <p>{d.cliente.whatsapp ? <a className="b1" href={`https://wa.me/${d.cliente.whatsapp}`} target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a> : null} <button className="b2" onClick={() => atendimento(id)}>Atendimento completo</button></p>
       <p className="mini">Consentimento comercial: {d.cliente.consentimento_comercial ? `sim (${dia(d.cliente.consentimento_em)})` : 'não registrado'}{d.cliente.descadastrado_em ? ' · DESCADASTRADO: não enviar comunicações' : ''}</p>
       <h3>Produtos e negociações</h3><ul className="lista-s">{d.negociacoes.map((n: any) => <li key={n.id}><b>{n.produto}</b> — {n.etapa}{n.plano ? ` · ${n.plano.toUpperCase()}` : ''}{n.valor != null ? ` · ${brl(n.valor)}` : ''}</li>)}</ul>
       {d.assinaturas.length > 0 && <><h3>Assinaturas</h3><ul className="lista-s">{d.assinaturas.map((a: any) => <li key={a.id}>{a.produto} · {a.plano?.toUpperCase()} · {brl(a.valor)} · {a.status}{a.vencimento_em ? ` · vence ${dia(a.vencimento_em)}` : ''}</li>)}</ul></>}

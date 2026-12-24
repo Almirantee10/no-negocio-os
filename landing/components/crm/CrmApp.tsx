@@ -11,8 +11,8 @@ const NOME_ETAPA = Object.fromEntries(ETAPAS.map((e) => [e[0], e[1]]));
 const PERMS: [string, string][] = [['ver', 'Visualizar clientes'], ['editar', 'Editar cadastros'], ['atender', 'Realizar atendimentos'], ['movimentar', 'Movimentar negociações'], ['exportar', 'Exportar informações'], ['relatorios', 'Visualizar relatórios'], ['usuarios', 'Gerenciar usuários']];
 const SUGESTOES = ['Entrar em contato', 'Enviar vídeo de apresentação', 'Apresentar o sistema', 'Esclarecer dúvidas', 'Retornar no dia do lançamento', 'Acompanhar contratação'];
 const dt = (v?: string | null) => (v ? new Date(v).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
-const fone = (w: string) => `(${w.slice(2, 4)}) ${w.slice(4, 9)}-${w.slice(9)}`;
-const wa = (c: any) => `https://wa.me/${c.whatsapp}?text=${encodeURIComponent(`Olá, ${String(c.nome).split(' ')[0]}! Aqui é da equipe do NO NEGÓCIO O.S.`)}`;
+const fone = (w: string | null) => (w ? `(${w.slice(2, 4)}) ${w.slice(4, 9)}-${w.slice(9)}` : 'sem WhatsApp');
+const wa = (c: any) => !c.whatsapp ? '#' : `https://wa.me/${c.whatsapp}?text=${encodeURIComponent(`Olá, ${String(c.nome).split(' ')[0]}! Aqui é da equipe do NO NEGÓCIO O.S.`)}`;
 const paraLocal = (v?: string | null) => { if (!v) return ''; const d = new Date(v); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
 
 async function auth(path: string, body: object) {
