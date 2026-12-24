@@ -4,6 +4,7 @@ export const SITE = {
   url: process.env.NEXT_PUBLIC_SITE_URL ?? 'https://nonegocioos.com.br',
   // URL oficial do sistema: TODOS os botões de contratação apontam para cá.
   sistemaUrl: process.env.NEXT_PUBLIC_SYSTEM_URL ?? 'https://app.nonegocioos.com.br',
+  crmUrl: process.env.NEXT_PUBLIC_CRM_URL ?? 'https://crm.nonegocioos.com.br',
   whatsapp: (process.env.NEXT_PUBLIC_WHATSAPP ?? '5563992966374').replace(/\D/g, ''),
   whatsappMensagem: 'Olá! Conheci o NO NEGÓCIO O.S. e gostaria de saber mais sobre o sistema.',
   videoUrl: process.env.NEXT_PUBLIC_VIDEO_URL ?? '', // YouTube/Vimeo (embed) ou arquivo .mp4; vazio = seção não aparece

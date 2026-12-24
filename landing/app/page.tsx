@@ -86,7 +86,7 @@ export default function Home() {
       <Final />
     </main>
     <footer className="rodape"><div className="wrap"><span className="rod-marca"><Image src="/logo-horizontal.png" alt="No Negócio — Gestão mais eficiente" width={180} height={38} /><span>© {new Date().getFullYear()} NO NEGÓCIO O.S. — Seu serviço organizado, seu negócio no controle.</span></span>
-      <span><a href="/privacidade">Privacidade</a> {SITE.contato.termosUrl && <a href={SITE.contato.termosUrl}>Termos</a>} {SITE.contato.email && <a href={`mailto:${SITE.contato.email}`}>{SITE.contato.email}</a>}<a className="cadeado" href="/admin/crm" aria-label="Acesso restrito" title="Acesso restrito" rel="nofollow">🔒</a></span></div></footer>
+      <span><a href="/privacidade">Privacidade</a> {SITE.contato.termosUrl && <a href={SITE.contato.termosUrl}>Termos</a>} {SITE.contato.email && <a href={`mailto:${SITE.contato.email}`}>{SITE.contato.email}</a>}<a className="cadeado" href={SITE.crmUrl} aria-label="Acesso restrito" title="Acesso restrito" rel="nofollow">🔒</a></span></div></footer>
     <WhatsFlutuante />
     <Captacao />
   </LancamentoProvider>);
