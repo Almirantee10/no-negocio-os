@@ -4,7 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 import { Link, router } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '../src/lib/useTheme';
-import { SOLUCOES, rotaCadastro } from '../src/lib/solucoes';
+import { SOLUCOES } from '../src/lib/solucoes';
 import { MARCA } from '../src/lib/theme';
 import { Logo } from '../src/components/Logo';
 import { Grade, Tela, Texto } from '../src/components/ui';
@@ -31,7 +31,7 @@ export default function BemVindo() {
             <Text style={{ color: t.fg, fontSize: 20, fontWeight: '800' }}>{s.titulo}</Text>
             <Text style={{ color: t.muted, fontSize: 14, flex: 1 }}>{s.descricao}</Text>
             {s.disponivel
-              ? <Pressable accessibilityRole="button" accessibilityLabel={`Começar agora: ${s.titulo}`} testID={`comecar-${s.id}`} onPress={() => router.push(rotaCadastro(s) as any)} style={{ minHeight: 52, borderRadius: 12, backgroundColor: t.primary, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Text style={{ color: t.onPrimary, fontWeight: '800', fontSize: 16 }}>Começar agora</Text><Text style={{ color: t.onPrimary, fontSize: 18 }}>→</Text></Pressable>
+              ? <Pressable accessibilityRole="button" accessibilityLabel={`Contratar agora: ${s.titulo}`} testID={`comecar-${s.id}`} onPress={() => router.push('/contratar' as any)} style={{ minHeight: 52, borderRadius: 12, backgroundColor: t.primary, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Text style={{ color: t.onPrimary, fontWeight: '800', fontSize: 16 }}>Contratar agora</Text><Text style={{ color: t.onPrimary, fontSize: 18 }}>→</Text></Pressable>
               : <View accessibilityRole="text" testID="em-breve" style={{ minHeight: 52, borderRadius: 12, backgroundColor: t.border, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: t.muted, fontWeight: '800', fontSize: 16 }}>Em breve</Text></View>}
           </View>))}
       </Grade>
