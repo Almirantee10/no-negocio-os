@@ -8,6 +8,7 @@ import { chamarAssinatura } from '../src/lib/assinaturaApi';
 import { FORMAS, ROTULO_FORMA, ROTULO_STATUS, avisoTeste } from '../src/lib/assinatura';
 import { formatBRL } from '../src/lib/money';
 import { PlanosCards, usePlanosPublicos } from '../src/components/PlanosCards';
+import { cpfValido, cnpjValido, soDigitos } from '../src/lib/schemas/empresa';
 import { Botao, Cabecalho, Campo, Cartao, Carregando, Chip, Erro, Sucesso, Tela, Texto, Titulo } from '../src/components/ui';
 
 const dBR = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '—');
@@ -20,7 +21,7 @@ export default function Assinatura() {
   const pag = useQuery({ queryKey: ['assin-pagamentos', empresa?.id], enabled: !!empresa, queryFn: async () => {
     const { data, error } = await supabase.from('assinatura_pagamentos').select('*').eq('empresa_id', empresa.id).order('criado_em', { ascending: false }).limit(50);
     if (error) throw new Error('falha'); return (data ?? []) as any[]; } });
-  const [forma, setForma] = useState<string>('PIX'); const [planoSel, setPlanoSel] = useState<string | null>(null); const [cupom, setCupom] = useState(''); const [promoAplicada, setPromoAplicada] = useState<Record<string, number> | null>(null); const [cupomMsg, setCupomMsg] = useState<string | null>(null); const [ocupado, setOcupado] = useState(false);
+  const [forma, setForma] = useState<string>('PIX'); const [planoSel, setPlanoSel] = useState<string | null>(null); const [cupom, setCupom] = useState(''); const [doc, setDoc] = useState((empresa as any)?.doc ?? ''); const [promoAplicada, setPromoAplicada] = useState<Record<string, number> | null>(null); const [cupomMsg, setCupomMsg] = useState<string | null>(null); const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null); const [ok, setOk] = useState<string | null>(null); const [confirmaCancel, setConfirmaCancel] = useState(false);
   const atualizar = () => { void qc.invalidateQueries({ queryKey: ['assinatura-estado'] }); void qc.invalidateQueries({ queryKey: ['assin-pagamentos'] }); };
 
@@ -28,7 +29,7 @@ export default function Assinatura() {
     setErro(null); setOk(null); setOcupado(true);
     try { const m = await fn(); if (m) setOk(m); atualizar(); } catch (e: any) { setErro(e.message ?? 'Não foi possível concluir.'); } finally { setOcupado(false); }
   }
-  const assinar = () => executar(async () => { const r = await chamarAssinatura({ acao: 'criar', forma, cupom: cupom.trim() || undefined, plano: planoSel ?? est.data?.plano?.codigo ?? 'pro' }); if (r.url) { void Linking.openURL(r.url); return 'Cobrança gerada. Abrimos a página de pagamento; o acesso é liberado assim que o pagamento for confirmado.'; } return 'Cobrança gerada.'; });
+  const assinar = () => executar(async () => { const dd = soDigitos(doc); if (!dd) throw new Error('Informe o CPF ou CNPJ para gerar a cobrança.'); if (!cpfValido(dd) && !cnpjValido(dd)) throw new Error('CPF ou CNPJ inválido. Confira os números.'); const r = await chamarAssinatura({ acao: 'criar', forma, doc: dd, cupom: cupom.trim() || undefined, plano: planoSel ?? est.data?.plano?.codigo ?? 'pro' }); if (r.url) { void Linking.openURL(r.url); return 'Cobrança gerada. Abrimos a página de pagamento; o acesso é liberado assim que o pagamento for confirmado.'; } return 'Cobrança gerada.'; });
   const aplicarCupom = () => { setErro(null); setOk(null); setPromoAplicada(null); setCupomMsg(null);
     if (!cupom.trim()) return setErro('Digite o cupom.');
     return executar(async () => {
@@ -74,6 +75,7 @@ export default function Assinatura() {
           {promoAplicada ? <Texto muted>Depois: {formatBRL(precoSel)} por mês.</Texto> : null}
           <Texto muted>Forma de pagamento</Texto>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{FORMAS.map((f) => <Chip key={f.id} rotulo={f.rotulo} ativo={forma === f.id} onPress={() => setForma(f.id)} testID={`forma-${f.id}`} />)}</View>
+          <Campo rotulo="CPF ou CNPJ (para a cobrança)" value={doc} onChangeText={setDoc} mascara="cpfcnpj" keyboardType="numeric" placeholder="Somente números" testID="assinar-doc" />
           <Campo rotulo="Cupom (opcional)" value={cupom} onChangeText={(v: string) => { setCupom(v); setPromoAplicada(null); setCupomMsg(null); }} autoCapitalize="characters" testID="assinar-cupom" />
           <Botao titulo="Aplicar cupom" variante="secundario" onPress={aplicarCupom} carregando={ocupado} testID="aplicar-cupom" />
           {cupomMsg ? <Sucesso mensagem={cupomMsg} /> : <Texto muted>Sem cupom, o valor é o preço normal do plano.</Texto>}

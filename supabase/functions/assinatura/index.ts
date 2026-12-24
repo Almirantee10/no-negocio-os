@@ -15,13 +15,26 @@ async function asaas(caminho: string, metodo = 'GET', corpo?: unknown) {
 }
 const hojeISO = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
 
+function docValido(v: string): boolean {
+  if (/^(\d)\1+$/.test(v)) return false;
+  if (v.length === 11) {
+    const d = (n: number) => { let t = 0; for (let i = 0; i < n; i++) t += Number(v[i]) * (n + 1 - i); const r = (t * 10) % 11; return r === 10 ? 0 : r; };
+    return d(9) === Number(v[9]) && d(10) === Number(v[10]);
+  }
+  if (v.length === 14) {
+    const d = (n: number) => { const ps = n === 12 ? [5,4,3,2,9,8,7,6,5,4,3,2] : [6,5,4,3,2,9,8,7,6,5,4,3,2]; const r = ps.reduce((a, p, i) => a + p * Number(v[i]), 0) % 11; return r < 2 ? 0 : 11 - r; };
+    return d(12) === Number(v[12]) && d(13) === Number(v[13]);
+  }
+  return false;
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
   if (req.method !== 'POST') return json({ erro: 'método não permitido' }, 405);
   const url = Deno.env.get('SUPABASE_URL')!;
   const quem = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } }, auth: { persistSession: false } });
   const { data: u } = await quem.auth.getUser(); if (!u?.user) return json({ erro: 'não autenticado' }, 401);
-  let b: { acao?: string; forma?: string; cupom?: string; plano?: string };
+  let b: { acao?: string; forma?: string; cupom?: string; plano?: string; doc?: string };
   try { b = await req.json(); } catch { return json({ erro: 'requisição inválida' }, 400); }
   const db = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 
@@ -96,8 +109,18 @@ Deno.serve(async (req) => {
   if (b.acao === 'criar') {
     if (a.status === 'ativa') return json({ erro: 'Sua assinatura já está ativa.' }, 409);
     if (b.plano) { const r: any = await trocarPlano(String(b.plano)); if (r.erro) return json({ erro: r.erro }, 422); }
+    // CPF/CNPJ informado na própria tela de assinatura: valida e grava na empresa (só se ainda não houver um salvo).
+    if (b.doc) {
+      const novo = String(b.doc).replace(/\D/g, '');
+      if (!docValido(novo)) return json({ erro: 'CPF ou CNPJ inválido. Confira os números.' }, 422);
+      if (!(e.doc ?? '').replace(/\D/g, '') || !a.asaas_customer_id) {
+        const { error: ed } = await db.from('empresas').update({ doc: novo, doc_tipo: novo.length === 11 ? 'cpf' : 'cnpj' }).eq('id', m.empresa_id);
+        if (ed) return json({ erro: 'Não foi possível salvar o CPF/CNPJ. Tente novamente.' }, 500);
+        e.doc = novo;
+      }
+    }
     const doc = (e.doc ?? '').replace(/\D/g, '');
-    if (doc.length !== 11 && doc.length !== 14) return json({ erro: 'Informe o CPF ou CNPJ da empresa em "Meu negócio" para gerar a cobrança.' }, 422);
+    if (doc.length !== 11 && doc.length !== 14) return json({ erro: 'Informe o CPF ou CNPJ para gerar a cobrança.' }, 422);
     // Já existe cobrança em aberto para esta forma? Reaproveita (evita duplicar).
     if (a.asaas_subscription_id && a.forma_pagamento === b.forma && !(b.cupom && b.cupom.trim().toUpperCase() !== a.cupom)) {
       const { data: aberta } = await db.from('assinatura_pagamentos').select('fatura_url').eq('empresa_id', m.empresa_id).in('status', ['pendente', 'vencido']).order('criado_em', { ascending: false }).limit(1).maybeSingle();
