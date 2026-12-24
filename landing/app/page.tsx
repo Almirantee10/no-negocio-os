@@ -6,6 +6,7 @@ import { Demonstracoes, HeroVisual, VideoPlaceholder } from '@/components/Telas'
 import { Segmentos } from '@/components/Segmentos';
 import { Galeria } from '@/components/Galeria';
 import Image from 'next/image';
+import { Captacao } from '@/components/Captacao';
 import { LancamentoProvider, Cronometro, TopoAcao, HeroAcoes, SecaoGrupo, PlanosTitulo, PlanoBotoes, PlanosNota, Final, WhatsFlutuante } from '@/components/Lancamento';
 
 // Sempre renderizada no servidor: a hora oficial vem do servidor e a página vira "vendas ativas" sozinha no lançamento.
@@ -85,7 +86,8 @@ export default function Home() {
       <Final />
     </main>
     <footer className="rodape"><div className="wrap"><span className="rod-marca"><Image src="/logo-horizontal.png" alt="No Negócio — Gestão mais eficiente" width={180} height={38} /><span>© {new Date().getFullYear()} NO NEGÓCIO O.S. — Seu serviço organizado, seu negócio no controle.</span></span>
-      <span>{SITE.contato.termosUrl && <a href={SITE.contato.termosUrl}>Termos</a>} {SITE.contato.privacidadeUrl && <a href={SITE.contato.privacidadeUrl}>Privacidade</a>} {SITE.contato.email && <a href={`mailto:${SITE.contato.email}`}>{SITE.contato.email}</a>}</span></div></footer>
+      <span><a href="/privacidade">Privacidade</a> {SITE.contato.termosUrl && <a href={SITE.contato.termosUrl}>Termos</a>} {SITE.contato.email && <a href={`mailto:${SITE.contato.email}`}>{SITE.contato.email}</a>}<a className="cadeado" href="/admin/crm" aria-label="Acesso restrito" title="Acesso restrito" rel="nofollow">🔒</a></span></div></footer>
     <WhatsFlutuante />
+    <Captacao />
   </LancamentoProvider>);
 }

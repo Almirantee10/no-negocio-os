@@ -1,4 +1,5 @@
 'use client';
+import { crmEvento } from './crm';
 // Eventos de interesse/clique. Venda concluída NUNCA é registrada aqui: só o sistema oficial, após confirmar o pagamento.
 type P = Record<string, string | number | undefined>;
 declare global { interface Window { dataLayer?: unknown[]; gtag?: (...a: unknown[]) => void; fbq?: (...a: unknown[]) => void } }
@@ -7,6 +8,12 @@ export function track(evento: string, p: P = {}) {
   (window.dataLayer ??= []).push({ event: evento, ...p });
   window.gtag?.('event', evento, p);
   window.fbq?.('trackCustom', evento, p);
+  // Espelha no CRM só o que interessa à gestão comercial (sem nome/telefone).
+  const local = String(p.local ?? '');
+  const plano = p.plano ? String(p.plano) : local.startsWith('plano_') ? local.slice(6) : '';
+  const mapa: Record<string, string> = { clique_grupo: 'clique_grupo', clique_conhecer_sistema: 'clique_sistema', clique_contratar: 'clique_contratar', clique_whatsapp: 'clique_whatsapp' };
+  if (mapa[evento]) crmEvento(mapa[evento], { local });
+  if ((plano === 'pro' || plano === 'master') && mapa[evento]) crmEvento('plano_' + plano, { local });
 }
 // Mantém os parâmetros UTM (e gclid/fbclid) ao enviar o visitante ao sistema.
 export function comUtm(base: string, extra: Record<string, string> = {}): string {
