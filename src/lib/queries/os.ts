@@ -6,7 +6,8 @@ import { useSessao } from './sessao';
 import type { Item } from '../money';
 import { itensParaRpc } from '../../components/SeletorItens';
 import type { StatusOs } from '../os';
-import { enfileirar, ehErroRede, estaOnline, type ItemFila } from '../outbox';
+import { salvarBlob, lerBlob, apagarBlob } from '../blobStore';
+import { lerFila, enfileirar, ehErroRede, estaOnline, type ItemFila } from '../outbox';
 
 // Executores idempotentes (usados online e no reenvio da fila). Falha de rede sai com .rede = true.
 function falha(error: any, msg: string): never { const e: any = new Error(msg); e.rede = ehErroRede(error); e.code = error?.code; throw e; }
@@ -20,6 +21,14 @@ async function execItens(p: { id: string; itens: Item[]; desconto: number; acres
   const r = await supabase.rpc('salvar_itens_os', { p_os: p.id, p_itens: itensParaRpc(p.itens) }); if (r.error) falha(r.error, 'Não foi possível salvar os itens.');
   const u = await supabase.from('ordens_servico').update({ desconto: p.desconto, acrescimo: p.acrescimo ?? 0, valor_negociado: p.valor_negociado ?? null }).eq('id', p.id); if (u.error) falha(u.error, u.error.message.includes('permissão') || u.error.message.includes('limite') ? u.error.message.replace(/^.*?: /, '') : 'Não foi possível salvar o valor final.');
 }
+async function execMidia(p: { id: string; os: string; empresa: string; path: string; blobId: string; tipo: string; fase: string; mime: string; legenda?: string }) {
+  const buf = await lerBlob(p.blobId); if (!buf) { const e: any = new Error('O arquivo salvo neste aparelho não foi encontrado. Descarte e anexe de novo.'); e.code = 'blob'; throw e; }
+  if (p.tipo === 'foto') { const { data } = await supabase.rpc('os_fotos_uso', { p_os: p.os }); const r = (data ?? [])[0] as FotosUso | undefined; if (r && r.usadas >= r.limite) { const e: any = new Error(msgLimiteFotos(r.limite, r.plano)); e.code = 'limite'; throw e; } }
+  const up = await supabase.storage.from('midias').upload(p.path, buf, { contentType: p.mime, upsert: true }); if (up.error) falha(up.error, 'Falha ao enviar o arquivo.');
+  const { error } = await supabase.from('os_midias').insert({ id: p.id, empresa_id: p.empresa, os_id: p.os, tipo: p.tipo, fase: p.fase, path: p.path, legenda: p.legenda?.trim() || null });
+  if (error && error.code !== '23505') falha(error, /LOS81/.test(error.message) ? error.message.replace(/^.*LOS81: ?/, '') : 'Não foi possível vincular o arquivo à O.S.');
+  await apagarBlob(p.blobId);
+}
 async function execStatus(p: { id: string; para: StatusOs; nota?: string; iniciar?: boolean }) {
   const atual = await supabase.from('ordens_servico').select('status').eq('id', p.id).maybeSingle(); if (atual.error) falha(atual.error, 'Não foi possível mudar o status.');
   if (atual.data?.status === p.para) return; // já aplicado (reenvio)
@@ -29,6 +38,7 @@ async function execStatus(p: { id: string; para: StatusOs; nota?: string; inicia
 }
 export async function executarItemFila(i: ItemFila): Promise<void> {
   if (i.tipo === 'os.criar') return execCriar(i.payload); if (i.tipo === 'os.atualizar') return execAtualizar(i.payload);
+  if (i.tipo === 'os.midia') return execMidia(i.payload);
   if (i.tipo === 'os.itens') return execItens(i.payload); return execStatus(i.payload);
 }
 /** Roda agora se há internet; sem internet (ou queda no meio) guarda na fila do aparelho. Devolve true se ficou na fila. */
@@ -163,12 +173,23 @@ export function useOsMutations() {
       }, onSuccess: inval }),
     midia: useMutation({
       mutationFn: async ({ os, uri, tipo, fase, mime, legenda }: { os: string; uri: string; tipo: 'foto' | 'audio' | 'video'; fase: 'antes' | 'depois' | 'outro'; mime: string; legenda?: string }) => {
-        if (tipo === 'foto') await conferirLimiteFotos(os);
-        const buf = await (await fetch(uri)).arrayBuffer();
-        const ext = mime.split('/')[1]?.split(';')[0] ?? 'bin'; const path = `${empresa!.id}/${os}/${uuid()}.${ext}`;
-        const up = await supabase.storage.from('midias').upload(path, buf, { contentType: mime }); if (up.error) throw new Error('Falha ao enviar o arquivo.');
-        const { error } = await supabase.from('os_midias').insert({ empresa_id: empresa!.id, os_id: os, tipo, fase, path, legenda: legenda?.trim() || null });
-        if (error) { await supabase.storage.from('midias').remove([path]); throw new Error(/LOS81/.test(error.message) ? error.message.replace(/^.*LOS81: ?/, '') : 'Não foi possível vincular o arquivo à O.S.'); }
+        const ext = mime.split('/')[1]?.split(';')[0] ?? 'bin'; const id = uuid(); const path = `${empresa!.id}/${os}/${uuid()}.${ext}`;
+        if (estaOnline()) {
+          try {
+            if (tipo === 'foto') await conferirLimiteFotos(os);
+            const buf = await (await fetch(uri)).arrayBuffer();
+            const up = await supabase.storage.from('midias').upload(path, buf, { contentType: mime }); if (up.error) falha(up.error, 'Falha ao enviar o arquivo.');
+            const { error } = await supabase.from('os_midias').insert({ id, empresa_id: empresa!.id, os_id: os, tipo, fase, path, legenda: legenda?.trim() || null });
+            if (error) { await supabase.storage.from('midias').remove([path]); falha(error, /LOS81/.test(error.message) ? error.message.replace(/^.*LOS81: ?/, '') : 'Não foi possível vincular o arquivo à O.S.'); }
+            return;
+          } catch (e: any) { if (!ehErroRede(e)) throw e; }
+        }
+        // Sem conexão: respeita o limite do plano com o último valor conhecido + o que já está na fila, guarda o arquivo no aparelho e enfileira.
+        const uso = qc.getQueryData<FotosUso | null>(['os-fotos-uso', os]); const naFila = lerFila().filter((x) => x.tipo === 'os.midia' && x.payload.os === os && x.payload.tipo === 'foto').length;
+        if (tipo === 'foto' && uso && uso.usadas + naFila >= uso.limite) throw new Error(msgLimiteFotos(uso.limite, uso.plano));
+        const blobId = uuid();
+        try { await salvarBlob(blobId, uri); } catch { throw new Error('Sem internet e não foi possível guardar o arquivo neste aparelho (sem espaço?).'); }
+        await enfileirar('os.midia', os, { id, os, empresa: empresa!.id, path, blobId, tipo, fase, mime, legenda }, `${tipo === 'foto' ? 'Foto' : tipo === 'audio' ? 'Áudio' : 'Vídeo'} da O.S. (${fase})`);
       }, onSuccess: inval }),
     fotoPainel: useMutation({
       mutationFn: async ({ os, uri, mime }: { os: string; uri: string; mime: string }) => {

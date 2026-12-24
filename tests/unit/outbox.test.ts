@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+const apagou: string[] = [];
+vi.mock('../../src/lib/blobStore', () => ({ apagarBlob: async (id: string) => { apagou.push(id); } }));
 let arq: string | null = null;
 vi.mock('../../src/lib/offlineCache', () => ({ lerArquivo: async () => arq, gravarArquivo: async (_n: string, t: string) => { arq = t; } }));
 import { carregarFila, enfileirar, processarFila, lerFila, ehErroRede } from '../../src/lib/outbox';
@@ -27,5 +29,13 @@ describe('fila de envio off-line', () => {
   it('classifica erro de rede x erro do servidor', () => {
     expect(ehErroRede({ message: 'TypeError: Failed to fetch' })).toBe(true);
     expect(ehErroRede({ code: '23505', message: 'duplicate' })).toBe(false);
+  });
+});
+
+describe('arquivos pendentes', () => {
+  it('descartar um anexo apaga o arquivo guardado no aparelho', async () => {
+    await carregarFila('u1'); await enfileirar('os.midia', 'a', { blobId: 'b1' }, 'foto');
+    const { descartar } = await import('../../src/lib/outbox'); await descartar(lerFila()[0].id);
+    expect(apagou).toContain('b1'); expect(lerFila()).toHaveLength(0);
   });
 });

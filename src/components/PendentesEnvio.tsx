@@ -44,3 +44,11 @@ export function useSincronizador(uid: string | undefined) {
     return () => { vivo = false; clearInterval(t); if (typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('online', on); };
   }, [uid, qc]);
 }
+
+/** Aviso curto, dentro da O.S., das fotos/arquivos dela que ainda não foram enviados. */
+export function PendentesDaOs({ osId }: { osId: string }) {
+  const fila = useFila().filter((x) => x.tipo === 'os.midia' && x.osId === osId);
+  if (!fila.length) return null;
+  const erros = fila.filter((x) => x.estado === 'erro').length;
+  return <Text testID="midias-pendentes" style={{ color: erros ? '#B91C1C' : '#92400E', fontSize: 13, marginVertical: 4 }}>{fila.length} arquivo(s) salvo(s) neste aparelho aguardando envio{erros ? ` (${erros} com problema: veja a aba de O.S.)` : ' — serão enviados quando a internet voltar'}.</Text>;
+}

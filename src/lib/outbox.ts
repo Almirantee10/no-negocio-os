@@ -1,8 +1,9 @@
 // Fila de envio (outbox) das O.S. feitas sem internet. Cada item é salvo no aparelho e enviado em ordem quando a conexão volta.
 // Idempotência: o ID da O.S. é gerado no aparelho; reenviar não duplica (insert ignora 23505, itens substituem, status confere o atual).
 import { lerArquivo, gravarArquivo } from './offlineCache';
+import { apagarBlob } from './blobStore';
 
-export type TipoFila = 'os.criar' | 'os.atualizar' | 'os.itens' | 'os.status';
+export type TipoFila = 'os.criar' | 'os.atualizar' | 'os.itens' | 'os.status' | 'os.midia';
 export type ItemFila = { id: string; tipo: TipoFila; osId: string; payload: any; resumo: string; criadoEm: number; estado: 'pendente' | 'erro'; erro?: string };
 const ARQ = 'nn-fila-envio.json';
 let userId: string | null = null; let fila: ItemFila[] = []; let carregada = false; let rodando = false;
@@ -31,7 +32,7 @@ export async function enfileirar(tipo: TipoFila, osId: string, payload: any, res
   fila = [...fila, { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, tipo, osId, payload, resumo, criadoEm: Date.now(), estado: 'pendente' }];
   await salvar();
 }
-export async function descartar(id: string) { fila = fila.filter((x) => x.id !== id); await salvar(); }
+export async function descartar(id: string) { const it = fila.find((x) => x.id === id); if (it?.tipo === 'os.midia') await apagarBlob(it.payload.blobId); fila = fila.filter((x) => x.id !== id); await salvar(); }
 export async function tentarDeNovo(id: string) { fila = fila.map((x) => (x.id === id ? { ...x, estado: 'pendente', erro: undefined } : x)); await salvar(); }
 export const pendentesCriar = () => fila.filter((x) => x.tipo === 'os.criar');
 

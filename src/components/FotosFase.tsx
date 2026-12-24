@@ -4,6 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { urlAssinada, useOsMutations, useFotosUso, msgLimiteFotos } from '../lib/queries/os';
 import { useRouter } from 'expo-router';
 import { Botao, Campo, Erro, Texto } from './ui';
+import { PendentesDaOs } from './PendentesEnvio';
 
 type Midia = { id: string; path: string; fase: string; tipo: string; legenda: string | null; criado_em: string };
 type Pendente = { key: string; uri: string; mime: string; legenda: string; em: string };
@@ -65,6 +66,7 @@ export function FotosFase({ osId, fase, midias, editavel }: { osId: string; fase
   return (
     <View style={{ gap: 10 }} testID={`fotos-${fase}`}>
       <Texto style={{ fontWeight: '700' }}>{rotulo}</Texto>
+      <PendentesDaOs osId={osId} />
       {uso ? <Texto muted testID={`fotos-uso-${fase}`}>Fotos desta O.S.: {uso.usadas} de {uso.limite}</Texto> : null}
       {cheio ? <View testID="fotos-limite" style={{ gap: 6 }}><Erro mensagem={msgLimiteFotos(uso!.limite, uso!.plano)} />{uso!.plano === 'pro' ? <Botao titulo="Conhecer o plano MASTER" variante="secundario" onPress={() => router.push('/assinatura')} style={{ minHeight: 44 }} testID="fotos-ver-master" /> : null}</View> : null}
       {editavel && !cheio ? <View style={{ flexDirection: 'row', gap: 8 }}>
