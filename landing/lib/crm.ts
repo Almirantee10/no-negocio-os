@@ -44,7 +44,7 @@ export const limparCadastro = () => { ls.del(LS.token); ls.del(LS.nome); };
 export const nomeSalvo = () => ls.get(LS.nome);
 // Fechou sem cadastrar: não pergunta de novo por 14 dias.
 export const dispensar = () => ls.set(LS.dispensado, String(Date.now()));
-export const foiDispensado = () => { const t = Number(ls.get(LS.dispensado)); return !!t && Date.now() - t < 14 * 864e5; };
+export const foiDispensado = () => { const t = Number(ls.get(LS.dispensado)); return !!t && Date.now() - t < 864e5; };
 
 // UTM da primeira visita fica guardada (atribuição); uma nova campanha na URL sobrescreve.
 export function utmAtual(): Record<string, string> {

@@ -17,11 +17,14 @@ export function Captacao() {
 
   useEffect(() => {
     const vid = visitanteId(); const token = tokenSalvo();
+    // A janela abre logo ao carregar (não espera o servidor). Se o servidor reconhecer o visitante, ela é fechada sem contar como "dispensada".
+    let t0: ReturnType<typeof setTimeout> | undefined;
+    if (!token && !foiDispensado()) t0 = setTimeout(() => abrir(), 700);
     crm<{ reconhecido: boolean; primeiro_nome?: string }>('visita', { vid, token, utm: utmAtual(), origem: origemAtual() })
       .then((r) => {
-        if (r.reconhecido) setVolta(r.primeiro_nome ?? nomeSalvo());
-        else { if (token) limparCadastro(); if (!foiDispensado()) setTimeout(() => abrir(), 6000); }
-      }).catch(() => { if (!token && !foiDispensado()) setTimeout(() => abrir(), 6000); });
+        if (r.reconhecido) { if (t0) clearTimeout(t0); setFase((f) => (f === 'form' ? 'fechado' : f)); setVolta(r.primeiro_nome ?? nomeSalvo()); }
+        else if (token) { limparCadastro(); if (!foiDispensado()) abrir(); }
+      }).catch(() => { /* sem rede: a janela já foi agendada acima */ });
     const h = (e: Event) => { const l = !!(e as CustomEvent).detail?.lista; setLista(l); if (l) entrarNaLista(); else abrir(true); }; window.addEventListener('abrir-cadastro', h);
     return () => window.removeEventListener('abrir-cadastro', h);
     // eslint-disable-next-line react-hooks/exhaustive-deps
