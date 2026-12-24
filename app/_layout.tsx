@@ -14,7 +14,8 @@ import { CronometroFlutuante } from '../src/components/CronometroFlutuante';
 import { ModaisAssinatura } from '../src/components/AvisoAssinatura';
 
 import { PreCargaOffline } from '../src/components/PreCargaOffline';
-const qc = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 15_000, gcTime: 24 * 3600 * 1000 } } });
+// mutations: networkMode 'always' — sem isso o TanStack PAUSA a gravação offline (botão girando para sempre) e a fila off-line nunca é usada.
+const qc = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 15_000, gcTime: 24 * 3600 * 1000 }, mutations: { networkMode: 'always' } } });
 
 // Fundo do tema em toda a janela (inclusive antes das telas carregarem e na rolagem elástica): evita texto claro sobre branco.
 function FundoTema({ children }: { children: React.ReactNode }) {
