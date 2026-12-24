@@ -61,3 +61,6 @@ export async function lerPerfil<T>(userId: string): Promise<T | null> {
   const txt = await ler(ARQ_PERFIL); if (!txt) return null;
   try { const c = JSON.parse(txt) as { userId: string; dados: T }; return c.userId === userId ? c.dados : null; } catch { return null; }
 }
+
+export const lerArquivo = (nome: string) => ler(nome);
+export const gravarArquivo = (nome: string, txt: string) => gravar(txt, nome);

@@ -6,6 +6,36 @@ import { useSessao } from './sessao';
 import type { Item } from '../money';
 import { itensParaRpc } from '../../components/SeletorItens';
 import type { StatusOs } from '../os';
+import { enfileirar, ehErroRede, estaOnline, type ItemFila } from '../outbox';
+
+// Executores idempotentes (usados online e no reenvio da fila). Falha de rede sai com .rede = true.
+function falha(error: any, msg: string): never { const e: any = new Error(msg); e.rede = ehErroRede(error); e.code = error?.code; throw e; }
+async function execCriar(p: { os: Record<string, unknown>; itens?: Record<string, unknown>[] }) {
+  const { error } = await supabase.from('ordens_servico').insert(p.os);
+  if (error && error.code !== '23505') falha(error, error.code === '42501' ? 'Você não tem permissão para abrir O.S.' : 'Não foi possível abrir a O.S.');
+  if (p.itens?.length) { const r = await supabase.from('os_itens').upsert(p.itens, { onConflict: 'id', ignoreDuplicates: true }); if (r.error) falha(r.error, 'A O.S. foi aberta, mas não foi possível salvar os serviços.'); }
+}
+async function execAtualizar(p: { id: string; campos: Record<string, unknown> }) { const { error } = await supabase.from('ordens_servico').update(p.campos).eq('id', p.id); if (error) falha(error, 'Não foi possível salvar as alterações.'); }
+async function execItens(p: { id: string; itens: Item[]; desconto: number; acrescimo?: number; valor_negociado?: number | null }) {
+  const r = await supabase.rpc('salvar_itens_os', { p_os: p.id, p_itens: itensParaRpc(p.itens) }); if (r.error) falha(r.error, 'Não foi possível salvar os itens.');
+  const u = await supabase.from('ordens_servico').update({ desconto: p.desconto, acrescimo: p.acrescimo ?? 0, valor_negociado: p.valor_negociado ?? null }).eq('id', p.id); if (u.error) falha(u.error, u.error.message.includes('permissão') || u.error.message.includes('limite') ? u.error.message.replace(/^.*?: /, '') : 'Não foi possível salvar o valor final.');
+}
+async function execStatus(p: { id: string; para: StatusOs; nota?: string; iniciar?: boolean }) {
+  const atual = await supabase.from('ordens_servico').select('status').eq('id', p.id).maybeSingle(); if (atual.error) falha(atual.error, 'Não foi possível mudar o status.');
+  if (atual.data?.status === p.para) return; // já aplicado (reenvio)
+  if (p.iniciar) await supabase.from('ordens_servico').update({ iniciado_em: new Date().toISOString() }).eq('id', p.id).is('iniciado_em', null);
+  const { error } = await supabase.rpc('mudar_status', { p_os: p.id, p_para: p.para, p_nota: p.nota ?? null });
+  if (error) falha(error, error.message.includes('inválida') ? 'Mudança de status não permitida.' : 'Não foi possível mudar o status.');
+}
+export async function executarItemFila(i: ItemFila): Promise<void> {
+  if (i.tipo === 'os.criar') return execCriar(i.payload); if (i.tipo === 'os.atualizar') return execAtualizar(i.payload);
+  if (i.tipo === 'os.itens') return execItens(i.payload); return execStatus(i.payload);
+}
+/** Roda agora se há internet; sem internet (ou queda no meio) guarda na fila do aparelho. Devolve true se ficou na fila. */
+async function rodarOuGuardar(tipo: ItemFila['tipo'], osId: string, payload: any, resumo: string, rodar: () => Promise<void>): Promise<boolean> {
+  if (estaOnline()) { try { await rodar(); return false; } catch (e: any) { if (!ehErroRede(e)) throw e; } }
+  await enfileirar(tipo, osId, payload, resumo); return true;
+}
 
 export type Os = { tipo_negocio?: string; modalidade?: string; id: string; numero: number; cliente_id: string; equipamento_id: string | null; endereco_id: string | null; tipo_id: string | null; categoria_id: string | null; tecnico_id: string | null; status: StatusOs; prioridade: string; descricao: string | null; defeito: string | null; diagnostico: string | null; servico: string | null; relatorio: string | null; recomendacoes: string | null; previsto_em: string | null; iniciado_em: string | null; finalizado_em: string | null; garantia_dias: number | null; desconto: number; forma_pagamento: string | null; condicoes_pagamento: string | null; km: number | null; deslocamento_min: number | null; assinatura_cliente_path: string | null; assinatura_tecnico_path: string | null; criado_em: string;
   modo_horas: 'automatico' | 'manual_horarios' | 'manual_total' | 'sem'; horas_manual_seg: number | null; modo_km: 'inicial_final' | 'total' | 'sem'; valor_hora: number | null; valor_km: number | null; cobrar_hora: boolean | null; cobrar_km: boolean | null; orcamento_id: string | null;
@@ -106,26 +136,20 @@ export function useOsMutations() {
   const inval = () => { void qc.invalidateQueries({ queryKey: ['os-fotos-uso'] }); void qc.invalidateQueries({ queryKey: ['os'] }); void qc.invalidateQueries({ queryKey: ['timer-ativo'] }); void qc.invalidateQueries({ queryKey: ['dashboard'] }); void qc.invalidateQueries({ queryKey: ['financeiro'] }); };
   return {
     criar: useMutation({
-      mutationFn: async (v: Partial<Os> & { cliente_id: string }) => {
-        const id = uuid();
-        const { error } = await supabase.from('ordens_servico').insert({ ...v, id, empresa_id: empresa!.id, tecnico_id: v.tecnico_id ?? session!.user.id });
-        if (error) throw new Error(error.code === '42501' ? 'Você não tem permissão para abrir O.S.' : 'Não foi possível abrir a O.S.');
-        return id;
+      mutationFn: async (v: Partial<Os> & { cliente_id: string; _extras?: Record<string, unknown>[]; _clienteNome?: string }) => {
+        const id = uuid(); const { _extras, _clienteNome, ...campos } = v as any;
+        const itens = (_extras ?? []).map((x: Record<string, unknown>) => ({ ...x, id: uuid(), os_id: id, empresa_id: empresa!.id }));
+        const payload = { os: { ...campos, id, empresa_id: empresa!.id, tecnico_id: v.tecnico_id ?? session!.user.id }, itens };
+        const naFila = await rodarOuGuardar('os.criar', id, payload, `Nova O.S. — ${_clienteNome ?? 'cliente'}: ${String(v.descricao ?? '').slice(0, 60)}`, () => execCriar(payload));
+        return { id, naFila };
       }, onSuccess: inval }),
     atualizar: useMutation({
-      mutationFn: async ({ id, campos }: { id: string; campos: Record<string, unknown> }) => { const { error } = await supabase.from('ordens_servico').update(campos).eq('id', id); if (error) throw new Error('Não foi possível salvar as alterações.'); },
+      mutationFn: async ({ id, campos }: { id: string; campos: Record<string, unknown> }) => { await rodarOuGuardar('os.atualizar', id, { id, campos }, 'Alteração de dados da O.S.', () => execAtualizar({ id, campos })); },
       onSuccess: inval }),
     status: useMutation({
-      mutationFn: async ({ id, para, nota, iniciar }: { id: string; para: StatusOs; nota?: string; iniciar?: boolean }) => {
-        if (iniciar) await supabase.from('ordens_servico').update({ iniciado_em: new Date().toISOString() }).eq('id', id).is('iniciado_em', null);
-        const { error } = await supabase.rpc('mudar_status', { p_os: id, p_para: para, p_nota: nota ?? null });
-        if (error) throw new Error(error.message.includes('inválida') ? 'Mudança de status não permitida.' : 'Não foi possível mudar o status.');
-      }, onSuccess: inval }),
+      mutationFn: async (v: { id: string; para: StatusOs; nota?: string; iniciar?: boolean }) => { await rodarOuGuardar('os.status', v.id, v, `Mudança de status para ${v.para}`, () => execStatus(v)); }, onSuccess: inval }),
     itens: useMutation({
-      mutationFn: async ({ id, itens, desconto, acrescimo, valor_negociado }: { id: string; itens: Item[]; desconto: number; acrescimo?: number; valor_negociado?: number | null }) => {
-        const r = await supabase.rpc('salvar_itens_os', { p_os: id, p_itens: itensParaRpc(itens) }); if (r.error) throw new Error('Não foi possível salvar os itens.');
-        const u = await supabase.from('ordens_servico').update({ desconto, acrescimo: acrescimo ?? 0, valor_negociado: valor_negociado ?? null }).eq('id', id); if (u.error) throw new Error(u.error.message.includes('permissão') || u.error.message.includes('limite') ? u.error.message.replace(/^.*?: /, '') : 'Não foi possível salvar o valor final.');
-      }, onSuccess: inval }),
+      mutationFn: async (v: { id: string; itens: Item[]; desconto: number; acrescimo?: number; valor_negociado?: number | null }) => { await rodarOuGuardar('os.itens', v.id, v, 'Itens e valores da O.S.', () => execItens(v)); }, onSuccess: inval }),
     finalizar: useMutation({
       mutationFn: async ({ id, vencimento, parcelas }: { id: string; vencimento: string; parcelas: number }) => {
         const { data, error } = await supabase.rpc('finalizar_os', { p_os: id, p_vencimento: vencimento, p_parcelas: parcelas });

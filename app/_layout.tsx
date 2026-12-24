@@ -9,6 +9,7 @@ import { useLayout } from '../src/lib/useLayout';
 import { useTheme } from '../src/lib/useTheme';
 import { View, Text, Platform } from 'react-native';
 import { useOnline } from '../src/lib/useOnline';
+import { useSincronizador } from '../src/components/PendentesEnvio';
 import { CronometroFlutuante } from '../src/components/CronometroFlutuante';
 import { ModaisAssinatura } from '../src/components/AvisoAssinatura';
 
@@ -28,7 +29,7 @@ function FaixaSemConexao() {
 }
 
 function Guarda() {
-  const { carregando, session, empresa } = useSessao(); const { desktop } = useLayout();
+  const { carregando, session, empresa } = useSessao(); useSincronizador(session?.user.id); const { desktop } = useLayout();
   const seg = useSegments() as string[];
   if (seg[0] === 'p' || seg[0] === 'a' || seg[0] === 's' || seg[0] === 'r') return <Slot />; // portal publico do cliente
   if (carregando) return <TelaCarregando />;

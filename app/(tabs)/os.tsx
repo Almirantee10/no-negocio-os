@@ -1,3 +1,4 @@
+import { PendentesEnvio } from '../../src/components/PendentesEnvio';
 import React, { useMemo, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useModoApp } from '../../src/lib/queries/equipe';
@@ -63,6 +64,7 @@ export default function PainelOs() {
   return (
     <Tela>
       <Titulo>Ordens de serviço</Titulo>
+      <PendentesEnvio />
       {grupo && GRUPOS[grupo] ? <View style={{ flexDirection: 'row' }}><Chip testID="filtro-grupo" rotulo={`Filtro: ${GRUPOS[grupo].rotulo} ✕`} ativo onPress={() => router.replace('/os')} /></View> : null}
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {([['kanban', 'Kanban'], ['lista', 'Lista'], ['calendario', 'Calendário']] as const).map(([id, r]) => <Chip key={id} rotulo={r} ativo={modo === id} onPress={() => void setModo(id)} />)}

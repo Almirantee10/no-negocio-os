@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCliente } from '../../src/lib/queries/clientes';
 import { useOsMutations, useTiposECategorias } from '../../src/lib/queries/os';
+import { estaOnline } from '../../src/lib/outbox';
 import { CampoCliente } from '../../src/components/CampoCliente';
 import { Botao, Cabecalho, Campo, Cartao, Chip, Erro, Secao, Tela, Texto } from '../../src/components/ui';
 import { Seletor } from '../../src/components/Seletor';
@@ -92,14 +93,13 @@ export default function NovaOs() {
     if (enviando.current) return; setErro(null); setErroCliente(null); setErroDesc(null);
     if (!clienteAtual) return setErroCliente('Escolha o cliente.');
     if (!descricao.trim()) return setErroDesc('Descreva o que o cliente pediu.');
+    const servExtrasItens = servExtras.map((sid) => (tc.data?.servicos ?? []).find((x) => x.id === sid)).filter((x): x is NonNullable<typeof x> => !!x).map((x: any) => ({ tipo: 'servico', descricao: x.nome, qtd: 1, valor_unit: Number(x.valor_padrao ?? 0), custo_unit: Number(x.custo_estimado ?? 0) }));
+    if (!estaOnline() && ((modEf === 'valor_fechado' && orcVinc) || tipoNegocio === 'interna')) return setErro('Esta O.S. (com orçamento vinculado ou recebimento de equipamento) precisa de internet para ser aberta.');
     enviando.current = true;
     try {
-      const id = await criar.mutateAsync({ cliente_id: clienteAtual.id, equipamento_id: equip, endereco_id: end, tecnico_id: tecnicoAtual, tipo_id: tipoOk, categoria_id: null, servico_id: servicoAtual?.id ?? null, garantia_dias: servicoAtual?.garantia_dias || undefined, prioridade: prio, modalidade: modEf, tipo_negocio: tipoNegocio, descricao: descricao.trim(), defeito: defeito.trim() || null } as any);
+      const { id, naFila } = await criar.mutateAsync({ cliente_id: clienteAtual.id, equipamento_id: equip, endereco_id: end, tecnico_id: tecnicoAtual, tipo_id: tipoOk, categoria_id: null, servico_id: servicoAtual?.id ?? null, garantia_dias: servicoAtual?.garantia_dias || undefined, prioridade: prio, modalidade: modEf, tipo_negocio: tipoNegocio, descricao: descricao.trim(), defeito: defeito.trim() || null, _clienteNome: (clienteAtual as any).nome, _extras: servExtrasItens } as any);
       rascunho = null;
-      if (servExtras.length) {
-        const itens = servExtras.map((sid) => (tc.data?.servicos ?? []).find((x) => x.id === sid)).filter((x): x is NonNullable<typeof x> => !!x).map((x: any) => ({ empresa_id: empresa!.id, os_id: id, tipo: 'servico', descricao: x.nome, qtd: 1, valor_unit: Number(x.valor_padrao ?? 0), custo_unit: Number(x.custo_estimado ?? 0) }));
-        if (itens.length) await supabase.from('os_itens').insert(itens);
-      }
+      if (naFila) { router.replace('/(tabs)/os'); return; }
       if (modEf === 'valor_fechado' && orcVinc) {
         await supabase.rpc('os_vincular_orcamento', { p_os: id, p_orc: orcVinc });
       }

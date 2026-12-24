@@ -1,0 +1,53 @@
+// Fila de envio (outbox) das O.S. feitas sem internet. Cada item é salvo no aparelho e enviado em ordem quando a conexão volta.
+// Idempotência: o ID da O.S. é gerado no aparelho; reenviar não duplica (insert ignora 23505, itens substituem, status confere o atual).
+import { lerArquivo, gravarArquivo } from './offlineCache';
+
+export type TipoFila = 'os.criar' | 'os.atualizar' | 'os.itens' | 'os.status';
+export type ItemFila = { id: string; tipo: TipoFila; osId: string; payload: any; resumo: string; criadoEm: number; estado: 'pendente' | 'erro'; erro?: string };
+const ARQ = 'nn-fila-envio.json';
+let userId: string | null = null; let fila: ItemFila[] = []; let carregada = false; let rodando = false;
+const ouvintes = new Set<() => void>(); const avisa = () => ouvintes.forEach((f) => f());
+export const assinarFila = (f: () => void) => { ouvintes.add(f); return () => { ouvintes.delete(f); }; };
+export const lerFila = () => fila;
+async function salvar() { await gravarArquivo(ARQ, JSON.stringify({ userId, fila })); avisa(); }
+
+/** Erro de rede (sem resposta do servidor) ≠ erro de regra de negócio (servidor respondeu e recusou). */
+export function ehErroRede(e: any): boolean {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
+  if (e?.rede === true) return true;
+  const code = e?.code; if (code) return false;
+  return /failed to fetch|networkerror|network request failed|load failed|fetch failed|timeout/i.test(String(e?.message ?? e));
+}
+export const estaOnline = () => (typeof navigator === 'undefined' ? true : navigator.onLine !== false);
+
+export async function carregarFila(uid: string) {
+  userId = uid; carregada = true; fila = [];
+  const txt = await lerArquivo(ARQ);
+  if (txt) { try { const c = JSON.parse(txt); if (c.userId === uid) fila = c.fila ?? []; } catch { /* arquivo ilegível: começa vazia */ } }
+  avisa();
+}
+export async function enfileirar(tipo: TipoFila, osId: string, payload: any, resumo: string): Promise<void> {
+  if (!carregada) throw new Error('Não foi possível guardar a alteração neste aparelho.');
+  fila = [...fila, { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, tipo, osId, payload, resumo, criadoEm: Date.now(), estado: 'pendente' }];
+  await salvar();
+}
+export async function descartar(id: string) { fila = fila.filter((x) => x.id !== id); await salvar(); }
+export async function tentarDeNovo(id: string) { fila = fila.map((x) => (x.id === id ? { ...x, estado: 'pendente', erro: undefined } : x)); await salvar(); }
+export const pendentesCriar = () => fila.filter((x) => x.tipo === 'os.criar');
+
+/** Envia a fila em ordem. `exec` executa 1 item e lança erro (com .rede=true se for falta de conexão). */
+export async function processarFila(exec: (i: ItemFila) => Promise<void>): Promise<number> {
+  if (rodando || !carregada) return 0; rodando = true; let enviados = 0;
+  try {
+    const bloqueadas = new Set<string>();
+    for (const item of [...fila]) {
+      if (item.estado === 'erro' || bloqueadas.has(item.osId)) { bloqueadas.add(item.osId); continue; } // erro numa O.S. segura as seguintes dela, para manter a ordem
+      try { await exec(item); fila = fila.filter((x) => x.id !== item.id); enviados++; await salvar(); }
+      catch (e: any) {
+        if (ehErroRede(e)) break; // sem conexão: tenta de novo depois, sem perder nada
+        fila = fila.map((x) => (x.id === item.id ? { ...x, estado: 'erro', erro: String(e?.message ?? 'Não foi possível enviar.').slice(0, 200) } : x)); bloqueadas.add(item.osId); await salvar();
+      }
+    }
+  } finally { rodando = false; }
+  return enviados;
+}
