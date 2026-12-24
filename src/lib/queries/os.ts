@@ -36,6 +36,12 @@ async function execMidia(p: { id: string; os: string; empresa: string; path: str
   if (error && error.code !== '23505') falha(error, /LOS81/.test(error.message) ? error.message.replace(/^.*LOS81: ?/, '') : 'Não foi possível vincular o arquivo à O.S.');
   await apagarBlob(p.blobId);
 }
+async function execAssinatura(p: { os: string; empresa: string; quem: 'cliente' | 'tecnico'; svg: string; path: string; assinadoEm: string }) {
+  // Registra no próprio arquivo quando foi assinado (hora do aparelho) e quando chegou ao servidor, para ficar claro em caso de envio atrasado.
+  const recebido = new Date().toISOString(); const svg = p.svg.replace(/<svg/, `<!-- assinado-no-aparelho-em: ${p.assinadoEm}; recebido-pelo-servidor-em: ${recebido} -->\n<svg`);
+  const up = await supabase.storage.from('midias').upload(p.path, new Blob([svg], { type: 'image/svg+xml' }), { contentType: 'image/svg+xml', upsert: true }); if (up.error) falha(up.error, 'Falha ao salvar a assinatura.');
+  const { error } = await supabase.from('ordens_servico').update({ [`assinatura_${p.quem}_path`]: p.path, [`assinatura_${p.quem}_em`]: p.assinadoEm }).eq('id', p.os); if (error) falha(error, 'Assinatura enviada, mas não vinculada.');
+}
 async function execStatus(p: { id: string; para: StatusOs; nota?: string; iniciar?: boolean }) {
   const atual = await supabase.from('ordens_servico').select('status').eq('id', p.id).maybeSingle(); if (atual.error) falha(atual.error, 'Não foi possível mudar o status.');
   if (atual.data?.status === p.para) return; // já aplicado (reenvio)
@@ -45,6 +51,7 @@ async function execStatus(p: { id: string; para: StatusOs; nota?: string; inicia
 }
 export async function executarItemFila(i: ItemFila): Promise<string | void> {
   if (i.tipo === 'os.criar') return execCriar(i.payload); if (i.tipo === 'os.midia') return execMidia(i.payload);
+  if (i.tipo === 'os.assinatura') return execAssinatura(i.payload);
   if (i.tipo === 'os.status') { const a = await supabase.from('ordens_servico').select('status').eq('id', i.osId).maybeSingle(); if (a.data?.status === i.payload.para) return carimbo(i.osId); }
   await conferirConflito(i, i.osId);
   if (i.tipo === 'os.atualizar') await execAtualizar(i.payload); else if (i.tipo === 'os.itens') await execItens(i.payload); else await execStatus(i.payload);
@@ -278,9 +285,8 @@ export function useOsMutations() {
       onSuccess: () => { void qc.invalidateQueries({ queryKey: ['os'] }); } }),
     assinatura: useMutation({
       mutationFn: async ({ os, quem, svg }: { os: string; quem: 'cliente' | 'tecnico'; svg: string }) => {
-        const path = `${empresa!.id}/${os}/assinatura-${quem}-${Date.now()}.svg`;
-        const up = await supabase.storage.from('midias').upload(path, new Blob([svg], { type: 'image/svg+xml' }), { contentType: 'image/svg+xml' }); if (up.error) throw new Error('Falha ao salvar a assinatura.');
-        const { error } = await supabase.from('ordens_servico').update({ [`assinatura_${quem}_path`]: path, [`assinatura_${quem}_em`]: new Date().toISOString() }).eq('id', os); if (error) throw new Error('Assinatura enviada, mas não vinculada.');
+        const payload = { os, empresa: empresa!.id, quem, svg, path: `${empresa!.id}/${os}/assinatura-${quem}-${Date.now()}.svg`, assinadoEm: new Date().toISOString() };
+        await rodarOuGuardar('os.assinatura', os, payload, `Assinatura do ${quem} (feita neste aparelho)`, () => execAssinatura(payload));
       }, onSuccess: inval }),
   };
 }

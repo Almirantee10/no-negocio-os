@@ -3,7 +3,7 @@
 import { lerArquivo, gravarArquivo } from './offlineCache';
 import { apagarBlob } from './blobStore';
 
-export type TipoFila = 'os.criar' | 'os.atualizar' | 'os.itens' | 'os.status' | 'os.midia';
+export type TipoFila = 'os.criar' | 'os.atualizar' | 'os.itens' | 'os.status' | 'os.midia' | 'os.assinatura';
 export type ItemFila = { id: string; tipo: TipoFila; osId: string; payload: any; resumo: string; criadoEm: number; estado: 'pendente' | 'erro' | 'conflito'; erro?: string; base?: string | null; forcar?: boolean };
 const ARQ = 'nn-fila-envio.json';
 let userId: string | null = null; let fila: ItemFila[] = []; let carregada = false; let rodando = false;
