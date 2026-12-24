@@ -40,8 +40,8 @@ export const LANCAMENTO = {
 
 export type Plano = { id: 'pro' | 'master'; nome: string; normal: number; usuarios: number; fotos: number };
 export const PLANOS: Plano[] = [
-  { id: 'pro', nome: 'PRO', normal: 99.99, usuarios: 4, fotos: 10 },
-  { id: 'master', nome: 'MASTER', normal: 189.99, usuarios: 11, fotos: 20 },
+  { id: 'pro', nome: 'PRO', normal: 99.99, usuarios: 3, fotos: 10 },
+  { id: 'master', nome: 'MASTER', normal: 189.99, usuarios: 10, fotos: 20 },
 ];
 export const brl = (n: number) => 'R$ ' + n.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 export const whatsappUrl = () => (SITE.whatsapp ? `https://wa.me/${SITE.whatsapp}?text=${encodeURIComponent(SITE.whatsappMensagem)}` : '');

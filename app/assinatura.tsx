@@ -92,7 +92,7 @@ export default function Assinatura() {
       {dono && contratada ? (
         <Cartao testID="trocar-plano">
           <Titulo>{e.plano?.codigo === 'master' ? 'Plano MASTER' : 'Precisa de mais capacidade?'}</Titulo>
-          <Texto muted>{e.plano?.codigo === 'master' ? 'Você pode voltar ao PRO se a equipe tiver até 4 usuários ativos.' : 'O MASTER tem até 11 usuários e 20 fotos por O.S., com as mesmas funcionalidades.'}</Texto>
+          <Texto muted>{e.plano?.codigo === 'master' ? 'Você pode voltar ao PRO se a equipe tiver até 3 usuários ativos.' : 'O MASTER tem até 10 usuários e 20 fotos por O.S., com as mesmas funcionalidades.'}</Texto>
           <PlanosCards atual={e.plano?.codigo} />
           <Botao titulo={e.plano?.codigo === 'master' ? 'Mudar para o PRO' : 'Contratar o MASTER'} variante="secundario" onPress={() => trocar(e.plano?.codigo === 'master' ? 'pro' : 'master')} carregando={ocupado} testID="trocar-plano-btn" />
         </Cartao>) : null}

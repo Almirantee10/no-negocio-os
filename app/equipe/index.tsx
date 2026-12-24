@@ -130,7 +130,7 @@ export default function MinhaEquipe() {
         <Texto style={{ fontWeight: '800' }}>{v ? `Plano ${v.plano}` : 'Plano'}</Texto>
         <Texto>Todos os usuários ativos ocupam vaga, qualquer que seja o perfil. Usuários desativados não ocupam vaga e mantêm o histórico.</Texto>
         <Texto testID="vagas-texto">{v ? `${v.usados} de ${v.limite} usuários utilizados · ${v.restantes} vaga${v.restantes === 1 ? '' : 's'} livre${v.restantes === 1 ? '' : 's'}` : 'Carregando vagas…'}</Texto>
-        {v && restantes === 0 ? <Texto muted>Limite do plano atingido: para criar ou reativar outro usuário, desative um ou contrate o plano MASTER (até 11 usuários).</Texto> : null}
+        {v && restantes === 0 ? <Texto muted>Limite do plano atingido: para criar ou reativar outro usuário, desative um ou contrate o plano MASTER (até 10 usuários).</Texto> : null}
         {v && restantes === 0 && !/master/i.test(v.plano) ? <Botao titulo="Conhecer o plano MASTER" variante="secundario" onPress={() => router.push('/assinatura')} testID="equipe-ver-master" style={{ minHeight: 44 }} /> : null}
       </Cartao>
       {ok ? <Sucesso mensagem={ok} /> : null}{erro ? <Erro mensagem={erro} /> : null}
