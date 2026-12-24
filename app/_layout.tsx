@@ -13,6 +13,7 @@ import { useSincronizador } from '../src/components/PendentesEnvio';
 import { CronometroFlutuante } from '../src/components/CronometroFlutuante';
 import { ModaisAssinatura } from '../src/components/AvisoAssinatura';
 
+import { PreCargaOffline } from '../src/components/PreCargaOffline';
 const qc = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 15_000, gcTime: 24 * 3600 * 1000 } } });
 
 // Fundo do tema em toda a janela (inclusive antes das telas carregarem e na rolagem elástica): evita texto claro sobre branco.
@@ -47,7 +48,7 @@ function Guarda() {
   if ((empresa as any).cadastro_pendente === true) return seg[1] === 'onboarding' ? <Slot /> : <Redirect href="/(auth)/onboarding" />; // pagou e ativou: falta cadastrar a empresa
   if (noAuth) return <Redirect href="/(tabs)" />;
   if (seg[0] === 'admin') return <Slot />; // painel da plataforma: ambiente próprio, com menu próprio
-  return <>{desktop ? <ShellDesktop><Slot /></ShellDesktop> : <Slot />}<CronometroFlutuante /><ModaisAssinatura /></>;
+  return <>{desktop ? <ShellDesktop><Slot /></ShellDesktop> : <Slot />}<CronometroFlutuante /><ModaisAssinatura /><PreCargaOffline /></>;
 }
 
 export default function Layout() {

@@ -5,8 +5,9 @@ import { dehydrate, hydrate, type QueryClient } from '@tanstack/react-query';
 
 const ARQ_LEITURA = 'nn-cache-leitura.json';
 const ARQ_PERFIL = 'nn-cache-perfil.json';
-const PREFIXOS = new Set(['os', 'cad', 'cad-vinc', 'tipos-cat', 'estrutura-cat', 'cliente', 'clientes', 'agenda', 'eq-extra', 'checklist-modelos', 'catalogo', 'pref', 'os-fotos-uso', 'os-agendaveis', 'dashboard']);
-const MAX_BYTES = 3_000_000; // limite de segurança (localStorage costuma aceitar ~5 MB)
+const PREFIXOS = new Set(['os', 'cad', 'cad-vinc', 'tipos-cat', 'estrutura-cat', 'cliente', 'clientes', 'agenda', 'eq-extra', 'checklist-modelos', 'catalogo', 'pref', 'os-fotos-uso', 'os-agendaveis', 'dashboard', 'equipe', 'equipe-vagas', 'equipe-nomes', 'equipamentos-lista', 'equip-cliente', 'dados-pagamento', 'orcs-livres']);
+const SECUNDARIOS = new Set(['dashboard', 'agenda', 'os-fotos-uso', 'os-agendaveis', 'dados-pagamento']); // descartados primeiro se a cópia ficar grande
+const MAX_BYTES = 4_500_000; // limite de segurança (localStorage costuma aceitar ~5 MB)
 const VALIDADE_MS = 14 * 24 * 3600 * 1000;
 async function fs() { return await import('expo-file-system/legacy'); }
 
@@ -47,8 +48,9 @@ export function iniciarCache(qc: QueryClient, userId: string): () => void {
   let t: ReturnType<typeof setTimeout> | null = null;
   const salvar = () => {
     t = null;
-    const estado = dehydrate(qc, { shouldDehydrateQuery: (q) => q.state.status === 'success' && PREFIXOS.has(String(q.queryKey[0])) });
-    const txt = JSON.stringify({ userId, em: Date.now(), estado });
+    const montar = (sem: boolean) => JSON.stringify({ userId, em: Date.now(), estado: dehydrate(qc, { shouldDehydrateQuery: (q) => q.state.status === 'success' && PREFIXOS.has(String(q.queryKey[0])) && !(sem && SECUNDARIOS.has(String(q.queryKey[0]))) }) });
+    let txt = montar(false);
+    if (txt.length > MAX_BYTES) txt = montar(true); // cópia grande: mantém o essencial (clientes, cadastros...) e descarta painéis
     if (txt.length <= MAX_BYTES) void gravar(txt);
   };
   const off = qc.getQueryCache().subscribe((e) => { if (e.type === 'updated' && e.action.type === 'success' && !t) t = setTimeout(salvar, 2500); });

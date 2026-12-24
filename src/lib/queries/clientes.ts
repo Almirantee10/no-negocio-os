@@ -19,21 +19,19 @@ export function useClientes(busca: string) {
   });
 }
 
+export async function buscarCliente(id: string) {
+  const [c, eq, en, os, orc] = await Promise.all([
+    supabase.from('clientes').select('*').eq('id', id).single(),
+    supabase.from('equipamentos').select('*').eq('cliente_id', id).order('nome'),
+    supabase.from('enderecos').select('*').eq('cliente_id', id),
+    supabase.from('ordens_servico').select('id,numero,status,descricao,criado_em').eq('cliente_id', id).order('numero', { ascending: false }).limit(20),
+    supabase.from('orcamentos').select('id,numero,status,criado_em').eq('cliente_id', id).order('numero', { ascending: false }).limit(20),
+  ]);
+  if (c.error) throw c.error;
+  return { cliente: c.data as Cliente, equipamentos: eq.data ?? [], enderecos: en.data ?? [], os: os.data ?? [], orcamentos: orc.data ?? [] };
+}
 export function useCliente(id?: string) {
-  return useQuery({
-    queryKey: ['cliente', id], enabled: !!id,
-    queryFn: async () => {
-      const [c, eq, en, os, orc] = await Promise.all([
-        supabase.from('clientes').select('*').eq('id', id!).single(),
-        supabase.from('equipamentos').select('*').eq('cliente_id', id!).order('nome'),
-        supabase.from('enderecos').select('*').eq('cliente_id', id!),
-        supabase.from('ordens_servico').select('id,numero,status,descricao,criado_em').eq('cliente_id', id!).order('numero', { ascending: false }).limit(20),
-        supabase.from('orcamentos').select('id,numero,status,criado_em').eq('cliente_id', id!).order('numero', { ascending: false }).limit(20),
-      ]);
-      if (c.error) throw c.error;
-      return { cliente: c.data as Cliente, equipamentos: eq.data ?? [], enderecos: en.data ?? [], os: os.data ?? [], orcamentos: orc.data ?? [] };
-    },
-  });
+  return useQuery({ queryKey: ['cliente', id], enabled: !!id, queryFn: () => buscarCliente(id!) });
 }
 
 export type ResultadoSalvar = { ok: true; id: string } | { ok: false; duplicado?: Cliente; mensagem: string };
