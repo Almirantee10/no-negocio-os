@@ -11,11 +11,11 @@ export const metadata: Metadata = {
   openGraph: { title: 'NO NEGÓCIO O.S.', description: 'Seu serviço organizado, seu negócio no controle.', type: 'website', locale: 'pt_BR' },
   robots: { index: true, follow: true },
 };
-export const viewport: Viewport = { themeColor: '#000000', width: 'device-width', initialScale: 1 };
+export const viewport: Viewport = { themeColor: '#ffffff', width: 'device-width', initialScale: 1 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
-  const TEMA = "try{var q=new URLSearchParams(location.search).get('tema'),t=q==='claro'||q==='escuro'?q:localStorage.getItem('nn_tema');if(q)localStorage.setItem('nn_tema',q);document.documentElement.dataset.tema=t==='claro'?'claro':'escuro'}catch(e){}";
-  return (<html lang="pt-BR" suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: TEMA }} /></head><body>{children}<Tracking />
+  const TEMA = "try{var h=location.hostname,adm=h.indexOf('crm.')===0||location.pathname.indexOf('/admin')===0,q=new URLSearchParams(location.search).get('tema'),t=q==='claro'||q==='escuro'?q:localStorage.getItem('nn_tema');if(q)localStorage.setItem('nn_tema',q);document.documentElement.dataset.tema=adm||t==='escuro'?'escuro':'claro'}catch(e){}";
+  return (<html lang="pt-BR" data-tema="claro" suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: TEMA }} /></head><body>{children}<Tracking />
     {SITE.ids.gtm && <noscript><iframe src={`https://www.googletagmanager.com/ns.html?id=${SITE.ids.gtm}`} height="0" width="0" style={{ display: 'none', visibility: 'hidden' }} /></noscript>}
   </body></html>);
 }
