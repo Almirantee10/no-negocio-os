@@ -80,7 +80,7 @@ export default function NovaOs() {
     if (!descricao.trim()) setDescricao(sv.descricao?.trim() || sv.nome);
   }
   async function criarNovo() {
-    setErroNovo(null); const n = nomeNovo.trim(); if (n.length < 2) return setErroNovo('Informe o nome (mínimo 2 caracteres).');
+    setErroNovo(null); if (!estaOnline()) return setErroNovo('Sem internet. Cadastrar um novo tipo precisa de conexão.'); const n = nomeNovo.trim(); if (n.length < 2) return setErroNovo('Informe o nome (mínimo 2 caracteres).');
     const tabela = 'tipos_atendimento';
     const { data, error } = await supabase.from(tabela).insert({ empresa_id: empresa!.id, nome: n, segmentos: [tipoNegocio], ...(tipoNegocio === 'interna' ? { categorias_ids: eqCat ? [eqCat] : [], tipos_equipamento_ids: eqTipo ? [eqTipo] : [] } : {}) }).select('id').single();
     if (error) return setErroNovo(error.code === '23505' ? 'Já existe um cadastro com esse nome.' : 'Sem permissão para cadastrar. Peça a quem gerencia o negócio.');

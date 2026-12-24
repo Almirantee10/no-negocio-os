@@ -1,20 +1,32 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../supabase';
 import { uuid } from '../uuid';
+import { estaOnline } from '../outbox';
+const SEM_NET = 'Sem internet. Cadastrar cliente, equipamento ou endereço precisa de conexão: salve quando voltar a rede.';
 import type { ContatoExtra } from '../schemas/contatos';
 import type { ClienteData } from '../schemas/cliente';
 import { useSessao } from './sessao';
 
 export type Cliente = { id: string; nome: string; doc: string | null; telefone: string | null; contatos: ContatoExtra[]; whatsapp: string | null; email: string | null; contato: string | null; obs: string | null };
 
+/** Busca todas as linhas de uma tabela em páginas de 1000 (limite do servidor), até 20 mil. */
+export async function todasLinhas(tabela: string, cols: string, ordem: string): Promise<any[]> {
+  const out: any[] = [];
+  for (let i = 0; i < 20; i++) {
+    const { data, error } = await supabase.from(tabela).select(cols).order(ordem).order('id').range(i * 1000, i * 1000 + 999);
+    if (error) throw error; out.push(...(data ?? [])); if ((data ?? []).length < 1000) break;
+  }
+  return out;
+}
+
 export function useClientes(busca: string) {
   const { empresa } = useSessao();
   return useQuery({
     queryKey: ['clientes', empresa?.id, busca], enabled: !!empresa,
     queryFn: async () => {
-      let q = supabase.from('clientes').select('id,nome,doc,telefone,contatos,whatsapp,email,contato,obs').order('nome').limit(100);
-      if (busca.trim()) q = q.ilike('nome', `%${busca.trim().replace(/[%_]/g, '')}%`);
-      const { data, error } = await q; if (error) throw error; return data as Cliente[];
+      const COLS = 'id,nome,doc,telefone,contatos,whatsapp,email,contato,obs';
+      if (busca.trim()) { const { data, error } = await supabase.from('clientes').select(COLS).order('nome').ilike('nome', `%${busca.trim().replace(/[%_]/g, '')}%`).limit(100); if (error) throw error; return data as Cliente[]; }
+      return (await todasLinhas('clientes', COLS, 'nome')) as Cliente[];   // lista completa (sem corte em 100): usada nos seletores e no modo off-line
     },
   });
 }
@@ -40,6 +52,7 @@ export function useSalvarCliente() {
   const { empresa } = useSessao(); const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ dados, id }: { dados: ClienteData; id?: string }): Promise<ResultadoSalvar> => {
+      if (!estaOnline()) return { ok: false, mensagem: SEM_NET };
       const novoId = id ?? uuid();
       const { error } = await supabase.from('clientes').upsert({ ...dados, id: novoId, empresa_id: empresa!.id }, { onConflict: 'id' });
       if (error) {
@@ -61,6 +74,7 @@ export function useSalvarEquipamento(clienteId: string) {
   const { empresa } = useSessao(); const qc = useQueryClient();
   return useMutation({
     mutationFn: async (dados: Record<string, unknown> & { id?: string }) => {
+      if (!estaOnline()) throw new Error(SEM_NET);
       const { error } = await supabase.from('equipamentos').upsert({ ...dados, id: dados.id ?? uuid(), cliente_id: clienteId, empresa_id: empresa!.id }, { onConflict: 'id' });
       if (error) throw error;
     },
@@ -72,6 +86,7 @@ export function useSalvarEndereco(clienteId: string) {
   const { empresa } = useSessao(); const qc = useQueryClient();
   return useMutation({
     mutationFn: async (dados: Record<string, unknown>) => {
+      if (!estaOnline()) throw new Error(SEM_NET);
       const { error } = await supabase.from('enderecos').insert({ ...dados, id: uuid(), cliente_id: clienteId, empresa_id: empresa!.id });
       if (error) throw error;
     },

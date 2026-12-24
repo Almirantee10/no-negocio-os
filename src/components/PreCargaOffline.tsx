@@ -1,10 +1,10 @@
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useClientes, useEquipamentos, buscarCliente } from '../lib/queries/clientes';
+import { useClientes, useEquipamentos, todasLinhas } from '../lib/queries/clientes';
 import { useEquipe } from '../lib/queries/equipe';
 import { useCatalogo } from '../lib/queries/catalogo';
 import { useTiposECategorias } from '../lib/queries/os';
-import { useCadastro } from '../lib/queries/cadastros';
+import { useCadastro, useVinculos } from '../lib/queries/cadastros';
 import { useModelos } from '../lib/queries/recebimento';
 import { useOnline } from '../lib/useOnline';
 
@@ -13,19 +13,28 @@ import { useOnline } from '../lib/useOnline';
 function Carga() {
   const qc = useQueryClient();
   useCadastro('categorias_equipamento'); useCadastro('tipos_equipamento'); useCadastro('marcas_equipamento'); useCadastro('modelos_equipamento'); useCadastro('acessorios');
-  useTiposECategorias(); useEquipe(); useCatalogo(''); useEquipamentos(''); useModelos();
+  useTiposECategorias(); useEquipe(); useCatalogo(''); useEquipamentos(''); useModelos(); useVinculos();
   const cls = useClientes('');
-  const ids = (cls.data ?? []).slice(0, 40).map((c) => c.id).join(',');
+  // Equipamentos e endereços de TODOS os clientes em poucas consultas; cada cliente fica com a ficha pronta para o modo off-line.
+  const n = cls.data?.length ?? 0;
   useEffect(() => {
-    if (!ids) return; let vivo = true;
+    if (!n || !cls.data) return; let vivo = true; const lista = cls.data;
     (async () => {
-      for (const id of ids.split(',')) {
+      try {
+        const [eqs, ens] = await Promise.all([todasLinhas('equipamentos', '*', 'nome'), todasLinhas('enderecos', '*', 'cliente_id')]);
         if (!vivo) return;
-        try { await qc.prefetchQuery({ queryKey: ['cliente', id], queryFn: () => buscarCliente(id), staleTime: 10 * 60_000 }); } catch { /* segue */ }
-      }
+        const porEq = new Map<string, any[]>(); const porEn = new Map<string, any[]>();
+        for (const e of eqs) { const l = porEq.get(e.cliente_id) ?? []; l.push(e); porEq.set(e.cliente_id, l); }
+        for (const e of ens) { const l = porEn.get(e.cliente_id) ?? []; l.push(e); porEn.set(e.cliente_id, l); }
+        for (const c of lista) {
+          const chave = ['cliente', c.id]; const atual = qc.getQueryData<any>(chave);
+          const novo = { cliente: atual?.cliente ?? c, equipamentos: porEq.get(c.id) ?? [], enderecos: porEn.get(c.id) ?? [], os: atual?.os ?? [], orcamentos: atual?.orcamentos ?? [] };
+          qc.setQueryData(chave, novo, { updatedAt: atual ? undefined : 0 });
+        }
+      } catch { /* sem rede ou erro: tenta de novo na próxima abertura */ }
     })();
     return () => { vivo = false; };
-  }, [ids, qc]);
+  }, [n, qc]);
   return null;
 }
 export function PreCargaOffline() { const on = useOnline(); return on ? <Carga /> : null; }
