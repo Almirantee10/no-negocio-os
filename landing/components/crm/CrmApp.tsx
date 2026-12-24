@@ -1,7 +1,8 @@
 'use client';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useCallback, useEffect, useMemo, useState, type DragEvent, type FormEvent } from 'react';
-import { SUPABASE_KEY, SUPABASE_URL, crm } from '@/lib/crm';
+import { SUPABASE_KEY, SUPABASE_URL, crm, crmCentral } from '@/lib/crm';
+import { Agenda, Assinaturas, Clientes, Comercial, Config, Equipe, FichaCentral, Financeiro, Integracoes, Lancamentos, Marketing, Negociacoes, Produtos, Relatorios, Visao } from './Central';
 
 type Sess = { access_token: string; refresh_token: string; exp: number };
 const SK = 'nn_crm_sess';
@@ -20,10 +21,16 @@ async function auth(path: string, body: object) {
   return { access_token: j.access_token, refresh_token: j.refresh_token, exp: Date.now() + (j.expires_in - 60) * 1000 } as Sess;
 }
 
+const MENU: [string, string, (p: (x: string) => boolean) => boolean][] = [
+  ['visao', 'Visão geral', (p) => p('relatorios') || p('ver')], ['comercial', 'CRM comercial', (p) => p('ver')], ['clientes', 'Clientes', (p) => p('ver')], ['produtos', 'Produtos e serviços', (p) => p('ver')],
+  ['negociacoes', 'Negociações', (p) => p('ver')], ['tarefas', 'Tarefas', (p) => p('ver')], ['agenda', 'Agenda', (p) => p('ver')], ['lancamentos', 'Lançamentos', (p) => p('ver')],
+  ['assinaturas', 'Assinaturas', (p) => p('financeiro')], ['financeiro', 'Financeiro', (p) => p('financeiro')], ['marketing', 'Marketing', (p) => p('marketing')], ['integracoes', 'Integrações', (p) => p('integracoes')],
+  ['relatorios', 'Relatórios', (p) => p('relatorios')], ['equipe', 'Minha equipe', (p) => p('usuarios')], ['config', 'Configurações', (p) => p('usuarios')]];
+
 export function CrmApp() {
   const [sess, setSess] = useState<Sess | null>(null); const [eu, setEu] = useState<any>(null); const [pronto, setPronto] = useState(false);
-  const [aba, setAba] = useState('dashboard'); const [aviso, setAviso] = useState('');
-  const [aberto, setAberto] = useState<string | null>(null); const [novo, setNovo] = useState(false);
+  const [aba, setAba] = useState('visao'); const [aviso, setAviso] = useState(''); const [produto, setProduto] = useState(''); const [menu, setMenu] = useState(false);
+  const [aberto, setAberto] = useState<string | null>(null); const [central, setCentral] = useState<string | null>(null); const [novo, setNovo] = useState(false);
   const [tick, setTick] = useState(0);
 
   const jwt = useCallback(async () => {
@@ -34,40 +41,59 @@ export function CrmApp() {
   const api = useCallback(async (acao: string, d: object = {}) => { try { return await crm<any>(acao, d as any, await jwt()); } catch (e: any) { if (e.status === 401) { sair(); } throw e; } },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [jwt]);
+  const apiC = useCallback(async (acao: string, d: object = {}) => { try { return await crmCentral<any>(acao, d as any, await jwt()); } catch (e: any) { if (e.status === 401) { sair(); } throw e; } },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [jwt]);
   function sair() { sessionStorage.removeItem(SK); setSess(null); setEu(null); }
   const avisar = (m: string) => { setAviso(m); setTimeout(() => setAviso(''), 4000); };
   const recarregar = () => setTick((t) => t + 1);
 
   useEffect(() => { try { const s = JSON.parse(sessionStorage.getItem(SK) ?? 'null'); if (s) setSess(s); } catch { /* */ } setPronto(true); }, []);
-  useEffect(() => { if (!sess) return; api('eu').then(setEu).catch(() => { setEu(null); if (sess) { /* sem acesso */ } }); }, [sess, api]);
+  useEffect(() => { if (!sess) return; apiC('eu').then(setEu).catch(() => { setEu(null); }); }, [sess, apiC]);
 
   if (!pronto) return null;
   if (!sess) return <Login onOk={(s) => { sessionStorage.setItem(SK, JSON.stringify(s)); setSess(s); }} />;
   if (!eu) return <div className="crm-login"><div className="crm-box"><p>Verificando acesso…</p><button className="b2" onClick={sair}>Sair</button></div></div>;
   const pode = (p: string) => eu.permissoes.includes(p);
-  const abas: [string, string, boolean][] = [['dashboard', 'Dashboard', pode('relatorios')], ['funil', 'Funil', pode('ver')], ['contatos', 'Contatos', pode('ver')], ['tarefas', 'Tarefas', pode('ver')], ['equipe', 'Usuários', pode('usuarios')], ['historico', 'Histórico', pode('usuarios')]];
+  const itens = MENU.filter((m) => m[2](pode)); const prods: any[] = eu.produtos_lista ?? [];
+  const efetivo = produto || (prods.length === 1 ? prods[0].id : '');
+  const comum = { api: apiC, produto: efetivo, produtos: prods, pode, aviso: avisar, tick, recarregar, abrirCliente: setCentral };
+  const nomeAba = itens.find((m) => m[0] === aba)?.[1] ?? '';
 
-  return (<div className="crm"><header className="crm-top"><strong>CRM · No Negócio O.S.</strong>
-    <nav>{abas.filter((a) => a[2]).map(([k, n]) => <button key={k} className={aba === k ? 'on' : ''} onClick={() => setAba(k)}>{n}</button>)}</nav>
-    <span className="crm-eu">{eu.nome} <button className="b2" onClick={sair}>Sair</button></span></header>
+  return (<div className="crm crm-lado"><aside className={`crm-menu ${menu ? 'aberto' : ''}`}>
+      <div className="crm-marca"><img src="/logo-icone.png" alt="" width={34} height={34} /><div><strong>No Negócio CRM</strong><small>Central comercial</small></div></div>
+      <nav>{itens.map(([k, n]) => <button key={k} className={aba === k ? 'on' : ''} onClick={() => { setAba(k); setMenu(false); }}>{n}</button>)}</nav>
+      <div className="crm-eu"><span>{eu.nome}</span><button className="b2" onClick={sair}>Sair</button></div></aside>
+    <div className="crm-corpo"><header className="crm-top"><button className="b2 hamb" onClick={() => setMenu(!menu)} aria-label="Menu">☰</button><h1>{nomeAba}</h1>
+      {prods.length > 0 && <label className="filtro-prod">Produto<select value={produto} onChange={(e) => setProduto(e.target.value)}>{prods.length > 1 && <option value="">Todos os produtos</option>}{prods.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></label>}</header>
     {aviso && <div className="crm-aviso" role="status">{aviso}</div>}
     <main className="crm-main">
-      {aba === 'dashboard' && <Dashboard api={api} tick={tick} />}
-      {aba === 'funil' && <Funil api={api} tick={tick} pode={pode} abrir={setAberto} aviso={avisar} recarregar={recarregar} />}
-      {aba === 'contatos' && <Contatos api={api} tick={tick} pode={pode} abrir={setAberto} aviso={avisar} novo={() => setNovo(true)} recarregar={recarregar} />}
+      {aba === 'visao' && <Visao {...comum} />}
+      {aba === 'comercial' && <Comercial {...comum} />}
+      {aba === 'clientes' && <Clientes {...comum} novo={() => setNovo(true)} />}
+      {aba === 'produtos' && <Produtos {...comum} setProduto={(id: string) => { setProduto(id); setAba('comercial'); }} />}
+      {aba === 'negociacoes' && <Negociacoes {...comum} />}
       {aba === 'tarefas' && <Tarefas api={api} tick={tick} pode={pode} abrir={setAberto} recarregar={recarregar} />}
-      {aba === 'equipe' && <Equipe api={api} aviso={avisar} />}
-      {aba === 'historico' && <Historico api={api} />}
-    </main>
+      {aba === 'agenda' && <Agenda {...comum} />}
+      {aba === 'lancamentos' && <Lancamentos {...comum} />}
+      {aba === 'assinaturas' && <Assinaturas {...comum} />}
+      {aba === 'financeiro' && <Financeiro {...comum} />}
+      {aba === 'marketing' && <Marketing {...comum} />}
+      {aba === 'integracoes' && <Integracoes {...comum} />}
+      {aba === 'relatorios' && <Relatorios {...comum} />}
+      {aba === 'equipe' && <Equipe {...comum} />}
+      {aba === 'config' && <Config api={apiC} apiOld={api} Historico={Historico} />}
+    </main></div>
+    {central && <FichaCentral id={central} api={apiC} pode={pode} produtos={prods} aviso={avisar} fechar={() => { setCentral(null); recarregar(); }} atendimento={(id: string) => { setCentral(null); setAberto(id); }} />}
     {aberto && <Ficha id={aberto} api={api} pode={pode} fechar={() => { setAberto(null); recarregar(); }} aviso={avisar} />}
-    {novo && <NovoContato api={api} fechar={(id?: string) => { setNovo(false); recarregar(); if (id) setAberto(id); }} />}
+    {novo && <NovoContato api={api} fechar={(id?: string) => { setNovo(false); recarregar(); if (id) setCentral(id); }} />}
   </div>);
 }
 
 function Login({ onOk }: { onOk: (s: Sess) => void }) {
   const [email, setEmail] = useState(''); const [senha, setSenha] = useState(''); const [erro, setErro] = useState(''); const [env, setEnv] = useState(false);
   async function ir(e: FormEvent) { e.preventDefault(); setErro(''); setEnv(true); try { onOk(await auth('token?grant_type=password', { email: email.trim(), password: senha })); } catch { setErro('E-mail ou senha incorretos.'); } finally { setEnv(false); } }
-  return (<div className="crm-login"><form className="crm-box" onSubmit={ir}><h1>Acesso restrito</h1><p className="mut">CRM da página de vendas</p>
+  return (<div className="crm-login"><form className="crm-box" onSubmit={ir}><h1>Acesso restrito</h1><p className="mut">No Negócio CRM</p>
     <label>E-mail<input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
     <label>Senha<input type="password" autoComplete="current-password" value={senha} onChange={(e) => setSenha(e.target.value)} required /></label>
     {erro && <p className="erro" role="alert">{erro}</p>}<button className="b1" disabled={env}>{env ? 'Entrando…' : 'Entrar'}</button><a className="mut" href="/">← Voltar ao site</a></form></div>);
@@ -80,67 +106,8 @@ function useDados(api: any, acao: string, params: object, tick: number) {
   return { d, erro };
 }
 
-function Dashboard({ api, tick }: any) {
-  const { d, erro } = useDados(api, 'dashboard', {}, tick);
-  if (erro) return <p className="erro">{erro}</p>; if (!d) return <p className="mut">Carregando…</p>;
-  const t = d.totais; const pct = (x: number | null) => (x == null ? '—' : (x * 100).toFixed(1).replace('.', ',') + '%');
-  const K = (n: string, v: any, s?: string) => <div className="kpi"><b>{v}</b><span>{n}</span>{s && <small>{s}</small>}</div>;
-  const max = Math.max(1, ...d.serie.map((s: any) => s.n)); const maxO = Math.max(1, ...d.origens.map((s: any) => s.n));
-  return (<><div className="kpis">
-    {K('Interessados no lançamento', t.contatos, 'cadastros feitos na página')}{K('Visitantes mensurados', t.visitantes)}{K('Cadastros hoje', t.hoje)}{K('Últimos 7 dias', t.d7)}{K('Últimos 30 dias', t.d30)}
-    {K('Conversão visitante → cadastro', pct(d.conversao_visitantes))}{K('Cliques para entrar no grupo', t.cliques_grupo, 'clique não confirma entrada')}{K('Participantes confirmados no grupo', t.no_grupo, 'confirmados manualmente no funil')}
-    {K('Interessados no PRO', t.pro)}{K('Interessados no MASTER', t.master)}{K('Aguardando contato', t.aguardando)}{K('Em negociação', t.negociacao)}{K('Assinaturas confirmadas', t.assinaturas_confirmadas, 'pagamento confirmado no sistema')}{K('Vagas preenchidas', `${t.assinaturas_confirmadas} de ${t.vagas_total}`, 'só conta pagamento confirmado')}{K('Lista de espera', t.lista_espera)}
-    {K('Conversão comercial', pct(d.conversao_comercial))}{K('Tarefas atrasadas', t.tarefas_atrasadas)}</div>
-    <div className="graf"><section><h3>Cadastros por dia (30 dias)</h3><svg viewBox="0 0 600 160" role="img" aria-label="Cadastros por dia">
-      {d.serie.map((s: any, i: number) => { const h = (s.n / max) * 120; return <g key={s.dia}><rect x={i * 20 + 4} y={140 - h} width="14" height={h} rx="3" fill="#22c55e"><title>{`${s.dia}: ${s.n}`}</title></rect>{i % 5 === 0 && <text x={i * 20 + 4} y="156" fontSize="10" fill="#9ca3af">{s.dia.slice(5)}</text>}</g>; })}</svg></section>
-      <section><h3>Origem dos interessados</h3>{d.origens.length === 0 && <p className="mut">Sem cadastros ainda.</p>}{d.origens.map((o: any) => <div className="barra" key={o.origem}><span>{o.origem}</span><i style={{ width: `${(o.n / maxO) * 100}%` }} /><b>{o.n}</b></div>)}</section></div></>);
-}
 
-function Cartao({ c, abrir, arrastar }: any) {
-  return <div className="card" draggable onDragStart={(e: DragEvent) => arrastar(e, c)} onClick={() => abrir(c.id)} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && abrir(c.id)}>
-    <b>{c.nome}</b><small>{fone(c.whatsapp)}</small>
-    <div className="tags">{c.plano_interesse && <span>{c.plano_interesse.toUpperCase()}</span>}{c.clique_grupo_em && <span title="Clicou no convite do grupo">clicou no grupo</span>}{c.grupo_confirmado && <span className="ok">no grupo ✓</span>}{c.origem && <span>{c.origem}</span>}</div></div>;
-}
-function Funil({ api, tick, pode, abrir, aviso, recarregar }: any) {
-  const { d, erro } = useDados(api, 'kanban', {}, tick); const [lista, setLista] = useState<any[]>([]); const [sobre, setSobre] = useState('');
-  useEffect(() => { if (d) setLista(d.contatos); }, [d]);
-  if (erro) return <p className="erro">{erro}</p>; if (!d) return <p className="mut">Carregando…</p>;
-  const arrastar = (e: DragEvent, c: any) => e.dataTransfer.setData('text/plain', c.id);
-  async function soltar(e: DragEvent, status: string) {
-    e.preventDefault(); setSobre(''); const id = e.dataTransfer.getData('text/plain'); const c = lista.find((x) => x.id === id); if (!c || c.status === status) return;
-    if (!pode('movimentar')) return aviso('Você não tem permissão para movimentar.');
-    if (status === 'assinatura_realizada' && !confirm('Confirmar manualmente que a assinatura foi realizada?')) return;
-    if (status === 'no_grupo' && !confirm('Confirmar manualmente que o cliente entrou no grupo?')) return;
-    const antes = lista; setLista(lista.map((x) => (x.id === id ? { ...x, status } : x)));
-    try { await api('mover', { id, status }); } catch (x: any) { setLista(antes); aviso(x.message); recarregar(); }
-  }
-  return <div className="funil">{ETAPAS.map(([k, n, cor]) => { const cs = lista.filter((c) => c.status === k);
-    return <section key={k} className={`col ${sobre === k ? 'sobre' : ''}`} onDragOver={(e) => { e.preventDefault(); setSobre(k); }} onDragLeave={() => setSobre('')} onDrop={(e) => soltar(e, k)}>
-      <h3 style={{ background: cor }}>{n} <em>{cs.length}</em></h3>{cs.map((c) => <Cartao key={c.id} c={{ ...c }} abrir={abrir} arrastar={arrastar} />)}</section>; })}</div>;
-}
 
-function Contatos({ api, tick, pode, abrir, aviso, novo, recarregar }: any) {
-  const [f, setF] = useState<any>({ q: '', status: '', campanha: '', plano: '', de: '', ate: '', ordem: 'desc' });
-  const [q, setQ] = useState(f); useEffect(() => { const t = setTimeout(() => setQ(f), 300); return () => clearTimeout(t); }, [f]);
-  const { d, erro } = useDados(api, 'listar', q, tick);
-  const dup = useMemo(() => new Set<string>(d?.duplicados.fones ?? []), [d]); const dupN = useMemo(() => new Set<string>(d?.duplicados.nomes ?? []), [d]);
-  const set = (k: string, v: string) => setF((o: any) => ({ ...o, [k]: v }));
-  async function exportar() { try { const r = await api('exportar', q); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([r.csv], { type: 'text/csv;charset=utf-8' })); a.download = `contatos-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); } catch (e: any) { aviso(e.message); } }
-  async function excluir(c: any) { if (!confirm(`Excluir ${c.nome}? Esta ação não pode ser desfeita.`)) return; try { await api('excluir', { id: c.id }); aviso('Registro excluído.'); recarregar(); } catch (e: any) { aviso(e.message); } }
-  return (<><div className="filtros">
-    <input placeholder="Buscar nome ou telefone" value={f.q} onChange={(e) => set('q', e.target.value)} />
-    <select value={f.status} onChange={(e) => set('status', e.target.value)}><option value="">Todos os status</option>{ETAPAS.map((e) => <option key={e[0]} value={e[0]}>{e[1]}</option>)}</select>
-    <select value={f.campanha} onChange={(e) => set('campanha', e.target.value)}><option value="">Todas as campanhas</option>{(d?.campanhas ?? []).map((c: string) => <option key={c}>{c}</option>)}</select>
-    <select value={f.plano} onChange={(e) => set('plano', e.target.value)}><option value="">Qualquer plano</option><option value="pro">PRO</option><option value="master">MASTER</option></select>
-    <label>De <input type="date" value={f.de} onChange={(e) => set('de', e.target.value)} /></label><label>Até <input type="date" value={f.ate} onChange={(e) => set('ate', e.target.value)} /></label>
-    <button className="b2" onClick={() => set('ordem', f.ordem === 'desc' ? 'asc' : 'desc')}>Cadastro {f.ordem === 'desc' ? '↓ recentes' : '↑ antigos'}</button>
-    {pode('editar') && <button className="b1" onClick={novo}>+ Novo contato</button>}{pode('exportar') && <button className="b2" onClick={exportar}>Exportar CSV</button>}</div>
-    {erro && <p className="erro">{erro}</p>}{!d && !erro && <p className="mut">Carregando…</p>}
-    {d && <div className="tabela"><table><thead><tr><th>Nome</th><th>WhatsApp</th><th>Status</th><th>Origem / campanha</th><th>Plano</th><th>Cadastro</th><th>Próx. contato</th><th></th></tr></thead><tbody>
-      {d.contatos.length === 0 && <tr><td colSpan={8} className="mut">Nenhum contato encontrado.</td></tr>}
-      {d.contatos.map((c: any) => <tr key={c.id} onClick={() => abrir(c.id)}><td>{c.nome}{(dup.has(c.whatsapp) || dupN.has(c.nome.toLowerCase())) && <span className="dup" title="Possível duplicidade">duplicado?</span>}</td><td>{fone(c.whatsapp)}</td><td>{NOME_ETAPA[c.status]}</td><td>{c.origem ?? '—'}{c.campanha ? ` / ${c.campanha}` : ''}</td><td>{c.plano_interesse?.toUpperCase() ?? '—'}</td><td>{dt(c.cadastrado_em)}</td><td>{dt(c.proximo_contato)}</td>
-        <td onClick={(e) => e.stopPropagation()}><a className="b2" href={wa(c)} target="_blank" rel="noopener noreferrer">WhatsApp</a> {pode('editar') && <button className="b2 perigo" onClick={() => excluir(c)}>Excluir</button>}</td></tr>)}</tbody></table></div>}</>);
-}
 
 function Tarefas({ api, tick, pode, abrir, recarregar }: any) {
   const { d, erro } = useDados(api, 'tarefas', {}, tick); const [fil, setFil] = useState('pendentes');
@@ -199,21 +166,6 @@ function NovoContato({ api, fechar }: any) {
     {erro && <p className="erro">{erro}</p>}<div className="g-nova"><button className="b1">Salvar</button><button type="button" className="b2" onClick={() => fechar()}>Cancelar</button></div></form></div>);
 }
 
-function Equipe({ api, aviso }: any) {
-  const [tick, setTick] = useState(0); const { d, erro } = useDados(api, 'usuarios', {}, tick);
-  const [f, setF] = useState<any>({ nome: '', email: '', senha: '', permissoes: ['ver'] }); const [er, setEr] = useState('');
-  const tog = (arr: string[], p: string) => (arr.includes(p) ? arr.filter((x) => x !== p) : [...arr, p]);
-  async function criar(e: FormEvent) { e.preventDefault(); setEr(''); try { await api('usuario_criar', f); setF({ nome: '', email: '', senha: '', permissoes: ['ver'] }); aviso('Usuário criado.'); setTick((t) => t + 1); } catch (x: any) { setEr(x.message); } }
-  async function alt(u: any, patch: object) { try { await api('usuario_editar', { user_id: u.user_id, ...patch }); setTick((t) => t + 1); } catch (x: any) { aviso(x.message); } }
-  if (erro) return <p className="erro">{erro}</p>; if (!d) return <p className="mut">Carregando…</p>;
-  return (<><div className="tabela"><table><thead><tr><th>Usuário</th><th>Permissões</th><th>Ativo</th></tr></thead><tbody>{d.usuarios.map((u: any) => <tr key={u.user_id}><td><b>{u.nome}</b><br /><small>{u.email} · {u.papel === 'admin' ? 'administrador principal' : 'atendente'}</small></td>
-    <td>{u.papel === 'admin' ? 'Todas' : <div className="perms">{PERMS.map(([k, n]) => <label key={k}><input type="checkbox" checked={u.permissoes.includes(k)} onChange={() => alt(u, { permissoes: tog(u.permissoes, k) })} /> {n}</label>)}</div>}</td>
-    <td>{u.papel === 'admin' ? 'Sim' : <input type="checkbox" checked={u.ativo} onChange={(e) => alt(u, { ativo: e.target.checked })} />}</td></tr>)}</tbody></table></div>
-    <form className="modal inline" onSubmit={criar}><h3>Novo usuário do CRM</h3><label>Nome<input value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} required /></label><label>E-mail (login)<input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required /></label>
-      <label>Senha inicial (mín. 10 caracteres)<input type="password" autoComplete="new-password" value={f.senha} onChange={(e) => setF({ ...f, senha: e.target.value })} minLength={10} required /></label>
-      <div className="perms">{PERMS.map(([k, n]) => <label key={k}><input type="checkbox" checked={f.permissoes.includes(k)} onChange={() => setF({ ...f, permissoes: tog(f.permissoes, k) })} /> {n}</label>)}</div>
-      {er && <p className="erro">{er}</p>}<button className="b1">Criar usuário</button></form></>);
-}
 
 function Historico({ api }: any) {
   const { d, erro } = useDados(api, 'auditoria', {}, 0);

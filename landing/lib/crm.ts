@@ -16,6 +16,17 @@ export async function crm<T = Record<string, unknown>>(acao: string, dados: Reco
   return j as T;
 }
 
+export async function crmCentral<T = Record<string, unknown>>(acao: string, dados: Record<string, unknown> = {}, jwt?: string): Promise<T> {
+  const r = await fetch(`${BASE}/functions/v1/crm-central`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: KEY, ...(jwt ? { Authorization: `Bearer ${jwt}` } : {}) },
+    body: JSON.stringify({ acao, ...dados }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.erro ?? 'Falha na comunicação. Tente novamente.'), { status: r.status });
+  return j as T;
+}
+
 const LS = { vid: 'nn_vid', token: 'nn_token', nome: 'nn_nome', dispensado: 'nn_dispensou', utm: 'nn_utm' };
 const ls = {
   get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } },
