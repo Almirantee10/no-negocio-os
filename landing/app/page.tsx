@@ -6,8 +6,10 @@ import { Demonstracoes, HeroVisual, VideoPlaceholder } from '@/components/Telas'
 import { Segmentos } from '@/components/Segmentos';
 import { Galeria } from '@/components/Galeria';
 import Image from 'next/image';
-import { Efeitos, TemaBotao } from '@/components/Efeitos';
+import { Efeitos } from '@/components/Efeitos';
 import { Captacao } from '@/components/Captacao';
+import { Topo } from '@/components/Topo';
+import { PlanoCartao, CompararPlanos } from '@/components/Planos';
 import { LancamentoProvider, Cronometro, TopoAcao, HeroAcoes, SecaoGrupo, PlanosTitulo, PlanoBotoes, PlanosNota, Final, WhatsFlutuante } from '@/components/Lancamento';
 
 // Sempre renderizada no servidor: a hora oficial vem do servidor e a página vira "vendas ativas" sozinha no lançamento.
@@ -23,7 +25,7 @@ const ANTES = ['Anotações em papel e conversas espalhadas', 'Cobranças esquec
 const DEPOIS = ['Cada atendimento registrado do começo ao fim', 'Recebimentos acompanhados e pendências à vista', 'Fotos de antes e depois dentro da O.S.', 'Orçamento pronto, com PDF e envio pelo WhatsApp', 'Visão clara do financeiro do seu negócio'];
 const RECURSOS = ['Ordens de serviço completas', 'Orçamentos com aprovação do cliente', 'Assinatura eletrônica por link ou na tela', 'Fotos de antes e depois', 'Horas e quilômetros do atendimento', 'Cadastro de clientes e equipamentos', 'Financeiro: a receber, recebido e despesas', 'Gestão de equipe e permissões', 'Documentos com a sua marca (PDF)', 'Funciona no celular e no computador'];
 const SEGMENTOS = ['Assistência técnica', 'Manutenção agrícola e de máquinas', 'Ar-condicionado e refrigeração', 'Instalações elétricas e hidráulicas', 'Informática e celulares', 'Profissionais autônomos e pequenas empresas de serviço'];
-const BENEF = (p: (typeof PLANOS)[number]) => [`Até ${p.usuarios} usuários ativos`, `Até ${p.fotos} fotos por O.S.`, 'Ordens de serviço ilimitadas', 'Orçamentos ilimitados', 'Todas as funcionalidades do sistema', 'Gestão financeira', 'Gestão de clientes e equipamentos', 'Gestão de equipe', 'Documentos personalizados', 'Assinatura eletrônica', 'Acesso pelo celular e computador'];
+const BENEF5 = (p: (typeof PLANOS)[number]) => [`Até ${p.usuarios} usuários`, `Até ${p.fotos} fotos por ordem de serviço`, 'Ordens de serviço ilimitadas', 'Orçamentos ilimitados', 'Todas as funcionalidades do sistema'];
 
 export default function Home() {
   const serverNow = Date.now();
@@ -33,10 +35,9 @@ export default function Home() {
   ] };
   return (<LancamentoProvider serverNow={serverNow}>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-    <header className="topo"><div className="wrap topo-in"><a className="marca" href="#" aria-label="No Negócio O.S."><Image src="/logo-icone.png" alt="" width={36} height={36} priority /><span><strong>No Negócio</strong> <b>O.S.</b><small>Gestão mais eficiente</small></span></a>
-      <nav><a href="#planos">Planos</a><a href="#duvidas">Dúvidas</a></nav><div className="topo-dir"><TemaBotao /><TopoAcao /></div></div></header>
+    <Topo />
     <main>
-      <section className="hero"><div className="wrap hero-g"><div className="hero-t">
+      <section className="hero" id="inicio"><div className="wrap hero-g"><div className="hero-t">
         <p className="kicker">NO NEGÓCIO O.S.</p>
         <h1>Você trabalha muito. Mas sabe quanto dinheiro está deixando de ganhar por falta de controle?</h1>
         <p className="tag-hero"><strong>O primeiro sistema desenvolvido por quem entende e vive o negócio.</strong><span>Ferramenta de ordem de serviço e gestão. Funciona no celular e no computador (desktop).</span></p>
@@ -60,7 +61,7 @@ export default function Home() {
 
       <Demonstracoes />
 
-      <section className="secao"><div className="wrap"><h2>Tudo o que o seu atendimento precisa</h2>
+      <section className="secao" id="funcionalidades"><div className="wrap"><h2>Tudo o que o seu atendimento precisa</h2>
         <ul className="recursos">{RECURSOS.map((r) => <li key={r}>{r}</li>)}</ul></div></section>
 
       {SITE.videoUrl ? <Video /> : <VideoPlaceholder />}
@@ -69,16 +70,13 @@ export default function Home() {
       <Segmentos />
       <Galeria />
 
-      <section className="secao"><div className="wrap"><h2>Feito para quem presta serviços</h2>
+      <section className="secao" id="para-quem"><div className="wrap"><h2>Feito para quem presta serviços</h2>
         <div className="chips">{SEGMENTOS.map((s) => <span className="chip" key={s}>{s}</span>)}</div></div></section>
 
       <section className="secao" id="planos"><div className="wrap"><PlanosTitulo />
         <p className="lead centro">Os dois planos têm as mesmas funcionalidades. A diferença está na quantidade de usuários e de fotos por O.S.</p>
-        <div className="planos">{PLANOS.map((p) => (
-          <article className="plano" key={p.id}><h3>{p.nome}</h3>
-            <p className="promo">{brl(p.normal)}<span className="mes">/mês</span></p>
-            <ul className="lista">{BENEF(p).map((b) => <li key={b}>{b}</li>)}</ul>
-            <PlanoBotoes id={p.id} nome={p.nome} /></article>))}</div>
+        <div className="planos">{PLANOS.map((p) => <PlanoCartao key={p.id} id={p.id} nome={p.nome} preco={brl(p.normal)} itens={BENEF5(p)} destaque={p.id === 'master'}><PlanoBotoes id={p.id} nome={p.nome} /></PlanoCartao>)}</div>
+        <CompararPlanos planos={PLANOS.map((p) => ({ id: p.id, nome: p.nome, preco: brl(p.normal), usuarios: p.usuarios, fotos: p.fotos }))} />
         <PlanosNota />
       </div></section>
 

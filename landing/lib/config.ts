@@ -28,7 +28,7 @@ export const LANCAMENTO = {
     botaoPlano: 'Participar do lançamento',
     destaqueTitulo: 'Vagas limitadas | Apenas 50 assinaturas no lançamento',
     destaque: 'Uma nova forma de organizar seu negócio está chegando. Não perca essa oportunidade!',
-    planosTitulo: 'Escolha como você quer transformar a gestão do seu negócio.',
+    planosTitulo: 'Escolha o plano ideal para o seu negócio',
     planosNota: 'Vagas limitadas | Apenas 50 assinaturas no lançamento. Não perca essa oportunidade!',
     finalTitulo: 'Seu negócio merece mais do que papel, cobranças esquecidas e informações espalhadas.',
     finalTextos: ['Uma nova forma de trabalhar está chegando.', 'No dia 15 de janeiro, o NO NEGÓCIO O.S. será lançado. Vagas limitadas: apenas 50 assinaturas no lançamento.', 'Entre no nosso grupo de WhatsApp e acompanhe as novidades do lançamento.', 'Não perca essa oportunidade!'],
