@@ -225,3 +225,6 @@ main{overflow-x:clip}
 @media(max-width:900px){.hv-pdf{left:0}}
 #planos h2{text-align:center}
 .plano{border-width:2px;border-color:var(--borda)}.plano-dest{border-color:var(--verde-esc)}
+/* Galeria compacta no celular: duas colunas (a ampliação por toque continua) */
+@media(max-width:900px){.gal{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.gal-i{padding:6px;gap:6px;border-radius:12px}.gal-i img{border-radius:8px}.gal-m img,.gal-p img{height:170px}.gal-i span{font-size:12.5px;padding:0 2px 2px;line-height:1.3}}
+@media(max-width:420px){.sub,.lead{line-height:1.45}.grade4{grid-template-columns:minmax(0,1fr)}}
