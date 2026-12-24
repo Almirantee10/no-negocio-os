@@ -27,9 +27,9 @@ export function BotaoGrupo({ children, local, variante = 'primario' }: { childre
   return <a className={`btn btn-${variante}`} href={href} target="_blank" rel="noopener noreferrer"
     onClick={() => track('clique_grupo', { local, utm_source: new URLSearchParams(window.location.search).get('utm_source') ?? undefined, utm_campaign: new URLSearchParams(window.location.search).get('utm_campaign') ?? undefined })}>{children}</a>;
 }
-export function BotaoSistema({ children, local, variante = 'secundario' }: { children: ReactNode; local: string; variante?: 'primario' | 'secundario' }) {
-  const [href, setHref] = useState(SITE.sistemaUrl);
-  useEffect(() => setHref(comUtm(SITE.sistemaUrl)), []);
+export function BotaoSistema({ children, local, variante = 'secundario', caminho = '' }: { children: ReactNode; local: string; variante?: 'primario' | 'secundario'; caminho?: string }) {
+  const [href, setHref] = useState(SITE.sistemaUrl + caminho);
+  useEffect(() => setHref(comUtm(SITE.sistemaUrl + caminho)), [caminho]);
   return <a className={`btn btn-${variante}`} href={href} onClick={() => track('clique_conhecer_sistema', { local })}>{children}</a>;
 }
 
@@ -76,7 +76,7 @@ export function SecaoGrupo({ local }: { local: string }) {
 export function PlanosTitulo() { return <h2>{L.pre.planosTitulo}</h2>; }
 // Carrinho liberado: os botões dos planos levam à contratação já agora (o restante da página segue o calendário do lançamento).
 export function PlanoBotoes({ id, nome }: { id: 'pro' | 'master'; nome: string }) {
-  return <div className="plano-bt"><BotaoSistema local={`plano_${id}`} variante="primario">{`CONTRATAR ${nome}`}</BotaoSistema></div>;
+  return <div className="plano-bt"><BotaoSistema local={`plano_${id}`} variante="primario" caminho={`/contratar?plano=${id}`}>CONTRATAR AGORA</BotaoSistema></div>;
 }
 export function PlanosNota() {
   const { lancado } = useLancamento();

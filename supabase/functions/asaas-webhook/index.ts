@@ -24,6 +24,50 @@ Deno.serve(async (req) => {
   let a: any = null;
   if (subId) a = (await db.from('assinaturas').select('*').eq('asaas_subscription_id', subId).maybeSingle()).data;
   if (!a && (p?.externalReference || sub?.externalReference)) a = (await db.from('assinaturas').select('*').eq('empresa_id', p?.externalReference ?? sub?.externalReference).maybeSingle()).data;
+  // Contratação "pagar primeiro": ainda não existe conta. Só após a confirmação real criamos o usuário, a empresa provisória e enviamos o e-mail de ativação.
+  if (!a && p && subId) {
+    const { data: ct } = await db.from('contratacoes').select('*').eq('asaas_subscription_id', subId).maybeSingle();
+    if (ct) {
+      const jorn = (t: string, texto: string) => db.rpc('crm_jornada_pub', { p_email: ct.email, p_nome: ct.nome, p_marca: `ctr-${ct.id}-${t}`, p_texto: texto });
+      const agoraCt = new Date().toISOString();
+      if (ev.event === 'PAYMENT_CONFIRMED' || ev.event === 'PAYMENT_RECEIVED') {
+        try {
+          if (ct.status_pagamento !== 'confirmado') await db.from('contratacoes').update({ status_pagamento: 'confirmado', pago_em: agoraCt, asaas_payment_id: p.id, atualizado_em: agoraCt }).eq('id', ct.id);
+          const { data: existente } = ct.user_id ? { data: ct.user_id } : await db.rpc('usuario_por_email', { p_email: ct.email });
+          if (existente && !ct.user_id) {
+            await db.from('contratacoes').update({ status_ativacao: 'revisao_manual', atualizado_em: agoraCt }).eq('id', ct.id);
+            await jorn('revisao', 'Pagamento confirmado, mas o e-mail já possuía uma conta. Requer revisão manual do suporte.');
+            return json({ ok: true, revisao_manual: true });
+          }
+          let uid: string | null = ct.user_id;
+          if (!uid) {
+            const redirectTo = Deno.env.get('APP_URL') ?? 'https://app.nonegocioos.com.br';
+            const { data: inv, error: ei } = await db.auth.admin.inviteUserByEmail(ct.email, { redirectTo, data: { precisa_senha: true, nome: ct.nome } });
+            if (ei || !inv?.user) throw new Error('convite: ' + (ei?.message ?? 'falhou'));
+            uid = inv.user.id;
+            await db.from('contratacoes').update({ user_id: uid, email_enviado_em: agoraCt }).eq('id', ct.id);
+          }
+          const { error: epv } = await db.rpc('provisionar_contratacao', { p_id: ct.id, p_user: uid });
+          if (epv) throw new Error('provisionar: ' + epv.message);
+          await db.from('contratacoes').update({ status_ativacao: 'email_enviado', atualizado_em: agoraCt }).eq('id', ct.id).eq('status_ativacao', 'pago_provisionando');
+          await jorn('email', 'E-mail de ativação enviado ao cliente.');
+          a = (await db.from('assinaturas').select('*').eq('asaas_subscription_id', subId).maybeSingle()).data;
+        } catch (x) {
+          console.error('contratacao', (x as Error).message);
+          await db.from('webhook_eventos').delete().eq('id', idEvento);   // o Asaas reenvia e a rotina é idempotente
+          return json({ erro: 'tente novamente' }, 502);
+        }
+      } else {
+        const novo: Record<string, string> = { PAYMENT_REFUNDED: 'estornado', PAYMENT_DELETED: 'cancelado', PAYMENT_CREDIT_CARD_CAPTURE_REFUSED: 'recusado', PAYMENT_REPROVED_BY_RISK_ANALYSIS: 'recusado' };
+        const st = novo[ev.event];
+        if (st && ct.status_pagamento !== 'confirmado') {
+          await db.from('contratacoes').update({ status_pagamento: st, atualizado_em: agoraCt }).eq('id', ct.id);
+          await jorn(`pg-${st}`, st === 'recusado' ? 'Pagamento recusado.' : st === 'estornado' ? 'Pagamento estornado.' : 'Cobrança cancelada.');
+        }
+        return json({ ok: true, contratacao: ev.event });
+      }
+    }
+  }
   if (!a) return json({ ok: true, ignorado: 'assinatura não encontrada' });   // 200 para o Asaas não ficar reenviando
   const notificar = (t: string, c: string) => db.rpc('notificar_assinatura', { p_empresa: a.empresa_id, p_titulo: t, p_corpo: c });
   const agora = new Date().toISOString();

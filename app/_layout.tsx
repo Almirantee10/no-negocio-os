@@ -31,7 +31,7 @@ function FaixaSemConexao() {
 function Guarda() {
   const { carregando, recuperando, session, empresa } = useSessao(); useSincronizador(session?.user.id); const { desktop } = useLayout();
   const seg = useSegments() as string[];
-  if (seg[0] === 'p' || seg[0] === 'a' || seg[0] === 's' || seg[0] === 'r') return <Slot />; // portal publico do cliente
+  if (seg[0] === 'p' || seg[0] === 'a' || seg[0] === 's' || seg[0] === 'r' || seg[0] === 'contratar' || seg[0] === 'contratacao') return <Slot />; // portal publico do cliente e contratacao (pagar primeiro)
   if (carregando) return <TelaCarregando />;
   const noAuth = seg[0] === '(auth)';
   if (!session) {
@@ -44,6 +44,7 @@ function Guarda() {
   if (seg[0] === 'bem-vindo') return <Redirect href="/(tabs)" />;
   if (!empresa) return seg[1] === 'onboarding' ? <Slot /> : <Redirect href="/(auth)/onboarding" />;
   if (session.user.user_metadata?.precisa_senha === true) return seg[0] === 'definir-senha' ? <Slot /> : <Redirect href="/definir-senha" />;
+  if ((empresa as any).cadastro_pendente === true) return seg[1] === 'onboarding' ? <Slot /> : <Redirect href="/(auth)/onboarding" />; // pagou e ativou: falta cadastrar a empresa
   if (noAuth) return <Redirect href="/(tabs)" />;
   if (seg[0] === 'admin') return <Slot />; // painel da plataforma: ambiente próprio, com menu próprio
   return <>{desktop ? <ShellDesktop><Slot /></ShellDesktop> : <Slot />}<CronometroFlutuante /><ModaisAssinatura /></>;

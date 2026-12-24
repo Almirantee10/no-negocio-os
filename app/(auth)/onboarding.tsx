@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { supabase } from '../../src/lib/supabase';
 import { useSessao } from '../../src/lib/queries/sessao';
@@ -14,8 +14,9 @@ import { validaTipos, type TipoNegocio } from '../../src/lib/tiposNegocio';
 import { Botao, Campo, Chip, Erro, Texto, Tela, Titulo } from '../../src/components/ui';
 
 export default function Onboarding() {
-  const { recarregar, sair, session } = useSessao(); const inicial = segmentoInicial(session?.user.user_metadata?.tipo_negocio_inicial);
+  const { recarregar, sair, session, empresa } = useSessao(); const pendente = (empresa as any)?.cadastro_pendente === true; const inicial = segmentoInicial(session?.user.user_metadata?.tipo_negocio_inicial);
   const [f, setF] = useState<Record<string, string>>({ nome: '', responsavel: '', doc: '', whatsapp: '', email: '', segmento: '', qtd_funcionarios: '', chave_pix: '', garantia_padrao: '90 dias de garantia sobre o serviço executado, conforme o Código de Defesa do Consumidor.' });
+  useEffect(() => { if (pendente && empresa) setF((x) => ({ ...x, responsavel: x.responsavel || empresa.responsavel || '', doc: x.doc || (empresa as any).doc || '', email: x.email || (empresa as any).email || session?.user.email || '' })); }, [pendente, empresa, session]);
   const [tipos, setTipos] = useState<TipoNegocio[]>(inicial ? [inicial] : []);
   const [fora, setFora] = useState<string[]>([]); // categorias sugeridas que o cliente desmarcou
   const sugeridas = categoriasSugeridas(tipos); const escolhidas = sugeridas.filter((c) => !fora.includes(c));
@@ -40,7 +41,8 @@ export default function Onboarding() {
   }
   return (
     <Tela>
-      <Titulo>Vamos configurar sua empresa</Titulo>
+      <Titulo>{pendente ? 'Bem-vindo ao NO NEGÓCIO O.S.!' : 'Vamos configurar sua empresa'}</Titulo>
+      {pendente ? <Texto>Vamos configurar seu negócio para você começar a utilizar o sistema.</Texto> : null}
       <Texto muted>Leva 1 minuto. CNPJ é opcional: autônomos podem usar o CPF ou deixar em branco.</Texto>
       <Campo rotulo="Nome da empresa ou do seu trabalho *" value={f.nome} onChangeText={set('nome')} erro={erros.nome} testID="nome" />
       <Campo rotulo="Nome do responsável *" value={f.responsavel} onChangeText={set('responsavel')} erro={erros.responsavel} testID="responsavel" />
@@ -66,7 +68,7 @@ export default function Onboarding() {
       <Campo rotulo="Chave Pix (para sair nos orçamentos criados)" value={f.chave_pix} onChangeText={set('chave_pix')} autoCapitalize="none" />
       <Campo rotulo="Condições gerais de garantia" value={f.garantia_padrao} onChangeText={set('garantia_padrao')} multiline />
       {erro ? <Erro mensagem={erro} /> : null}
-      <Botao titulo="Concluir e começar" onPress={salvar} carregando={carregando} />
+      <Botao titulo={pendente ? 'CONCLUIR CADASTRO E COMEÇAR' : 'Concluir e começar'} onPress={salvar} carregando={carregando} />
       <Botao titulo="Sair" variante="secundario" onPress={sair} />
     </Tela>
   );
