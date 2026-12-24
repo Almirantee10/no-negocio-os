@@ -37,9 +37,9 @@ export default function Home() {
       <nav><a href="#planos">Planos</a><a href="#duvidas">Dúvidas</a></nav><div className="topo-dir"><TemaBotao /><TopoAcao /></div></div></header>
     <main>
       <section className="hero"><div className="wrap hero-g"><div className="hero-t">
-        <p className="kicker">NO NEGÓCIO O.S. · <strong>O primeiro sistema desenvolvido por quem entende e vive o negócio</strong></p>
-        <p className="kicker"><strong>Ferramenta de ordem de serviço e gestão.</strong> Funciona no celular e no computador (desktop).</p>
+        <p className="kicker">NO NEGÓCIO O.S.</p>
         <h1>Você trabalha muito. Mas sabe quanto dinheiro está deixando de ganhar por falta de controle?</h1>
+        <p className="tag-hero"><strong>O primeiro sistema desenvolvido por quem entende e vive o negócio.</strong><span>Ferramenta de ordem de serviço e gestão. Funciona no celular e no computador (desktop).</span></p>
         <p className="sub">Abandone o papel, organize seus atendimentos, controle seus recebimentos e tenha mais controle sobre o dinheiro que entra e sai do seu negócio.</p>
         <Cronometro />
         <HeroAcoes />

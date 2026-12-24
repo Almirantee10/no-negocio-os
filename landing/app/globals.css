@@ -151,3 +151,5 @@ body,.topo,.cartao,.plano,.alt{transition:background-color .3s,color .3s,border-
 .vagas-cheia strong{font-size:20px;color:var(--selo-tx)}.vagas-cheia p{margin:6px 0 14px;color:var(--txt2)}
 .vagas-resta{margin:14px 0;color:var(--txt2)}.vagas-resta strong{color:var(--verde);font-size:22px}
 .lanca-on strong{display:block;margin-bottom:2px}
+
+.tag-hero{display:flex;flex-direction:column;gap:4px;margin:0 0 16px;font-size:clamp(17px,2.2vw,21px);line-height:1.35}.tag-hero strong{color:var(--txt)}.tag-hero span{color:var(--txt2);font-size:.9em}
