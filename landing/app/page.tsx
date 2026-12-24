@@ -6,6 +6,7 @@ import { Demonstracoes, HeroVisual, VideoPlaceholder } from '@/components/Telas'
 import { Segmentos } from '@/components/Segmentos';
 import { Galeria } from '@/components/Galeria';
 import Image from 'next/image';
+import { Efeitos, TemaBotao } from '@/components/Efeitos';
 import { Captacao } from '@/components/Captacao';
 import { LancamentoProvider, Cronometro, TopoAcao, HeroAcoes, SecaoGrupo, PlanosTitulo, PlanoBotoes, PlanosNota, Final, WhatsFlutuante } from '@/components/Lancamento';
 
@@ -33,7 +34,7 @@ export default function Home() {
   return (<LancamentoProvider serverNow={serverNow}>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
     <header className="topo"><div className="wrap topo-in"><a className="marca" href="#" aria-label="No Negócio O.S."><Image src="/logo-icone.png" alt="" width={36} height={36} priority /><span><strong>No Negócio</strong> <b>O.S.</b><small>Gestão mais eficiente</small></span></a>
-      <nav><a href="#planos">Planos</a><a href="#duvidas">Dúvidas</a></nav><TopoAcao /></div></header>
+      <nav><a href="#planos">Planos</a><a href="#duvidas">Dúvidas</a></nav><div className="topo-dir"><TemaBotao /><TopoAcao /></div></div></header>
     <main>
       <section className="hero"><div className="wrap hero-g"><div className="hero-t">
         <p className="kicker">NO NEGÓCIO O.S.</p>
@@ -89,5 +90,6 @@ export default function Home() {
       <span><a href="/privacidade">Privacidade</a> {SITE.contato.termosUrl && <a href={SITE.contato.termosUrl}>Termos</a>} {SITE.contato.email && <a href={`mailto:${SITE.contato.email}`}>{SITE.contato.email}</a>}<a className="cadeado" href={SITE.crmUrl} aria-label="Acesso restrito" title="Acesso restrito" rel="nofollow">🔒</a></span></div></footer>
     <WhatsFlutuante />
     <Captacao />
+    <Efeitos />
   </LancamentoProvider>);
 }
