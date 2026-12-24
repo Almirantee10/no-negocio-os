@@ -37,6 +37,7 @@ Após a validação, os dados de teste (empresa/usuários "E2E", schema `tests`)
 6. Link de acesso web: o app roda na web (`expo export`); hospedagem (ex.: Vercel) só com sua confirmação, Fase 3.
 7. Offline, equipe/convites, estoque, garantias, assinatura eletrônica avançada, portal do cliente completo: Fases 2/3.
 8. Chave Pix: QR estático sem confirmação automática (o app avisa).
+9. **Recuperação de senha + cadastro/checkout do Asaas (anotado a pedido do usuário, a fazer juntos):** (a) no painel do Supabase, em Authentication > URL Configuration, deixar Site URL `https://app.nonegocioos.com.br` e incluir `https://app.nonegocioos.com.br/**` em Redirect URLs; configurar SMTP próprio; (b) testar ponta a ponta o fluxo "Esqueceu sua senha?" (e-mail chega, link abre, nova senha salva, login com a nova senha); (c) testar no Asaas **sandbox** o cadastro/checkout da assinatura (chaves já cadastradas pelo usuário no Supabase), webhook e liberação do plano. Nada disso foi testado ainda.
 
 ## Atualizações posteriores (interface, horas/km, financeiro, Kanban)
 
