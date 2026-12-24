@@ -39,3 +39,19 @@ describe('arquivos pendentes', () => {
     expect(apagou).toContain('b1'); expect(lerFila()).toHaveLength(0);
   });
 });
+
+describe('conflitos', () => {
+  it('conflito segura o item e as alterações seguintes da mesma O.S.; "enviar mesmo assim" libera', async () => {
+    await carregarFila('u1'); await enfileirar('os.atualizar', 'a', { n: 1 }, 'x', '2026-01-01T00:00:00Z'); await enfileirar('os.status', 'a', { n: 2 }, 'y', '2026-01-01T00:00:00Z');
+    await processarFila(async (i) => { if (i.payload.n === 1) throw Object.assign(new Error('mudou'), { code: 'conflito' }); });
+    expect(lerFila().map((x) => x.estado)).toEqual(['conflito', 'pendente']);
+    const { enviarMesmoAssim } = await import('../../src/lib/outbox'); await enviarMesmoAssim(lerFila()[0].id);
+    const vistos: number[] = []; await processarFila(async (i) => { vistos.push(i.payload.n); });
+    expect(vistos).toEqual([1, 2]); expect(lerFila()).toHaveLength(0);
+  });
+  it('após enviar um item, a base dos seguintes é atualizada (não gera falso conflito)', async () => {
+    await carregarFila('u1'); await enfileirar('os.atualizar', 'a', { n: 1 }, 'x', 'T0'); await enfileirar('os.itens', 'a', { n: 2 }, 'y', 'T0');
+    const bases: (string | null | undefined)[] = []; await processarFila(async (i) => { bases.push(i.base); return 'T1'; });
+    expect(bases).toEqual(['T0', 'T1']);
+  });
+});

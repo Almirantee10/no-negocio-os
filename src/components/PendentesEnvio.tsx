@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
-import { carregarFila, assinarFila, lerFila, descartar, tentarDeNovo, processarFila } from '../lib/outbox';
+import { carregarFila, assinarFila, lerFila, descartar, tentarDeNovo, enviarMesmoAssim, processarFila } from '../lib/outbox';
 import { executarItemFila } from '../lib/queries/os';
 
 export function useFila() {
@@ -21,7 +21,11 @@ export function PendentesEnvio() {
       {fila.map((i) => (
         <View key={i.id} style={{ paddingVertical: 6, borderTopWidth: 1, borderTopColor: '#FCD34D' }}>
           <Text style={{ color: '#78350F' }}>{i.resumo}</Text>
-          <Text style={{ color: i.estado === 'erro' ? '#B91C1C' : '#92400E', fontSize: 12 }}>{i.estado === 'erro' ? `Não enviada: ${i.erro ?? 'erro'}` : 'Aguardando conexão'}</Text>
+          <Text style={{ color: i.estado === 'erro' ? '#B91C1C' : '#92400E', fontSize: 12 }}>{i.estado === 'conflito' ? `Conflito: ${i.erro ?? ''}` : i.estado === 'erro' ? `Não enviada: ${i.erro ?? 'erro'}` : 'Aguardando conexão'}</Text>
+          {i.estado === 'conflito' ? <View style={{ flexDirection: 'row', gap: 16, marginTop: 4 }}>
+            <Pressable accessibilityRole="button" onPress={async () => { await enviarMesmoAssim(i.id); await reenviar(); }}><Text style={{ color: '#1D4ED8', fontWeight: '600' }}>Enviar a minha versão</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={() => void descartar(i.id)}><Text style={{ color: '#B91C1C', fontWeight: '600' }}>Descartar a minha</Text></Pressable>
+          </View> : null}
           {i.estado === 'erro' ? <View style={{ flexDirection: 'row', gap: 16, marginTop: 4 }}>
             <Pressable accessibilityRole="button" onPress={() => void reenviar(i.id)}><Text style={{ color: '#1D4ED8', fontWeight: '600' }}>Tentar de novo</Text></Pressable>
             <Pressable accessibilityRole="button" onPress={() => void descartar(i.id)}><Text style={{ color: '#B91C1C', fontWeight: '600' }}>Descartar</Text></Pressable>

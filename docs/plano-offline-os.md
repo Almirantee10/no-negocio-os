@@ -1,6 +1,6 @@
 # Plano: modo off-line das O.S. (NO NEGÓCIO O.S.)
 
-Status: PLANO. Nada disto foi implementado. O sistema hoje exige internet (todas as leituras e gravações vão ao Supabase; só existe um rascunho local de campos/itens em `src/lib/rascunho.ts`).
+Status: Fases 0 a 4 implementadas (PWA, cache de leitura, fila de envio, fotos off-line, conflitos). Falta teste completo em aparelho real e aviso de rede no celular nativo.
 
 ## Objetivo (escopo da 1ª entrega)
 Técnico/dono consegue, sem internet: abrir o app já instalado, ver as O.S. recentes/da agenda, criar O.S., editar campos e itens, marcar iniciar/pausar/encerrar, tirar fotos e anexar. Ao voltar a conexão, tudo sincroniza sozinho, sem duplicar nem perder registros.

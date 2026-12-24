@@ -11,6 +11,13 @@ import { lerFila, enfileirar, ehErroRede, estaOnline, type ItemFila } from '../o
 
 // Executores idempotentes (usados online e no reenvio da fila). Falha de rede sai com .rede = true.
 function falha(error: any, msg: string): never { const e: any = new Error(msg); e.rede = ehErroRede(error); e.code = error?.code; throw e; }
+/** Confere se a O.S. mudou no servidor depois da última leitura do aparelho (outra pessoa mexeu). Devolve o carimbo atual. */
+async function conferirConflito(i: { osId?: string; base?: string | null; forcar?: boolean }, osId: string): Promise<void> {
+  if (!i.base || i.forcar) return;
+  const r = await supabase.from('ordens_servico').select('atualizado_em').eq('id', osId).maybeSingle(); if (r.error) falha(r.error, 'Não foi possível conferir a O.S.');
+  if (r.data && new Date(r.data.atualizado_em).getTime() > new Date(i.base).getTime() + 1000) { const e: any = new Error('Esta O.S. foi alterada por outra pessoa (ou em outro aparelho) depois da sua última leitura. Escolha entre enviar a sua versão por cima ou descartar.'); e.code = 'conflito'; throw e; }
+}
+async function carimbo(osId: string): Promise<string | undefined> { const r = await supabase.from('ordens_servico').select('atualizado_em').eq('id', osId).maybeSingle(); return r.data?.atualizado_em ?? undefined; }
 async function execCriar(p: { os: Record<string, unknown>; itens?: Record<string, unknown>[] }) {
   const { error } = await supabase.from('ordens_servico').insert(p.os);
   if (error && error.code !== '23505') falha(error, error.code === '42501' ? 'Você não tem permissão para abrir O.S.' : 'Não foi possível abrir a O.S.');
@@ -36,15 +43,17 @@ async function execStatus(p: { id: string; para: StatusOs; nota?: string; inicia
   const { error } = await supabase.rpc('mudar_status', { p_os: p.id, p_para: p.para, p_nota: p.nota ?? null });
   if (error) falha(error, error.message.includes('inválida') ? 'Mudança de status não permitida.' : 'Não foi possível mudar o status.');
 }
-export async function executarItemFila(i: ItemFila): Promise<void> {
-  if (i.tipo === 'os.criar') return execCriar(i.payload); if (i.tipo === 'os.atualizar') return execAtualizar(i.payload);
-  if (i.tipo === 'os.midia') return execMidia(i.payload);
-  if (i.tipo === 'os.itens') return execItens(i.payload); return execStatus(i.payload);
+export async function executarItemFila(i: ItemFila): Promise<string | void> {
+  if (i.tipo === 'os.criar') return execCriar(i.payload); if (i.tipo === 'os.midia') return execMidia(i.payload);
+  if (i.tipo === 'os.status') { const a = await supabase.from('ordens_servico').select('status').eq('id', i.osId).maybeSingle(); if (a.data?.status === i.payload.para) return carimbo(i.osId); }
+  await conferirConflito(i, i.osId);
+  if (i.tipo === 'os.atualizar') await execAtualizar(i.payload); else if (i.tipo === 'os.itens') await execItens(i.payload); else await execStatus(i.payload);
+  return carimbo(i.osId);
 }
 /** Roda agora se há internet; sem internet (ou queda no meio) guarda na fila do aparelho. Devolve true se ficou na fila. */
-async function rodarOuGuardar(tipo: ItemFila['tipo'], osId: string, payload: any, resumo: string, rodar: () => Promise<void>): Promise<boolean> {
+async function rodarOuGuardar(tipo: ItemFila['tipo'], osId: string, payload: any, resumo: string, rodar: () => Promise<void>, base?: string | null): Promise<boolean> {
   if (estaOnline()) { try { await rodar(); return false; } catch (e: any) { if (!ehErroRede(e)) throw e; } }
-  await enfileirar(tipo, osId, payload, resumo); return true;
+  await enfileirar(tipo, osId, payload, resumo, base); return true;
 }
 
 export type Os = { tipo_negocio?: string; modalidade?: string; id: string; numero: number; cliente_id: string; equipamento_id: string | null; endereco_id: string | null; tipo_id: string | null; categoria_id: string | null; tecnico_id: string | null; status: StatusOs; prioridade: string; descricao: string | null; defeito: string | null; diagnostico: string | null; servico: string | null; relatorio: string | null; recomendacoes: string | null; previsto_em: string | null; iniciado_em: string | null; finalizado_em: string | null; garantia_dias: number | null; desconto: number; forma_pagamento: string | null; condicoes_pagamento: string | null; km: number | null; deslocamento_min: number | null; assinatura_cliente_path: string | null; assinatura_tecnico_path: string | null; criado_em: string;
@@ -141,6 +150,7 @@ export function useTiposECategorias() {
   });
 }
 
+const baseDe = (qc: ReturnType<typeof useQueryClient>, id: string): string | null => (qc.getQueryData<any>(['os', id])?.os?.atualizado_em as string | undefined) ?? null;
 export function useOsMutations() {
   const { empresa, session } = useSessao(); const qc = useQueryClient();
   const inval = () => { void qc.invalidateQueries({ queryKey: ['os-fotos-uso'] }); void qc.invalidateQueries({ queryKey: ['os'] }); void qc.invalidateQueries({ queryKey: ['timer-ativo'] }); void qc.invalidateQueries({ queryKey: ['dashboard'] }); void qc.invalidateQueries({ queryKey: ['financeiro'] }); };
@@ -154,12 +164,12 @@ export function useOsMutations() {
         return { id, naFila };
       }, onSuccess: inval }),
     atualizar: useMutation({
-      mutationFn: async ({ id, campos }: { id: string; campos: Record<string, unknown> }) => { await rodarOuGuardar('os.atualizar', id, { id, campos }, 'Alteração de dados da O.S.', () => execAtualizar({ id, campos })); },
+      mutationFn: async ({ id, campos }: { id: string; campos: Record<string, unknown> }) => { await rodarOuGuardar('os.atualizar', id, { id, campos }, 'Alteração de dados da O.S.', () => execAtualizar({ id, campos }), baseDe(qc, id)); },
       onSuccess: inval }),
     status: useMutation({
-      mutationFn: async (v: { id: string; para: StatusOs; nota?: string; iniciar?: boolean }) => { await rodarOuGuardar('os.status', v.id, v, `Mudança de status para ${v.para}`, () => execStatus(v)); }, onSuccess: inval }),
+      mutationFn: async (v: { id: string; para: StatusOs; nota?: string; iniciar?: boolean }) => { await rodarOuGuardar('os.status', v.id, v, `Mudança de status para ${v.para}`, () => execStatus(v), baseDe(qc, v.id)); }, onSuccess: inval }),
     itens: useMutation({
-      mutationFn: async (v: { id: string; itens: Item[]; desconto: number; acrescimo?: number; valor_negociado?: number | null }) => { await rodarOuGuardar('os.itens', v.id, v, 'Itens e valores da O.S.', () => execItens(v)); }, onSuccess: inval }),
+      mutationFn: async (v: { id: string; itens: Item[]; desconto: number; acrescimo?: number; valor_negociado?: number | null }) => { await rodarOuGuardar('os.itens', v.id, v, 'Itens e valores da O.S.', () => execItens(v), baseDe(qc, v.id)); }, onSuccess: inval }),
     finalizar: useMutation({
       mutationFn: async ({ id, vencimento, parcelas }: { id: string; vencimento: string; parcelas: number }) => {
         const { data, error } = await supabase.rpc('finalizar_os', { p_os: id, p_vencimento: vencimento, p_parcelas: parcelas });
