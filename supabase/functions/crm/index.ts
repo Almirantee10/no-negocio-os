@@ -14,6 +14,7 @@ class Erro extends Error { constructor(public msg: string, public status = 400) 
 
 const STATUS = ['novo', 'aguardando_contato', 'contato_realizado', 'interessado', 'no_grupo', 'aguardando_lancamento', 'em_negociacao', 'assinatura_realizada', 'sem_interesse'];
 const PERMS = ['ver', 'editar', 'atender', 'movimentar', 'exportar', 'relatorios', 'usuarios'];
+const VAGAS_TOTAL = 50;
 const EVENTOS = ['abriu_janela', 'fechou_janela', 'clique_grupo', 'clique_sistema', 'clique_whatsapp', 'plano_pro', 'plano_master', 'clique_contratar', 'cadastro_visto'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -94,6 +95,19 @@ async function pub(acao: string, b: Record<string, unknown>, ip: string) {
         if (tipo === 'clique_whatsapp') await sql`update crm.contatos set clique_whatsapp_em = now(), atualizado_em = now() where id = ${c.id}`;
         if (tipo === 'plano_pro' || tipo === 'plano_master') await sql`update crm.contatos set plano_interesse = ${tipo.slice(6)}, atualizado_em = now() where id = ${c.id}`;
       }
+      return { ok: true };
+    }
+    case 'vagas': {
+      await limite(`vg:${ip}`, 120);
+      // Vaga ocupada = empresa que contratou E teve o pagamento confirmado (contratada_em só é gravado pelo webhook do Asaas).
+      const [v] = await sql`select count(*)::int n from public.assinaturas where contratada_em is not null and status not in ('cortesia','liberada_manual')`;
+      return { total: VAGAS_TOTAL, ocupadas: v.n, completa: v.n >= VAGAS_TOTAL };
+    }
+    case 'lista_espera': {
+      await limite(`w:${ip}`, 20);
+      const c = await contatoPorToken(b.token); if (!c) throw new Erro('Cadastro não encontrado.', 404);
+      await sql`update crm.contatos set lista_espera_em = coalesce(lista_espera_em, now()), atualizado_em = now() where id = ${c.id}`;
+      if (!c.lista_espera_em) await sql`insert into crm.interacoes(contato_id,tipo,texto,usuario_nome) values (${c.id},'sistema','Entrou na lista de espera da próxima abertura de vagas.','Sistema')`;
       return { ok: true };
     }
     case 'cadastrar': {
@@ -183,12 +197,15 @@ async function adm(acao: string, b: Record<string, unknown>, req: Request) {
         (select count(*) from crm.contatos where status in ('novo','aguardando_contato'))::int aguardando,
         (select count(*) from crm.contatos where status='em_negociacao')::int negociacao,
         (select count(*) from crm.contatos where status='assinatura_realizada')::int convertidos,
+        (select count(*) from crm.contatos where status in ('no_grupo','aguardando_lancamento','em_negociacao','assinatura_realizada'))::int no_grupo,
+        (select count(*) from crm.contatos where lista_espera_em is not null)::int lista_espera,
+        (select count(*) from public.assinaturas where contratada_em is not null and status not in ('cortesia','liberada_manual'))::int assinaturas_confirmadas,
         (select count(*) from crm.tarefas where concluida_em is null and vencimento < now())::int tarefas_atrasadas`;
       const serie = await sql`select to_char(d,'YYYY-MM-DD') dia, coalesce(n,0)::int n from generate_series((now() at time zone 'America/Sao_Paulo')::date - 29, (now() at time zone 'America/Sao_Paulo')::date, '1 day') d
         left join (select (cadastrado_em at time zone 'America/Sao_Paulo')::date dia, count(*) n from crm.contatos group by 1) x on x.dia = d::date order by d`;
       const origens = await sql`select coalesce(origem,'direto') origem, count(*)::int n from crm.contatos group by 1 order by n desc limit 8`;
       const porStatus = await sql`select status, count(*)::int n from crm.contatos group by 1`;
-      return { totais: t, serie, origens, porStatus, conversao_visitantes: t.visitantes ? t.contatos / t.visitantes : null, conversao_comercial: t.contatos ? t.convertidos / t.contatos : null };
+      return { totais: { ...t, vagas_total: VAGAS_TOTAL }, serie, origens, porStatus, conversao_visitantes: t.visitantes ? t.contatos / t.visitantes : null, conversao_comercial: t.contatos ? t.convertidos / t.contatos : null };
     }
     case 'listar': {
       await admin(req, 'ver');
@@ -334,7 +351,7 @@ async function adm(acao: string, b: Record<string, unknown>, req: Request) {
   throw new Erro('Ação inválida', 404);
 }
 
-const PUBLICAS = ['visita', 'evento', 'cadastrar', 'atualizar', 'descadastrar', 'excluir_meus_dados'];
+const PUBLICAS = ['visita', 'evento', 'vagas', 'lista_espera', 'cadastrar', 'atualizar', 'descadastrar', 'excluir_meus_dados'];
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ erro: 'Método inválido' }, 405);

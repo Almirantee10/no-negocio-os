@@ -10,7 +10,7 @@ export default function Privacidade() {
     <h2>Quais dados coletamos</h2>
     <p>Ao se cadastrar na página, pedimos apenas seu <strong>nome</strong> e seu <strong>WhatsApp</strong>. Também registramos, para medir a origem dos interessados, a data do cadastro, as visitas ao site, de que campanha você veio e em quais botões clicou. Não coletamos dados biométricos nem acessamos sua câmera. O preenchimento automático é feito pelo seu próprio navegador ou aparelho.</p>
     <h2>Para que usamos</h2>
-    <p>Contato comercial por WhatsApp, informações sobre o NO NEGÓCIO O.S. e condições especiais de lançamento. Não vendemos seus dados.</p>
+    <p>Contato comercial por WhatsApp, informações sobre o NO NEGÓCIO O.S. e sobre o lançamento. Não vendemos seus dados.</p>
     <h2>Base legal</h2>
     <p>Seu consentimento (LGPD, art. 7º, I), dado ao marcar a autorização no cadastro. Você pode retirá-lo a qualquer momento.</p>
     <h2>Quem acessa</h2>

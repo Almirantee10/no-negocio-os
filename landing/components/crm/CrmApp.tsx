@@ -87,9 +87,9 @@ function Dashboard({ api, tick }: any) {
   const K = (n: string, v: any, s?: string) => <div className="kpi"><b>{v}</b><span>{n}</span>{s && <small>{s}</small>}</div>;
   const max = Math.max(1, ...d.serie.map((s: any) => s.n)); const maxO = Math.max(1, ...d.origens.map((s: any) => s.n));
   return (<><div className="kpis">
-    {K('Visitantes mensurados', t.visitantes)}{K('Clientes cadastrados', t.contatos)}{K('Cadastros hoje', t.hoje)}{K('Últimos 7 dias', t.d7)}{K('Últimos 30 dias', t.d30)}
-    {K('Conversão visitante → cadastro', pct(d.conversao_visitantes))}{K('Cliques no grupo de WhatsApp', t.cliques_grupo, 'clique não confirma entrada')}
-    {K('Interessados no PRO', t.pro)}{K('Interessados no MASTER', t.master)}{K('Aguardando contato', t.aguardando)}{K('Em negociação', t.negociacao)}{K('Convertidos', t.convertidos)}
+    {K('Interessados no lançamento', t.contatos, 'cadastros feitos na página')}{K('Visitantes mensurados', t.visitantes)}{K('Cadastros hoje', t.hoje)}{K('Últimos 7 dias', t.d7)}{K('Últimos 30 dias', t.d30)}
+    {K('Conversão visitante → cadastro', pct(d.conversao_visitantes))}{K('Cliques para entrar no grupo', t.cliques_grupo, 'clique não confirma entrada')}{K('Participantes confirmados no grupo', t.no_grupo, 'confirmados manualmente no funil')}
+    {K('Interessados no PRO', t.pro)}{K('Interessados no MASTER', t.master)}{K('Aguardando contato', t.aguardando)}{K('Em negociação', t.negociacao)}{K('Assinaturas confirmadas', t.assinaturas_confirmadas, 'pagamento confirmado no sistema')}{K('Vagas preenchidas', `${t.assinaturas_confirmadas} de ${t.vagas_total}`, 'só conta pagamento confirmado')}{K('Lista de espera', t.lista_espera)}
     {K('Conversão comercial', pct(d.conversao_comercial))}{K('Tarefas atrasadas', t.tarefas_atrasadas)}</div>
     <div className="graf"><section><h3>Cadastros por dia (30 dias)</h3><svg viewBox="0 0 600 160" role="img" aria-label="Cadastros por dia">
       {d.serie.map((s: any, i: number) => { const h = (s.n / max) * 120; return <g key={s.dia}><rect x={i * 20 + 4} y={140 - h} width="14" height={h} rx="3" fill="#22c55e"><title>{`${s.dia}: ${s.n}`}</title></rect>{i % 5 === 0 && <text x={i * 20 + 4} y="156" fontSize="10" fill="#9ca3af">{s.dia.slice(5)}</text>}</g>; })}</svg></section>

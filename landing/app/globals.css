@@ -141,3 +141,13 @@ body,.topo,.cartao,.plano,.alt{transition:background-color .3s,color .3s,border-
 .recursos li:hover,.chip:hover{border-color:var(--verde-esc);transform:translateY(-2px)}
 .rv.rv-on.cartao:hover,.rv.rv-on.plano:hover{transform:translateY(-4px)}
 @media(prefers-reduced-motion:reduce){.hero-t>*,.hv,.hv-cel,.hv-pdf,.hero .btn-primario,.flutua{animation:none}.hv-pdf{transform:rotate(-4deg)}.rv{opacity:1;transform:none;transition:none}.cartao:hover,.plano:hover,.recursos li:hover,.chip:hover{transform:none}.tema-bt:hover{transform:none}}
+
+/* ---- Lançamento exclusivo: 50 vagas ---- */
+.destaque-vagas{margin:22px 0 6px;padding-left:16px;border-left:3px solid var(--verde)}
+.destaque-t{margin:0 0 6px;font-size:24px;font-weight:800;letter-spacing:-.01em}
+.destaque-vagas .destaque{margin:0;font-size:17px;color:var(--txt2)}
+.plano .promo .mes{font-size:18px;font-weight:600;color:var(--mut);margin-left:4px}
+.vagas-cheia{margin:18px 0;padding:18px 20px;border:1px solid var(--selo-bd);background:var(--selo-bg);border-radius:16px;max-width:560px}
+.vagas-cheia strong{font-size:20px;color:var(--selo-tx)}.vagas-cheia p{margin:6px 0 14px;color:var(--txt2)}
+.vagas-resta{margin:14px 0;color:var(--txt2)}.vagas-resta strong{color:var(--verde);font-size:22px}
+.lanca-on strong{display:block;margin-bottom:2px}

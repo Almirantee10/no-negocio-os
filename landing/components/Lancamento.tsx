@@ -1,8 +1,9 @@
 'use client';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { LANCAMENTO as L, PLANOS, SITE, brl } from '@/lib/config';
+import { LANCAMENTO as L, SITE } from '@/lib/config';
 import { comUtm, track } from '@/lib/track';
-import { BotaoContratar, BotaoWhats } from './Links';
+import { crm } from '@/lib/crm';
+import { BotaoWhats } from './Links';
 
 // Relógio ancorado no horário do servidor: offset = hora do servidor - hora do aparelho (evita relógio de celular errado).
 const Ctx = createContext({ lancado: false, restante: 0 });
@@ -36,60 +37,66 @@ export function BotaoSistema({ children, local, variante = 'secundario' }: { chi
 const dois = (n: number) => String(n).padStart(2, '0');
 export function Cronometro() {
   const { lancado, restante } = useLancamento();
-  if (lancado) return <div className="lanca-on" role="status"><strong>{L.pos.aviso}</strong></div>;
+  if (lancado) return <div className="lanca-on" role="status"><strong>{L.pos.aviso}</strong> {L.pos.texto}</div>;
   const s = Math.floor(restante / 1000);
   const itens: [number, string][] = [[Math.floor(s / 86400), 'Dias'], [Math.floor((s % 86400) / 3600), 'Horas'], [Math.floor((s % 3600) / 60), 'Min'], [s % 60, 'Seg']];
   return (<div className="cron" role="timer" aria-live="off"><p className="cron-t">{L.pre.chamada}</p>
     <div className="cron-g">{itens.map(([n, r]) => <div key={r} className="cron-c"><b>{dois(n)}</b><span>{r}</span></div>)}</div>
-    <p className="cron-d">{L.pre.abaixo}</p></div>);
+    <p className="cron-d">{L.pre.abaixo}</p>
+    <p className="cron-d mini">Lançamento oficial: {L.dataTexto}.</p></div>);
 }
 
-export function TopoAcao() {
-  const { lancado } = useLancamento();
-  return lancado ? <BotaoContratar local="topo">Contratar agora</BotaoContratar> : <BotaoGrupo local="topo">{L.pre.botaoGrupo}</BotaoGrupo>;
+export function TopoAcao() { return <BotaoGrupo local="topo">{L.pre.botaoGrupo}</BotaoGrupo>; }
+
+// Vagas reais vindas do sistema. Sem resposta do servidor, nada é exibido (nunca um número inventado).
+type Vagas = { total: number; ocupadas: number; completa: boolean } | null;
+function useVagas(): Vagas {
+  const [v, setV] = useState<Vagas>(null);
+  useEffect(() => { crm<NonNullable<Vagas>>('vagas', {}).then(setV).catch(() => setV(null)); }, []);
+  return v;
 }
+export function abrirListaEspera() { window.dispatchEvent(new CustomEvent('abrir-cadastro', { detail: { lista: true } })); }
+export function VagasAviso() {
+  const v = useVagas();
+  if (!v) return null;
+  if (v.completa) return (<div className="vagas-cheia" role="status"><strong>Primeira turma completa!</strong>
+    <p>Entre para nossa lista de espera e receba informações sobre a próxima abertura de vagas.</p>
+    <button type="button" className="btn btn-primario" onClick={() => { track('clique_lista_espera', { local: 'vagas' }); abrirListaEspera(); }}>Entrar na lista de espera</button></div>);
+  if (!L.vagas.mostrarRestantes) return null;
+  const restam = Math.max(0, v.total - v.ocupadas);
+  return <p className="vagas-resta" role="status"><strong>{restam}</strong> {restam === 1 ? 'vaga restante' : 'vagas restantes'} de {v.total}</p>;
+}
+
 export function HeroAcoes() {
-  const { lancado } = useLancamento();
   return (<>
-    <p className="destaque">{lancado ? <>Comece a organizar seu negócio por apenas <strong>{brl(PLANOS[0].promo)}</strong> no primeiro mês, com o cupom do grupo.</> : L.pre.destaque}</p>
-    <div className="acoes">{lancado ? <BotaoContratar local="hero">Quero aproveitar a oferta</BotaoContratar> : <BotaoGrupo local="hero">{L.pre.botaoGrupo}</BotaoGrupo>}
+    <div className="destaque-vagas"><p className="destaque-t">{L.pre.destaqueTitulo}</p><p className="destaque">{L.pre.destaque}</p></div>
+    <VagasAviso />
+    <div className="acoes"><BotaoGrupo local="hero">{L.pre.botaoLancamento}</BotaoGrupo>
       <BotaoSistema local="hero">Conhecer o sistema</BotaoSistema></div></>);
 }
-// Convite ao grupo (seção própria). Após o lançamento só aparece se a configuração permitir.
+// Convite ao grupo: principal ação comercial da página (antes e depois do lançamento).
 export function SecaoGrupo({ local }: { local: string }) {
-  const { lancado } = useLancamento();
-  if (lancado && !L.grupoVisivelAposLancamento) return null;
   return (<section className="secao alt" id="grupo"><div className="wrap estreito"><div className="cartao grupo">
-    <p className="kicker">{lancado ? 'GRUPO DE NOVIDADES' : 'GRUPO EXCLUSIVO DE PRÉ-LANÇAMENTO'}</p>
-    <h2>Quem chega primeiro, sai na frente.</h2>
-    <p className="lead">Entre para o nosso grupo exclusivo de pré-lançamento e acompanhe de perto tudo que estamos preparando para transformar a rotina do seu negócio.</p>
-    <p className="grupo-q">No grupo, você terá acesso a:</p>
-    <ul className="lista grupo-l">{['Condições especiais de lançamento', 'Informações exclusivas', 'Demonstrações do sistema', 'Apresentação das funcionalidades', 'Novidades em primeira mão', 'Aviso oficial da abertura das vendas', 'Informações para esclarecer suas dúvidas'].map((i) => <li key={i}>{i}</li>)}</ul>
-    <div className="acoes centro"><BotaoGrupo local={local}>Quero entrar no grupo exclusivo</BotaoGrupo></div>
-    <p className="mini">Participe gratuitamente e acompanhe todas as novidades até o lançamento.</p>
+    <h2>Não será para todos. Serão apenas 50 vagas.</h2>
+    <p className="lead">Estamos preparando o lançamento de uma nova forma de gerenciar empresas prestadoras de serviços.</p>
+    <p className="lead">Nesta primeira etapa, vamos liberar apenas 50 vagas.</p>
+    <p className="lead">Para ter a oportunidade de conquistar uma delas, você precisa participar do nosso grupo exclusivo de lançamento.</p>
+    <p className="grupo-q">Dentro do grupo, você receberá:</p>
+    <ul className="lista grupo-l">{['Informações exclusivas', 'Demonstrações reais do sistema', 'Vídeos das funcionalidades', 'Orientações sobre o funcionamento', 'Informações sobre o lançamento', 'Acesso exclusivo à contratação'].map((i) => <li key={i}>{i}</li>)}</ul>
+    <div className="acoes centro"><BotaoGrupo local={local}>Entrar no grupo exclusivo</BotaoGrupo></div>
+    <p className="mini">A participação no grupo é gratuita, mas não garante automaticamente uma das 50 vagas.</p>
   </div></div></section>);
 }
-export function PlanosTitulo() {
-  const { lancado } = useLancamento();
-  return <><h2>{lancado ? 'Escolha seu plano' : L.pre.planosTitulo}</h2>{!lancado && <p className="aviso-lanc">{L.pre.planosNota}</p>}</>;
-}
-export function PlanoBotoes({ id, nome }: { id: 'pro' | 'master'; nome: string }) {
-  const { lancado } = useLancamento();
-  if (lancado) return <BotaoContratar plano={id} local={`plano_${id}`}>Assinar {nome}</BotaoContratar>;
-  return (<div className="plano-bt"><BotaoGrupo local={`plano_${id}`}>{L.pre.botaoPlano}</BotaoGrupo><BotaoSistema local={`plano_${id}`}>Conhecer o sistema</BotaoSistema></div>);
+export function PlanosTitulo() { return <h2>{L.pre.planosTitulo}</h2>; }
+export function PlanoBotoes({ id }: { id: 'pro' | 'master'; nome: string }) {
+  return <div className="plano-bt"><BotaoGrupo local={`plano_${id}`}>{L.pre.botaoPlano}</BotaoGrupo></div>;
 }
 export function PlanosNota() {
-  const { lancado } = useLancamento();
-  return <p className="mini centro">{lancado ? '' : `${L.pre.planosNota} `}Preço promocional exclusivo para quem usar o cupom de lançamento do grupo de WhatsApp, válido somente na primeira mensalidade. Sem cupom, vale o preço normal do plano. O acesso é liberado após a confirmação do pagamento. Cancelamento conforme as condições apresentadas na contratação.</p>;
+  return <p className="mini centro"><strong>{L.pre.planosNota}</strong> O acesso é liberado após a confirmação do pagamento. Cancelamento conforme as condições apresentadas na contratação.</p>;
 }
 export function Final() {
-  const { lancado } = useLancamento();
-  if (lancado) return (<section className="final"><div className="wrap"><h2>Quanto dinheiro você ainda vai perder por falta de organização?</h2>
-    <p>Chega de papel, cobranças esquecidas, fotos espalhadas e informações perdidas.</p><p>Organize seus atendimentos, acompanhe seu dinheiro e tenha uma visão mais clara do seu negócio.</p>
-    <p>Comece com a condição especial de primeiro mês do cupom do grupo, a partir de {brl(PLANOS[0].promo)}.</p>
-    <div className="acoes centro"><BotaoContratar local="final">Quero aproveitar a oferta</BotaoContratar><BotaoWhats local="final">Falar com nossa equipe</BotaoWhats></div></div></section>);
   return (<section className="final"><div className="wrap"><h2>{L.pre.finalTitulo}</h2>{L.pre.finalTextos.map((t) => <p key={t}>{t}</p>)}
-    <div className="acoes centro"><BotaoGrupo local="final">{L.pre.finalBotao}</BotaoGrupo><BotaoSistema local="final">Conhecer o sistema</BotaoSistema></div></div></section>);
+    <div className="acoes centro"><BotaoGrupo local="final">{L.pre.finalBotao}</BotaoGrupo></div></div></section>);
 }
 // Botão flutuante do atendimento individual (não confundir com o grupo)
 export function WhatsFlutuante() {

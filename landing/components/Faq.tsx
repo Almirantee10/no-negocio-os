@@ -1,6 +1,6 @@
 export const PERGUNTAS: [string, string][] = [
-  ['Quanto custa para começar?', 'O preço normal é R$ 99,99 por mês no PRO e R$ 189,99 no MASTER. Quem usar o cupom de lançamento, divulgado no nosso grupo exclusivo de WhatsApp, paga R$ 49,99 (PRO) ou R$ 79,89 (MASTER) no primeiro mês.'],
-  ['Qual será o valor após o primeiro mês?', 'A partir do segundo mês, o PRO custa R$ 99,99 e o MASTER R$ 189,99 por mês, o mesmo preço normal de quem não usa cupom.'],
+  ['Quanto custa?', 'O plano PRO custa R$ 99,99 por mês e o plano MASTER custa R$ 189,99 por mês.'],
+  ['Como consigo uma das 50 vagas?', 'Nesta primeira etapa, a contratação será liberada exclusivamente para quem participa do nosso grupo de lançamento no WhatsApp. Participar do grupo é gratuito, mas não garante automaticamente uma vaga.'],
   ['Quando meu acesso será liberado?', 'Após a confirmação do pagamento da primeira mensalidade.'],
   ['Existe diferença de funcionalidades entre os planos?', 'Não. Os planos possuem as mesmas funcionalidades. A diferença está na quantidade de usuários e de fotos por ordem de serviço.'],
   ['O sistema cobra comissão sobre meus serviços?', 'Não. Você paga apenas a assinatura da plataforma.'],
