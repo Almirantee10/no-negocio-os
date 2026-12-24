@@ -7,17 +7,24 @@ import { TelaCarregando } from '../src/components/Carregamento';
 import { ShellDesktop } from '../src/components/ShellDesktop';
 import { useLayout } from '../src/lib/useLayout';
 import { useTheme } from '../src/lib/useTheme';
-import { View, Platform } from 'react-native';
+import { View, Text, Platform } from 'react-native';
+import { useOnline } from '../src/lib/useOnline';
 import { CronometroFlutuante } from '../src/components/CronometroFlutuante';
 import { ModaisAssinatura } from '../src/components/AvisoAssinatura';
 
-const qc = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 15_000 } } });
+const qc = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 15_000, gcTime: 24 * 3600 * 1000 } } });
 
 // Fundo do tema em toda a janela (inclusive antes das telas carregarem e na rolagem elástica): evita texto claro sobre branco.
 function FundoTema({ children }: { children: React.ReactNode }) {
   const t = useTheme();
   React.useEffect(() => { if (Platform.OS === 'web') { document.body.style.backgroundColor = t.bg; document.documentElement.style.backgroundColor = t.bg; } }, [t.bg]);
   return <View style={{ flex: 1, backgroundColor: t.bg }}>{children}</View>;
+}
+
+function FaixaSemConexao() {
+  const on = useOnline();
+  if (on) return null;
+  return <View accessibilityRole="alert" style={{ backgroundColor: '#92400E', paddingVertical: 6, paddingHorizontal: 12 }}><Text style={{ color: '#fff', textAlign: 'center', fontSize: 13 }}>Sem conexão. Você vê os dados salvos neste aparelho (podem estar desatualizados). Para criar ou alterar, aguarde a internet voltar.</Text></View>;
 }
 
 function Guarda() {
@@ -45,7 +52,7 @@ export default function Layout() {
     <QueryClientProvider client={qc}>
       <SessaoProvider>
         <StatusBar style="auto" />
-        <FundoTema><Guarda /></FundoTema>
+        <FundoTema><FaixaSemConexao /><Guarda /></FundoTema>
       </SessaoProvider>
     </QueryClientProvider>
   );
