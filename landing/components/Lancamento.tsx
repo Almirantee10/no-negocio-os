@@ -85,7 +85,7 @@ export function PlanosNota() {
 }
 export function Final() {
   const { lancado } = useLancamento();
-  return (<section className="final"><div className="wrap"><h2>{L.pre.finalTitulo}</h2>{(lancado ? ['O NO NEGÓCIO O.S. já está disponível.', 'Seja um dos primeiros 50 assinantes. Não perca essa oportunidade!'] : L.pre.finalTextos).map((t) => <p key={t}>{t}</p>)}
+  return (<section className="final"><div className="wrap"><h2>{L.pre.finalTitulo}</h2>{(lancado ? ['O NO NEGÓCIO O.S. já está disponível.', 'Vagas limitadas | Apenas 50 assinaturas no lançamento. Não perca essa oportunidade!'] : L.pre.finalTextos).map((t) => <p key={t}>{t}</p>)}
     <div className="acoes centro">{lancado ? <BotaoSistema local="final" variante="primario">{L.pos.botaoContratar}</BotaoSistema> : <BotaoGrupo local="final">{L.pre.finalBotao}</BotaoGrupo>}</div></div></section>);
 }
 // Botão flutuante do atendimento individual (não confundir com o grupo)
