@@ -36,7 +36,7 @@ export default function BemVindo() {
           </View>))}
       </Grade>
       <View style={{ gap: 6, marginTop: 14 }}><Text style={{ color: t.fg, fontSize: 22, fontWeight: '800' }} accessibilityRole="header">Planos</Text><Texto muted>As mesmas funcionalidades nos dois planos. Muda só a capacidade de usuários e de fotos por O.S.</Texto></View>
-      <PlanosCards />
+      <PlanosCards contratar />
       <Texto muted>Você pode mudar o segmento depois, em Meu negócio. A cobrança é só a assinatura da plataforma: não cobramos taxas sobre os seus serviços.</Texto>
     </Tela>
   );

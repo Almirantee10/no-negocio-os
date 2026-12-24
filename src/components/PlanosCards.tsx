@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { supabase } from '../lib/supabase';
 import { useTheme } from '../lib/useTheme';
 import { formatBRL } from '../lib/money';
@@ -16,7 +17,7 @@ export function usePlanosPublicos() {
 const rotulo = (c: string) => (c === 'master' ? 'MASTER' : 'PRO');
 
 // Comparativo PRO x MASTER: mesmas funcionalidades, muda só a capacidade (usuários e fotos por O.S.).
-export function PlanosCards({ selecionado, onSelecionar, atual, rotuloPreco, promo }: { promo?: Record<string, number>; selecionado?: string; onSelecionar?: (codigo: string) => void; atual?: string; rotuloPreco?: (p: PlanoPub) => string }) {
+export function PlanosCards({ contratar, selecionado, onSelecionar, atual, rotuloPreco, promo }: { contratar?: boolean; promo?: Record<string, number>; selecionado?: string; onSelecionar?: (codigo: string) => void; atual?: string; rotuloPreco?: (p: PlanoPub) => string }) {
   const t = useTheme(); const q = usePlanosPublicos();
   if (q.isLoading || !q.data?.length) return null;
   return (
@@ -31,6 +32,7 @@ export function PlanosCards({ selecionado, onSelecionar, atual, rotuloPreco, pro
             <Text style={{ color: t.muted }}>{promo?.[p.codigo] != null ? `no 1º mês com o cupom · depois ${formatBRL(p.preco_mensal)}/mês` : rotuloPreco ? rotuloPreco(p) : 'Por mês'}</Text>
             <View style={{ height: 1, backgroundColor: t.border }} />
             {p.recursos.map((r) => <View key={r} style={{ flexDirection: 'row', gap: 8 }}><MaterialCommunityIcons name="check" size={18} color="#16A34A" /><Text style={{ color: t.fg, flex: 1 }}>{r}</Text></View>)}
+            {contratar ? <Pressable accessibilityRole="button" testID={`contratar-${p.codigo}`} onPress={() => router.push(`/contratar?plano=${p.codigo}` as any)} style={{ marginTop: 6, minHeight: 48, borderRadius: 12, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: t.onPrimary, fontWeight: '800', fontSize: 15 }}>CONTRATAR AGORA</Text></Pressable> : null}
           </View>);
         const estilo = { flexGrow: 1, flexBasis: 240, minWidth: 220, borderRadius: 18, borderWidth: sel ? 2 : 1, borderColor: sel ? cor : t.border, backgroundColor: t.card, padding: 16 } as const;
         return onSelecionar
