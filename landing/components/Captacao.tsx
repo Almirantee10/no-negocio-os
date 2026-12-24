@@ -88,12 +88,12 @@ export function Captacao() {
         </form>) : fase === 'espera' ? (<div>
           <h2 id="cap-t">Você está na lista de espera!</h2>
           <p className="cap-p">Avisaremos pelo WhatsApp quando abrirmos a próxima turma. Enquanto isso, acompanhe as novidades no nosso grupo.</p>
-          <a className="btn btn-primario cap-b" href={L.grupoUrl} target="_blank" rel="noopener noreferrer" onClick={grupo}>Entrar no grupo exclusivo de WhatsApp</a>
+          <a className="btn btn-primario cap-b" href={L.grupoUrl} target="_blank" rel="noopener noreferrer" onClick={grupo}>Entrar no grupo de WhatsApp</a>
           <button type="button" className="cap-sec" onClick={() => setFase('fechado')}>Continuar navegando</button>
         </div>) : (<div>
           <h2 id="cap-t">Você está mais perto de transformar seu negócio!</h2>
-          <p className="cap-p">Entre para o nosso grupo exclusivo e receba informações, demonstrações e novidades sobre o lançamento. Serão apenas 50 vagas.</p>
-          <a className="btn btn-primario cap-b" href={L.grupoUrl} target="_blank" rel="noopener noreferrer" onClick={grupo}>Entrar no grupo exclusivo de WhatsApp</a>
+          <p className="cap-p">Entre para o nosso grupo e receba informações, demonstrações e novidades sobre o lançamento.</p>
+          <a className="btn btn-primario cap-b" href={L.grupoUrl} target="_blank" rel="noopener noreferrer" onClick={grupo}>Entrar no grupo de WhatsApp</a>
           <button type="button" className="cap-sec" onClick={() => setFase('fechado')}>Continuar navegando</button>
         </div>)}
       </div></div>}

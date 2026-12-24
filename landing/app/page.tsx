@@ -42,7 +42,7 @@ export default function Home() {
         <p className="sub">Abandone o papel, organize seus atendimentos, controle seus recebimentos e tenha mais controle sobre o dinheiro que entra e sai do seu negócio.</p>
         <Cronometro />
         <HeroAcoes />
-        <p className="mini">Participar do grupo é gratuito. As 50 vagas são para empresas assinantes, com acesso liberado após a confirmação do pagamento.</p>
+        <p className="mini">Participar do grupo é gratuito e opcional. O acesso ao sistema é liberado após a confirmação do pagamento.</p>
       </div><HeroVisual /></div></section>
 
       <section className="secao" id="perdas"><div className="wrap duas">

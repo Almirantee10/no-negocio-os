@@ -2,7 +2,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { LANCAMENTO as L, SITE } from '@/lib/config';
 import { comUtm, track } from '@/lib/track';
-import { crm } from '@/lib/crm';
 import { BotaoWhats } from './Links';
 
 // Relógio ancorado no horário do servidor: offset = hora do servidor - hora do aparelho (evita relógio de celular errado).
@@ -46,57 +45,48 @@ export function Cronometro() {
     <p className="cron-d mini">Lançamento oficial: {L.dataTexto}.</p></div>);
 }
 
-export function TopoAcao() { return <BotaoGrupo local="topo">{L.pre.botaoGrupo}</BotaoGrupo>; }
+export function TopoAcao() {
+  const { lancado } = useLancamento();
+  return lancado ? <BotaoSistema local="topo" variante="primario">{L.pos.botaoContratar}</BotaoSistema> : <BotaoGrupo local="topo">{L.pre.botaoGrupo}</BotaoGrupo>;
+}
 
-// Vagas reais vindas do sistema. Sem resposta do servidor, nada é exibido (nunca um número inventado).
-type Vagas = { total: number; ocupadas: number; completa: boolean } | null;
-function useVagas(): Vagas {
-  const [v, setV] = useState<Vagas>(null);
-  useEffect(() => { crm<NonNullable<Vagas>>('vagas', {}).then(setV).catch(() => setV(null)); }, []);
-  return v;
-}
 export function abrirListaEspera() { window.dispatchEvent(new CustomEvent('abrir-cadastro', { detail: { lista: true } })); }
-export function VagasAviso() {
-  const v = useVagas();
-  if (!v) return null;
-  if (v.completa) return (<div className="vagas-cheia" role="status"><strong>Primeira turma completa!</strong>
-    <p>Entre para nossa lista de espera e receba informações sobre a próxima abertura de vagas.</p>
-    <button type="button" className="btn btn-primario" onClick={() => { track('clique_lista_espera', { local: 'vagas' }); abrirListaEspera(); }}>Entrar na lista de espera</button></div>);
-  if (!L.vagas.mostrarRestantes) return null;
-  const restam = Math.max(0, v.total - v.ocupadas);
-  return <p className="vagas-resta" role="status"><strong>{restam}</strong> {restam === 1 ? 'vaga restante' : 'vagas restantes'} de {v.total}</p>;
-}
 
 export function HeroAcoes() {
+  const { lancado } = useLancamento();
   return (<>
     <div className="destaque-vagas"><p className="destaque-t">{L.pre.destaqueTitulo}</p><p className="destaque">{L.pre.destaque}</p></div>
-    <VagasAviso />
-    <div className="acoes"><BotaoGrupo local="hero">{L.pre.botaoLancamento}</BotaoGrupo>
-      <BotaoSistema local="hero">Conhecer o sistema</BotaoSistema></div></>);
+    {lancado
+      ? <div className="acoes"><BotaoSistema local="hero" variante="primario">{L.pos.botaoContratar}</BotaoSistema><BotaoGrupo local="hero" variante="secundario">Entrar no grupo de WhatsApp</BotaoGrupo></div>
+      : <div className="acoes"><BotaoGrupo local="hero">{L.pre.botaoLancamento}</BotaoGrupo>
+        <BotaoSistema local="hero">Conhecer o sistema</BotaoSistema></div>}</>);
 }
 // Convite ao grupo: principal ação comercial da página (antes e depois do lançamento).
 export function SecaoGrupo({ local }: { local: string }) {
   return (<section className="secao alt" id="grupo"><div className="wrap estreito"><div className="cartao grupo">
-    <h2>Não será para todos. Serão apenas 50 vagas.</h2>
+    <h2>Entre no nosso grupo de WhatsApp.</h2>
     <p className="lead">Estamos preparando o lançamento de uma nova forma de gerenciar empresas prestadoras de serviços.</p>
-    <p className="lead">Nesta primeira etapa, vamos liberar apenas 50 vagas.</p>
-    <p className="lead">Para ter a oportunidade de conquistar uma delas, você precisa participar do nosso grupo exclusivo de lançamento.</p>
+    <p className="lead">Acompanhe as novidades, tire dúvidas e veja o sistema funcionando. A contratação é feita direto pelo site, sem precisar estar no grupo.</p>
     <p className="grupo-q">Dentro do grupo, você receberá:</p>
-    <ul className="lista grupo-l">{['Informações exclusivas', 'Demonstrações reais do sistema', 'Vídeos das funcionalidades', 'Orientações sobre o funcionamento', 'Informações sobre o lançamento', 'Acesso exclusivo à contratação'].map((i) => <li key={i}>{i}</li>)}</ul>
-    <div className="acoes centro"><BotaoGrupo local={local}>Entrar no grupo exclusivo</BotaoGrupo></div>
-    <p className="mini">A participação no grupo é gratuita, mas não garante automaticamente uma das 50 vagas.</p>
+    <ul className="lista grupo-l">{['Informações exclusivas', 'Demonstrações reais do sistema', 'Vídeos das funcionalidades', 'Orientações sobre o funcionamento', 'Informações sobre o lançamento', 'Novidades e atualizações do sistema'].map((i) => <li key={i}>{i}</li>)}</ul>
+    <div className="acoes centro"><BotaoGrupo local={local}>Entrar no grupo de WhatsApp</BotaoGrupo></div>
+    <p className="mini">A participação no grupo é gratuita e opcional.</p>
   </div></div></section>);
 }
 export function PlanosTitulo() { return <h2>{L.pre.planosTitulo}</h2>; }
 export function PlanoBotoes({ id }: { id: 'pro' | 'master'; nome: string }) {
+  const { lancado } = useLancamento();
+  if (lancado) return <div className="plano-bt"><BotaoSistema local={`plano_${id}`} variante="primario">{L.pos.botaoPlano}</BotaoSistema></div>;
   return <div className="plano-bt"><BotaoGrupo local={`plano_${id}`}>{L.pre.botaoPlano}</BotaoGrupo></div>;
 }
 export function PlanosNota() {
-  return <p className="mini centro"><strong>{L.pre.planosNota}</strong> O acesso é liberado após a confirmação do pagamento. Cancelamento conforme as condições apresentadas na contratação.</p>;
+  const { lancado } = useLancamento();
+  return <p className="mini centro">{!lancado && <strong>{L.pre.planosNota} </strong>} O acesso é liberado após a confirmação do pagamento. Cancelamento conforme as condições apresentadas na contratação.</p>;
 }
 export function Final() {
-  return (<section className="final"><div className="wrap"><h2>{L.pre.finalTitulo}</h2>{L.pre.finalTextos.map((t) => <p key={t}>{t}</p>)}
-    <div className="acoes centro"><BotaoGrupo local="final">{L.pre.finalBotao}</BotaoGrupo></div></div></section>);
+  const { lancado } = useLancamento();
+  return (<section className="final"><div className="wrap"><h2>{L.pre.finalTitulo}</h2>{(lancado ? ['O NO NEGÓCIO O.S. já está disponível.', 'Seja um dos primeiros 50 assinantes. Não perca essa oportunidade!'] : L.pre.finalTextos).map((t) => <p key={t}>{t}</p>)}
+    <div className="acoes centro">{lancado ? <BotaoSistema local="final" variante="primario">{L.pos.botaoContratar}</BotaoSistema> : <BotaoGrupo local="final">{L.pre.finalBotao}</BotaoGrupo>}</div></div></section>);
 }
 // Botão flutuante do atendimento individual (não confundir com o grupo)
 export function WhatsFlutuante() {

@@ -1,6 +1,6 @@
 export const PERGUNTAS: [string, string][] = [
   ['Quanto custa?', 'O plano PRO custa R$ 99,99 por mês e o plano MASTER custa R$ 189,99 por mês.'],
-  ['Como consigo uma das 50 vagas?', 'Nesta primeira etapa, a contratação será liberada exclusivamente para quem participa do nosso grupo de lançamento no WhatsApp. Participar do grupo é gratuito, mas não garante automaticamente uma vaga.'],
+  ['Como faço para contratar?', 'Depois do lançamento, em 15/01/2027 às 18h, a contratação é feita direto pelo site, sem precisar participar do grupo de WhatsApp. O grupo é um canal complementar para novidades e dúvidas.'],
   ['Quando meu acesso será liberado?', 'Após a confirmação do pagamento da primeira mensalidade.'],
   ['Existe diferença de funcionalidades entre os planos?', 'Não. Os planos possuem as mesmas funcionalidades. A diferença está na quantidade de usuários e de fotos por ordem de serviço.'],
   ['O sistema cobra comissão sobre meus serviços?', 'Não. Você paga apenas a assinatura da plataforma.'],
