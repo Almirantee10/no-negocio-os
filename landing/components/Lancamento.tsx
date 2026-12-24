@@ -74,10 +74,9 @@ export function SecaoGrupo({ local }: { local: string }) {
   </div></div></section>);
 }
 export function PlanosTitulo() { return <h2>{L.pre.planosTitulo}</h2>; }
+// Carrinho liberado: os botões dos planos levam à contratação já agora (o restante da página segue o calendário do lançamento).
 export function PlanoBotoes({ id, nome }: { id: 'pro' | 'master'; nome: string }) {
-  const { lancado } = useLancamento();
-  if (lancado) return <div className="plano-bt"><BotaoSistema local={`plano_${id}`} variante="primario">{`CONTRATAR ${nome}`}</BotaoSistema></div>;
-  return <div className="plano-bt"><BotaoGrupo local={`plano_${id}`}>{L.pre.botaoPlano}</BotaoGrupo></div>;
+  return <div className="plano-bt"><BotaoSistema local={`plano_${id}`} variante="primario">{`CONTRATAR ${nome}`}</BotaoSistema></div>;
 }
 export function PlanosNota() {
   const { lancado } = useLancamento();

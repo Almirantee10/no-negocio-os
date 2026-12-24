@@ -16,7 +16,7 @@ export const SITE = {
 
 // Lançamento: a página muda sozinha quando o horário do SERVIDOR passar de `data`. Não exige nova publicação.
 export const LANCAMENTO = {
-  data: '2026-12-24T00:00:00-03:00',
+  data: '2027-01-15T18:00:00-03:00',
   dataTexto: '15 de janeiro de 2027, às 18h',
   dataCurta: '15/01/2027, às 18h',
   grupoUrl: 'https://chat.whatsapp.com/BejzbLhqeMoAGZvX8gt7xx?s=cl&p=i&iam=2', // convite do GRUPO (diferente do atendimento individual)
