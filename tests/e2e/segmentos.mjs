@@ -20,6 +20,6 @@ try {
   await page.waitForURL(/\/os\/[0-9a-f-]{20,}/, { timeout: 15000 });
   const m = page.url().match(/os\/([0-9a-f-]+)/); check(!!m, 'O.S. interna criada');
   await page.getByTestId('topicos').waitFor({ timeout: 10000 });
-  check(await page.getByTestId('topico-horas').count() === 0 && await page.getByTestId('topico-km').count() === 0 && await page.getByTestId('iniciar-atendimento').count() === 0, 'interna: sem controle de horas, km nem cronômetro');
+  check(await page.getByTestId('topico-horas').count() === 0 && await page.getByTestId('topico-km_ini').count() === 0 && await page.getByTestId('iniciar-atendimento').count() === 0, 'interna: sem controle de horas, km nem cronômetro');
   console.log('OSID=' + m[1]);
 } finally { await browser.close(); }

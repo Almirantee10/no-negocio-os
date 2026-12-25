@@ -1,11 +1,13 @@
 // Tópicos da O.S. aberta (central de atendimento com navegação livre). Funções puras, testadas em tests/unit/topicos.test.ts.
-export type TopicoId = 'geral' | 'km' | 'horas' | 'servicos' | 'pecas' | 'diagnostico' | 'fotos' | 'despesas' | 'financeiro' | 'qualidade' | 'assinaturas';
+export type TopicoId = 'geral' | 'km' | 'km_ini' | 'km_fim' | 'horas' | 'servicos' | 'pecas' | 'diagnostico' | 'fotos' | 'despesas' | 'financeiro' | 'qualidade' | 'assinaturas';
 export type Topico = { id: TopicoId; rotulo: string; icone: string };
-export type CtxTopicos = { tipoNegocio?: string | null; modalidade?: string | null; temHoras?: boolean; temKm?: boolean; temServicos?: boolean };
+export type CtxTopicos = { tipoNegocio?: string | null; modalidade?: string | null; temHoras?: boolean; temKm?: boolean; temServicos?: boolean; modoKm?: string | null };
 
 const T: Record<TopicoId, Topico> = {
   geral: { id: 'geral', rotulo: 'Geral', icone: 'clipboard-outline' },
-  km: { id: 'km', rotulo: 'KM', icone: 'navigate-outline' },
+  km: { id: 'km', rotulo: 'KM total', icone: 'navigate-outline' },
+  km_ini: { id: 'km_ini', rotulo: 'KM inicial', icone: 'navigate-outline' },
+  km_fim: { id: 'km_fim', rotulo: 'KM final', icone: 'flag-outline' },
   horas: { id: 'horas', rotulo: 'Horas', icone: 'time-outline' },
   servicos: { id: 'servicos', rotulo: 'Serviços', icone: 'construct-outline' },
   pecas: { id: 'pecas', rotulo: 'Peças', icone: 'cube-outline' },
@@ -24,12 +26,16 @@ export function usaKm(c: CtxTopicos) { return c.tipoNegocio !== 'interna' && (c.
 export function topicosDisponiveis(c: CtxTopicos): Topico[] {
   const interna = c.tipoNegocio === 'interna';
   const l: Topico[] = [interna ? { ...T.geral, rotulo: 'Recebimento' } : T.geral];
-  if (usaKm(c)) l.push(T.km);
+  // Hora e KM: KM inicial vem antes da mão de obra e KM final depois do diagnóstico. Na modalidade de KM total existe uma única etapa.
+  const kmTotal = usaKm(c) && c.modoKm === 'total'; const kmSep = usaKm(c) && !kmTotal;
+  if (kmSep) l.push(T.km_ini);
   if (usaHoras(c)) l.push({ ...T.horas, rotulo: 'Mão de obra', icone: 'hammer-outline' });
   // Hora e KM: a mão de obra vem dos apontamentos, sem lançamento manual de serviços (a aba só aparece se já houver serviço lançado).
   const horaKm = !interna && c.modalidade === 'hora_corrida';
   if (!horaKm || c.temServicos) l.push(interna ? { ...T.servicos, rotulo: 'Mão de obra' } : T.servicos);
-  l.push(T.pecas, T.diagnostico, T.fotos);
+  l.push(T.pecas, T.diagnostico);
+  if (kmSep) l.push(T.km_fim); else if (kmTotal) l.push(T.km);
+  l.push(T.fotos);
   if (!interna) l.push(T.despesas);
   if (interna) l.push(T.qualidade);
   l.push(T.financeiro, T.assinaturas);
@@ -46,7 +52,7 @@ export type EntradaPend = {
 export function pendenciasFinalizacao(e: EntradaPend): Pendencia[] {
   const p: Pendencia[] = [];
   if (e.usaHoras && e.modoHoras === 'automatico' && e.iniciado && !e.encerrado) p.push({ texto: 'Cronômetro ainda em andamento: encerre o apontamento', topico: 'horas' });
-  if (e.usaKm && e.deslocamentos.some((d) => d.km_ini != null && d.km_fim == null)) p.push({ texto: 'Quilometragem inicial registrada sem conclusão', topico: 'km' });
+  if (e.usaKm && e.deslocamentos.some((d) => d.km_ini != null && d.km_fim == null)) p.push({ texto: 'Quilometragem inicial registrada sem conclusão', topico: 'km_fim' });
   if (!e.diagnostico.trim()) p.push({ texto: 'Diagnóstico técnico não informado', topico: 'diagnostico' });
   if (!e.servico.trim()) p.push({ texto: 'Serviço realizado não informado', topico: 'diagnostico' });
   if (e.fotosObrigatorias && !e.fotosAntes) p.push({ texto: 'Fotos antes do atendimento', topico: 'fotos' });

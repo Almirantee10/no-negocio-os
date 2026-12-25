@@ -3,7 +3,7 @@ import { topicosDisponiveis, pendenciasFinalizacao, kmPendente } from '../../src
 const ids = (c: any) => topicosDisponiveis(c).map((t) => t.id);
 describe('tópicos da O.S.', () => {
   it('agro hora corrida tem horas e km; valor fechado não', () => {
-    expect(ids({ tipoNegocio: 'agro', modalidade: 'hora_corrida' })).toEqual(expect.arrayContaining(['km', 'horas']));
+    expect(ids({ tipoNegocio: 'agro', modalidade: 'hora_corrida' })).toEqual(expect.arrayContaining(['km_ini', 'km_fim', 'horas']));
     expect(ids({ tipoNegocio: 'agro', modalidade: 'valor_fechado' })).not.toContain('horas');
     expect(ids({ tipoNegocio: 'agro', modalidade: 'valor_fechado' })).not.toContain('km');
   });
@@ -18,7 +18,7 @@ describe('tópicos da O.S.', () => {
   const base = { usaHoras: true, usaKm: true, modoHoras: 'automatico', iniciado: true, encerrado: false, deslocamentos: [{ km_ini: 10, km_fim: null }], diagnostico: '', servico: 'x', fotosObrigatorias: false, fotosAntes: 0, fotosDepois: 0, assinCliente: false, assinTecnico: true };
   it('pendências apontam o tópico', () => {
     const p = pendenciasFinalizacao(base);
-    expect(p.map((x) => x.topico)).toEqual(['horas', 'km', 'diagnostico', 'assinaturas']);
+    expect(p.map((x) => x.topico)).toEqual(['horas', 'km_fim', 'diagnostico', 'assinaturas']);
   });
   it('sem uso de horas/km não cobra', () => {
     expect(pendenciasFinalizacao({ ...base, usaHoras: false, usaKm: false, diagnostico: 'a', assinCliente: true }).length).toBe(0);
@@ -112,9 +112,34 @@ describe('valor final negociado', () => {
   });
   it('Hora e KM esconde Serviços (sem serviço lançado); Valor fechado esconde Mão de obra e KM', () => {
     const hk = topicosDisponiveis({ tipoNegocio: 'agro', modalidade: 'hora_corrida' }).map((t) => t.id);
-    expect(hk).toEqual(['geral', 'km', 'horas', 'pecas', 'diagnostico', 'fotos', 'despesas', 'financeiro', 'assinaturas']);
+    expect(hk).toEqual(['geral', 'km_ini', 'horas', 'pecas', 'diagnostico', 'km_fim', 'fotos', 'despesas', 'financeiro', 'assinaturas']);
     const vf = topicosDisponiveis({ tipoNegocio: 'agro', modalidade: 'valor_fechado' }).map((t) => t.id);
     expect(vf).toEqual(['geral', 'servicos', 'pecas', 'diagnostico', 'fotos', 'despesas', 'financeiro', 'assinaturas']);
     expect(topicosDisponiveis({ tipoNegocio: 'agro', modalidade: 'hora_corrida', temServicos: true }).map((t) => t.id)).toContain('servicos');
+  });
+});
+
+import { calcularDeslocamento, deslocamentoDeTrabalho } from '../../src/lib/kmEtapas';
+describe('etapas KM inicial e final', () => {
+  it('CA-15/16: 25.000 → 25.150 = 150 km e R$ 375,00 a R$ 2,50/km', () => {
+    expect(calcularDeslocamento(25000, '25.150', 2.5)).toEqual({ erro: null, km: 150, valor: 375 });
+    expect(calcularDeslocamento(25000, '25150', 2.5).valor).toBe(375);
+  });
+  it('CA-17: KM final menor que o inicial é recusado com mensagem', () => {
+    const r = calcularDeslocamento(25000, '24900', 2.5); expect(r.km).toBeNull(); expect(r.erro).toMatch(/não pode ser menor/);
+  });
+  it('CA-23: mudar a tarifa recalcula', () => { expect(calcularDeslocamento(100, '110', 3).valor).toBe(30); expect(calcularDeslocamento(100, '110', 4).valor).toBe(40); });
+  it('sem KM final digitado não calcula nem acusa erro', () => { expect(calcularDeslocamento(100, '', 3)).toEqual({ erro: null, km: null, valor: null }); });
+  it('escolhe o deslocamento em aberto, senão o último com KM inicial', () => {
+    expect(deslocamentoDeTrabalho([{ km_ini: 1, km_fim: 2 }, { km_ini: 5, km_fim: null }] as any)).toMatchObject({ km_ini: 5 });
+    expect(deslocamentoDeTrabalho([{ km_ini: 1, km_fim: 2 }, { km_ini: null, km_fim: null }] as any)).toMatchObject({ km_ini: 1 });
+    expect(deslocamentoDeTrabalho([])).toBeNull();
+  });
+  it('CA-09/10/11/21/22: ordem das etapas e modalidades', () => {
+    const ids = (c: any) => topicosDisponiveis(c).map((x) => x.id);
+    expect(ids({ tipoNegocio: 'agro', modalidade: 'hora_corrida' })).toEqual(['geral', 'km_ini', 'horas', 'pecas', 'diagnostico', 'km_fim', 'fotos', 'despesas', 'financeiro', 'assinaturas']);
+    expect(ids({ tipoNegocio: 'agro', modalidade: 'hora_corrida', modoKm: 'total' })).toEqual(expect.arrayContaining(['km']));
+    expect(ids({ tipoNegocio: 'agro', modalidade: 'hora_corrida', modoKm: 'total' })).not.toContain('km_ini');
+    expect(ids({ tipoNegocio: 'agro', modalidade: 'valor_fechado' })).not.toContain('km_fim');
   });
 });

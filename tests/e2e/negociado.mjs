@@ -14,7 +14,7 @@ try {
   await page.getByTestId('segmento-salvar').click().catch(() => {}); await page.waitForTimeout(1500);
   // Valor fechado: só Serviços, sem KM/horas
   await criar('Valor fechado');
-  check(await page.getByTestId('topico-servicos').count() === 1 && await page.getByTestId('topico-km').count() === 0 && await page.getByTestId('topico-horas').count() === 0, 'valor fechado: Serviços, sem KM nem Mão de obra');
+  check(await page.getByTestId('topico-servicos').count() === 1 && await page.getByTestId('topico-km_ini').count() === 0 && await page.getByTestId('topico-horas').count() === 0, 'valor fechado: Serviços, sem KM nem Mão de obra');
   await page.getByTestId('topico-servicos').click(); await page.getByRole('button', { name: '+ Adicionar serviço' }).click();
   await page.getByLabel('Descrição').last().fill('Revisão'); await page.getByLabel('Valor unitário (R$)').last().fill('1200');
   await page.getByTestId('topico-pecas').click(); await page.getByRole('button', { name: /Adicionar (peça|material)/ }).first().click().catch(() => {});
@@ -32,9 +32,9 @@ try {
   // Troca de modalidade (sem registros de horas/km): Hora e KM esconde Serviços? há serviço lançado, então permanece
   await page.getByTestId('topico-geral').click(); await page.getByTestId('modalidade-hora_corrida').click();
   await page.getByTestId('aviso-modalidade').waitFor({ timeout: 5000 }); check(true, 'aviso ao trocar modalidade com serviços lançados');
-  await page.getByTestId('confirmar-modalidade').click(); await page.getByTestId('topico-km').waitFor({ timeout: 8000 }); check(true, 'Hora e KM mostra KM e Mão de obra após a troca');
+  await page.getByTestId('confirmar-modalidade').click(); await page.getByTestId('topico-km_ini').waitFor({ timeout: 8000 }); check(true, 'Hora e KM mostra KM e Mão de obra após a troca');
   // Hora e KM novo: sem aba Serviços
   await criar('Hora corrida');
-  check(await page.getByTestId('topico-servicos').count() === 0 && await page.getByTestId('topico-km').count() === 1 && await page.getByTestId('topico-horas').count() === 1, 'hora e KM: sem Serviços, com KM e Mão de obra');
+  check(await page.getByTestId('topico-servicos').count() === 0 && await page.getByTestId('topico-km_ini').count() === 1 && await page.getByTestId('topico-horas').count() === 1, 'hora e KM: sem Serviços, com KM e Mão de obra');
   console.log('OK negociado');
 } catch (e) { console.log('FALHOU', String(e).slice(0, 300)); process.exitCode = 1; } finally { await browser.close(); }

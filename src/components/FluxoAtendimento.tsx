@@ -24,6 +24,7 @@ import { formatBRL, parseBRL, totalItens, ajusteFinal, type Item } from '../lib/
 import { FORMAS } from './Recebimento';
 import { formasAtivas } from '../lib/formasPagamento';
 import { SeletorItens } from './SeletorItens';
+import { EtapaKmFinal, EtapaKmInicial } from './EtapasKm';
 import { AssinaturaCanvas } from './AssinaturaCanvas';
 import { AssinaturaRemota } from './AssinaturaRemota';
 import { OrcamentoOs } from './OrcamentoOs';
@@ -133,7 +134,7 @@ export function FluxoAtendimento(p: Props) {
   const [resumo, setResumo] = useState<{ trabalhado_seg: number; pausa_seg: number } | null>(null);
 
   const entrada = { fotos_obrigatorias: !!(empresa as any)?.fotos_obrigatorias, fotos_antes: midias.filter((x) => x.fase === 'antes' && x.tipo === 'foto').length, fotos_depois: midias.filter((x) => x.fase === 'depois' && x.tipo === 'foto').length };
-  const ctx = { tipoNegocio: os.tipo_negocio, modalidade: os.modalidade, temHoras: !!os.iniciado_em || os.horas_manual_seg != null, temKm: data.deslocamentos.length > 0, temServicos: itens.some((i) => i.tipo === 'servico' && !ehLinhaAuto(i.descricao)) };
+  const ctx = { tipoNegocio: os.tipo_negocio, modalidade: os.modalidade, temHoras: !!os.iniciado_em || os.horas_manual_seg != null, temKm: data.deslocamentos.length > 0, modoKm: os.modo_km, temServicos: itens.some((i) => i.tipo === 'servico' && !ehLinhaAuto(i.descricao)) };
   const topicos = topicosDisponiveis(ctx); const usaH = ctxHoras(ctx); const usaK = ctxKm(ctx);
   const ir = (t: TopicoId) => { setAviso(null); setFinalizar(false); setTopico(t); };
   const tempoSeg = tempoTrabalhadoSeg(os, Date.now());
@@ -282,7 +283,21 @@ export function FluxoAtendimento(p: Props) {
         {!['aguardando_finalizacao'].includes(os.status) && proximosStatus(os.status).some((x) => !['concluida', 'aguardando_finalizacao', 'em_atendimento', 'pausada'].includes(x)) ? <View style={{ gap: 8 }} testID="status-rapido"><Texto style={{ fontWeight: '700' }}>Alterar situação</Texto>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{proximosStatus(os.status).filter((x) => !['concluida', 'aguardando_finalizacao', 'em_atendimento', 'pausada'].includes(x)).map((x) => <Botao key={x} icone="swap-horizontal-outline" titulo={ROTULO_STATUS[x]} variante="secundario" style={{ minHeight: 44, flexGrow: 1 }} testID={`status-${x}`} onPress={() => p.run(() => m.status.mutateAsync({ id: os.id, para: x as StatusOs }), `Status: ${ROTULO_STATUS[x as StatusOs]}`)} />)}</View></View> : null}
       </>;
+      case 'km_ini': return <>
+        <EtapaKmInicial key={`ki-${deslKey}`} os={os} deslocamentos={data.deslocamentos} empresaId={empresa!.id} valorPadrao={vKm != null ? Number(vKm) : null} travado={!editavelOs} onContinuar={continuarEtapa} />
+        {editavelOs && !interna ? <Botao titulo="Informar somente o KM total (sem inicial e final)" variante="secundario" onPress={() => { ir('km'); m.configKm.mutate({ id: os.id, modo_km: 'total' }); }} testID="usar-km-total" /> : null}
+      </>;
+      case 'km_fim': return <>
+        <EtapaKmFinal key={`kf-${deslKey}`} os={os} deslocamentos={data.deslocamentos} empresaId={empresa!.id} valorPadrao={vKm != null ? Number(vKm) : null} travado={!editavelOs} onContinuar={continuarEtapa} onIrInicial={() => ir('km_ini')} />
+        <Cartao testID="cobranca-km">
+          <Texto style={{ fontWeight: '800' }}>Valor por quilômetro</Texto>
+          {os.orcamento_id ? <Texto muted>Esta O.S. veio de um orçamento: os valores aprovados são mantidos.</Texto> : null}
+          <CampoUnitario rotulo="Valor padrão por km desta O.S. (R$)" salvo={vKm != null ? Number(vKm) : null} testID="valor-km" onSalvar={(x) => m.configKm.mutate({ id: os.id, valor_km: x })} />
+        </Cartao>
+        {data.deslocamentos.length ? <><Texto style={{ fontWeight: '700' }}>Todos os deslocamentos</Texto><PainelKm os={os} deslocamentos={data.deslocamentos} empresaId={empresa!.id} valorPadrao={vKm != null ? Number(vKm) : null} travado={!editavelOs} /></> : null}
+      </>;
       case 'km': return <>
+        {editavelOs && !interna ? <Botao titulo="Usar KM inicial e final" variante="secundario" onPress={() => { ir('km_ini'); m.configKm.mutate({ id: os.id, modo_km: 'inicial_final' }); }} testID="usar-km-inicial-final" /> : null}
         {interna ? null : <PainelKm os={os} deslocamentos={data.deslocamentos} empresaId={empresa!.id} valorPadrao={vKm != null ? Number(vKm) : null} travado={!editavelOs} />}
         <Campo rotulo="Deslocamento (min)" value={campos.deslocamento_min} onChangeText={(v) => editar({ deslocamento_min: v })} keyboardType="number-pad" />
         <Cartao testID="cobranca-km">
@@ -327,14 +342,12 @@ export function FluxoAtendimento(p: Props) {
       </>;
       case 'servicos': return <>
         {usaH && cobrarHora ? <Texto muted>A mão de obra das horas trabalhadas é lançada automaticamente e não aparece aqui, para não duplicar.</Texto> : null}
-        <SeletorItens itens={itens} onChange={setItens} grupo="servicos" />
+        <SeletorItens itens={itens} onChange={setItens} grupo="servicos" salvar={p.salvarAgora} />
         <Campo rotulo="Serviços adicionais identificados" value={campos.servicos_adicionais} onChangeText={(v) => editar({ servicos_adicionais: v })} multiline />
         <Cartao><Texto muted>Subtotal de serviços {formatBRL(sub(['servico'], true))}</Texto></Cartao>
       </>;
       case 'pecas': return <>
-        <SeletorItens itens={itens} onChange={setItens} grupo="pecas" />
-        <Campo rotulo="Peças substituídas (descrição)" value={campos.pecas_trocadas} onChangeText={(v) => editar({ pecas_trocadas: v })} multiline />
-        <Campo rotulo="Materiais utilizados" value={campos.materiais_usados} onChangeText={(v) => editar({ materiais_usados: v })} multiline />
+        <SeletorItens itens={itens} onChange={setItens} grupo="pecas" salvar={p.salvarAgora} />
         <Cartao><Texto muted>Subtotal de peças {formatBRL(sub(['peca', 'material']))}</Texto></Cartao>
       </>;
       case 'diagnostico': return <>
@@ -355,7 +368,7 @@ export function FluxoAtendimento(p: Props) {
         </View>
         <FotosFase osId={os.id} fase={faseFoto} midias={midias} editavel={editavelOs} />
       </>;
-      case 'despesas': return <><SeletorItens itens={itens} onChange={setItens} grupo="despesas" /><Cartao><Texto muted>Despesas adicionais {formatBRL(sub(['despesa']))}</Texto></Cartao></>;
+      case 'despesas': return <><SeletorItens itens={itens} onChange={setItens} grupo="despesas" salvar={p.salvarAgora} /><Cartao><Texto muted>Despesas adicionais {formatBRL(sub(['despesa']))}</Texto></Cartao></>;
       case 'financeiro': return <>
         {interna && os.status !== 'cancelada' ? <RegistrarFotos osId={os.id} midias={midias} editavel={editavelOs} /> : null}
         <ResumoFinanceiro resumo={resumoFin} estimativa={rodando && !!estSeg} />
@@ -405,6 +418,8 @@ export function FluxoAtendimento(p: Props) {
     switch (id) {
       case 'geral': return 'ok';
       case 'km': return kmPend ? 'pend' : data.deslocamentos.length ? 'ok' : 'vazio';
+      case 'km_ini': return data.deslocamentos.some((d) => d.km_ini != null) ? 'ok' : 'vazio';
+      case 'km_fim': return kmPend ? 'pend' : data.deslocamentos.some((d) => d.km_fim != null) ? 'ok' : 'vazio';
       case 'horas': return emAndamento ? 'pend' : (os.iniciado_em || os.horas_manual_seg != null) ? 'ok' : 'vazio';
       case 'servicos': return tem('servico') ? 'ok' : 'vazio';
       case 'pecas': return tem('peca', 'material') ? 'ok' : 'vazio';
@@ -421,14 +436,16 @@ export function FluxoAtendimento(p: Props) {
   const rolarTopo = () => { try { if (typeof window !== 'undefined' && (window as any).scrollTo) (window as any).scrollTo(0, 0); } catch { /* rolagem é opcional */ } };
   const [avancando, setAvancando] = useState(false);
   const salvarEAvancar = async () => { setAvancando(true); try { await p.salvarAgora?.(); } catch (e: any) { setAvancando(false); setAviso(e?.message ?? 'Não foi possível salvar esta etapa. Tente novamente.'); return; } try { confirmar(topico); if (proximo) ir(proximo.id); else setFinalizar(true); rolarTopo(); } finally { setAvancando(false); } };
+  const continuarEtapa = () => { confirmar(topico); if (proximo) ir(proximo.id); else setFinalizar(true); rolarTopo(); };
+  const proprioAvanco = topico === 'km_ini' || topico === 'km_fim'; const deslKey = data.deslocamentos.map((d) => `${d.id}:${d.km_ini}:${d.km_fim}:${d.foto_ini_path ? 1 : 0}${d.foto_fim_path ? 1 : 0}`).join('|');
   const navEtapas = !finalizar && os.status !== 'cancelada' ? (
     <View testID="nav-etapas" style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
       <Botao titulo="Voltar" variante="secundario" icone="arrow-back" onPress={() => { if (anterior) { ir(anterior.id); rolarTopo(); } }} desabilitado={!anterior} testID="etapa-voltar" style={{ flex: 1, minHeight: 52 }} />
-      <Botao titulo={proximo ? 'Salvar e avançar' : 'Salvar e revisar'} onPress={() => void salvarEAvancar()} carregando={avancando} testID="etapa-avancar" style={{ flex: 2, minHeight: 52 }} />
+      {proprioAvanco ? null : <Botao titulo={proximo ? 'Salvar e avançar' : 'Salvar e revisar'} onPress={() => void salvarEAvancar()} carregando={avancando} testID="etapa-avancar" style={{ flex: 2, minHeight: 52 }} />}
     </View>) : null;
   const L = useLayout(); const desk = L.desktop && Platform.OS === 'web';
   const botaoFinal = <Botao titulo={pend.length ? `Finalizar O.S. (${pend.length} pendência${pend.length > 1 ? 's' : ''})` : 'Finalizar O.S.'} onPress={() => setFinalizar(true)} testID="finalizar-os" style={{ minHeight: 56 }} />;
-  const botoesTopicos = topicos.map((tp) => { const ativo = !finalizar && tp.id === topico; const alerta = (tp.id === 'km' && kmPend) || (tp.id === 'horas' && emAndamento); const st = statusTopico(tp.id);
+  const botoesTopicos = topicos.map((tp) => { const ativo = !finalizar && tp.id === topico; const alerta = ((tp.id === 'km' || tp.id === 'km_fim') && kmPend) || (tp.id === 'horas' && emAndamento); const st = statusTopico(tp.id);
     return desk ? (
       <Pressable key={tp.id} onPress={() => ir(tp.id)} accessibilityRole="button" accessibilityLabel={`Tópico ${tp.rotulo}`} testID={`topico-${tp.id}`}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 12, borderRadius: 10, backgroundColor: ativo ? MENU.sel : 'transparent' }}>
@@ -446,7 +463,7 @@ export function FluxoAtendimento(p: Props) {
       <BarraTempo os={os} valorHora={cobrarHora && vHora != null ? Number(vHora) : null} ocupado={m.pausar.isPending || m.retomar.isPending} onPausar={(motivo) => p.run(() => m.pausar.mutateAsync({ id: os.id, motivo }), 'Atendimento pausado.')} onRetomar={() => p.run(() => m.retomar.mutateAsync(os.id), 'Atendimento retomado.')} />
       {topico !== 'horas' ? <Pressable onPress={() => ir('horas')} testID="ir-horas"><Texto muted style={{ fontSize: 12, ...(desk ? { color: MENU.suave } : {}) }}>Abrir horas trabalhadas</Texto></Pressable> : null}
     </> : null}
-    {kmPend && topico !== 'km' ? <Pressable onPress={() => ir('km')} testID="km-pendente"><Texto style={{ color: desk ? '#FBBF24' : '#b45309', fontWeight: '700', fontSize: 13 }}>● KM pendente: informe o KM final</Texto></Pressable> : null}
+    {kmPend && topico !== 'km' && topico !== 'km_fim' ? <Pressable onPress={() => ir(topicos.some((x) => x.id === 'km_fim') ? 'km_fim' : 'km')} testID="km-pendente"><Texto style={{ color: desk ? '#FBBF24' : '#b45309', fontWeight: '700', fontSize: 13 }}>● KM pendente: informe o KM final</Texto></Pressable> : null}
   </>;
   const painelFinal = <>
     <Titulo>Finalizar O.S.</Titulo>

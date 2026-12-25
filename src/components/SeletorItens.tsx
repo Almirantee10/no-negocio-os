@@ -7,7 +7,7 @@ import { formatBRL, parseBRL, type Item } from '../lib/money';
 import { ehLinhaAuto } from '../lib/fluxo';
 import { useTheme } from '../lib/useTheme';
 import { ICONE_TIPO, NOME_TIPO, ORDEM_TIPOS, PLURAL_TIPO, abertosAposRemover, contagens, indicesDoFiltro, primeiroIncompleto, subtotalItem, totais, type Filtro, type Tipo } from '../lib/itensLista';
-import { Botao, Campo, Cartao, Chip, Texto } from './ui';
+import { Botao, Campo, Cartao, Chip, Erro, Texto } from './ui';
 
 if (Platform.OS === 'android') UIManager.setLayoutAnimationEnabledExperimental?.(true);
 const anima = () => { try { LayoutAnimation.configureNext(LayoutAnimation.create(180, 'easeInEaseOut', 'opacity')); } catch { /* sem animação */ } };
@@ -18,12 +18,13 @@ const AUTO = (i: Item) => ehLinhaAuto(i.descricao); // mão de obra e km automá
 
 // Lista de itens reutilizável (orçamento, O.S., serviços adicionais, peças/materiais, despesas): filtros por categoria,
 // cartões recolhíveis, adição já na categoria certa, subtotal da categoria e total geral sempre sobre todos os itens.
-export function SeletorItens({ itens, onChange, grupo, desconto }: { itens: Item[]; onChange: (i: Item[]) => void; grupo?: GrupoItens; desconto?: number }) {
+export function SeletorItens({ itens, onChange, grupo, desconto, salvar }: { itens: Item[]; onChange: (i: Item[]) => void; grupo?: GrupoItens; desconto?: number; salvar?: () => Promise<void> }) {
   const t = useTheme(); const { pode } = useSessao(); const podePreco = pode('preco.alterar');
   const tipos = grupo ? GRUPO_TIPOS[grupo] : ORDEM_TIPOS; const elegivel = (i: Item) => !grupo || (tipos.includes(i.tipo) && !AUTO(i));
   const [filtro, setFiltro] = useState<Filtro>('todos'); const [abertos, setAbertos] = useState<number[]>([]); const [escolhendo, setEscolhendo] = useState<null | 'avulso' | 'catalogo'>(null);
   const [catTipo, setCatTipo] = useState<Tipo | null>(null); const [busca, setBusca] = useState(''); const [aviso, setAviso] = useState<string | null>(null);
   const [excluir, setExcluir] = useState<number | null>(null); const [reclass, setReclass] = useState<number | null>(null); const [novo, setNovo] = useState<number | null>(null);
+  const [toast, setToast] = useState<string | null>(null); const [novos, setNovos] = useState<number[]>([]); const [errosAceite, setErrosAceite] = useState<Record<number, string>>({}); const [aceitando, setAceitando] = useState<number | null>(null);
   const trava = useRef(false); const refs = useRef<Record<number, any>>({});
   const { data: cat } = useCatalogo(busca);
   const cont = contagens(itens, tipos, elegivel); const idx = indicesDoFiltro(itens, filtro, elegivel); const tot = totais(itens, filtro, desconto ?? 0, elegivel);
@@ -36,7 +37,7 @@ export function SeletorItens({ itens, onChange, grupo, desconto }: { itens: Item
     if (trava.current) return; trava.current = true; setTimeout(() => { trava.current = false; }, 500);
     const pend = primeiroIncompleto(itens, elegivel);
     if (pend >= 0) { setAviso('Preencha a descrição do item anterior antes de adicionar outro. Nada foi apagado.'); anima(); setAbertos([pend]); return; }
-    setAviso(null); anima(); onChange([...itens, item]); setAbertos([itens.length]); setNovo(itens.length); setEscolhendo(null); setCatTipo(null); setBusca('');
+    setAviso(null); anima(); onChange([...itens, item]); setAbertos([itens.length]); setNovo(itens.length); setNovos((n) => [...n, itens.length]); setEscolhendo(null); setCatTipo(null); setBusca('');
   };
   const avulso = (c: Tipo) => inserir({ tipo: c, descricao: '', qtd: 1, valor_unit: 0, custo_unit: 0 });
   const doCatalogo = (p: Produto, c: Tipo) => inserir({ tipo: c, descricao: p.descricao, qtd: 1, valor_unit: p.venda, custo_unit: p.custo, produto_id: p.id });
@@ -46,7 +47,16 @@ export function SeletorItens({ itens, onChange, grupo, desconto }: { itens: Item
     if (modo === 'avulso') { if (c) avulso(c); else setEscolhendo(escolhendo === 'avulso' ? null : 'avulso'); return; }
     if (c) { setCatTipo(c); setEscolhendo('catalogo'); } else setEscolhendo(escolhendo === 'catalogo' && !catTipo ? null : 'catalogo');
   };
-  const remover = (i: number) => { anima(); onChange(itens.filter((_, k) => k !== i)); setAbertos((a) => abertosAposRemover(a, i)); setExcluir(null); };
+  const remover = (i: number) => { anima(); onChange(itens.filter((_, k) => k !== i)); setAbertos((a) => abertosAposRemover(a, i)); setNovos((a) => abertosAposRemover(a, i)); setExcluir(null); };
+  // Aceitar: valida, salva (quando há salvamento remoto) e só então recolhe e confirma.
+  const aceitar = async (i: number) => {
+    const it = itens[i]; const falta: string[] = []; if (!it.descricao.trim()) falta.push('descrição'); if (!(it.qtd > 0)) falta.push('quantidade');
+    if (falta.length) { setErrosAceite((e) => ({ ...e, [i]: `Preencha: ${falta.join(' e ')}.` })); return; }
+    setErrosAceite((e) => { const { [i]: _x, ...r } = e; return r; });
+    if (salvar) { setAceitando(i); try { await salvar(); } catch (e: any) { setErrosAceite((x) => ({ ...x, [i]: e?.message ?? 'Não foi possível salvar. Seus dados foram mantidos; tente novamente.' })); setAceitando(null); return; } setAceitando(null); }
+    const eraNovo = novos.includes(i); anima(); setAbertos((a) => a.filter((k) => k !== i)); setNovos((n) => n.filter((k) => k !== i)); setExcluir(null); setReclass(null);
+    setToast(eraNovo ? 'Item adicionado com sucesso!' : 'Item atualizado com sucesso!'); setTimeout(() => setToast(null), 2000);
+  };
   const catalogoFiltrado = (cat ?? []).filter((p) => (catTipo === 'servico' ? p.tipo === 'servico' : p.tipo !== 'servico')).slice(0, 8);
   const mostraFiltros = tipos.length > 1; const ref = (k: number) => (r: any) => { refs.current[k] = r; };
 
@@ -88,14 +98,16 @@ export function SeletorItens({ itens, onChange, grupo, desconto }: { itens: Item
                 {tipos.length > 1 ? (reclass === i
                   ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{tipos.map((x) => <Chip key={x} rotulo={NOME_TIPO[x]} ativo={it.tipo === x} onPress={() => { upd(i, { tipo: x }); setReclass(null); }} />)}</View>
                   : <Pressable onPress={() => setReclass(i)} accessibilityRole="button"><Texto style={{ color: t.primary, fontWeight: '600' }}>Alterar categoria ({nome})</Texto></Pressable>) : null}
+                {errosAceite[i] ? <Erro mensagem={errosAceite[i]} /> : null}
                 <View style={{ flexDirection: 'row', gap: 8 }}>
                   {excluir === i
                     ? <><Botao titulo="Confirmar exclusão" onPress={() => remover(i)} style={{ flex: 1, minHeight: 44 }} testID={`item-confirmar-${i}`} /><Botao titulo="Cancelar" variante="secundario" onPress={() => setExcluir(null)} style={{ flex: 1, minHeight: 44 }} /></>
-                    : <><Botao titulo="Excluir item" variante="secundario" onPress={() => setExcluir(i)} style={{ flex: 1, minHeight: 44 }} testID={`item-excluir-${i}`} /><Botao titulo="Recolher" variante="secundario" onPress={() => abrirUm(i)} style={{ flex: 1, minHeight: 44 }} /></>}
+                    : <><Botao titulo="Excluir item" variante="secundario" onPress={() => setExcluir(i)} style={{ flex: 1, minHeight: 44 }} testID={`item-excluir-${i}`} /><Botao titulo="Aceitar" onPress={() => void aceitar(i)} carregando={aceitando === i} style={{ flex: 1, minHeight: 44 }} testID={`item-aceitar-${i}`} /></>}
                 </View>
               </View>) : null}
           </View>);
       })}
+      {toast ? <View testID="itens-toast" accessibilityLiveRegion="polite" style={{ backgroundColor: '#16A34A', borderRadius: 12, padding: 12 }}><Text style={{ color: '#fff', fontWeight: '700' }}>{toast}</Text></View> : null}
       {aviso ? <Texto testID="itens-aviso" style={{ color: '#B45309' }}>{aviso}</Texto> : null}
       {escolhendo && !categoriaAtual() && !(escolhendo === 'catalogo' && catTipo) ? (
         <Cartao><Texto style={{ fontWeight: '700' }}>Qual a categoria do novo item?</Texto>
