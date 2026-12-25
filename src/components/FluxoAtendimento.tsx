@@ -14,7 +14,7 @@ import { useOsMutations, useTemposEquipe } from '../lib/queries/os';
 import { useSessao } from '../lib/queries/sessao';
 import { ROTULO_STATUS, proximosStatus, type StatusOs } from '../lib/os';
 import { segTempoTec, type TempoEquipe, type RegistroHora, type RegistroKm } from '../lib/fluxo';
-import { ETAPAS, aplicarCobrancaAuto, bloqueioAvanco, decorridoSeg, horasEfetivasSeg, valorMaoObra, kmTotal, formatDuracao, formatDuracaoCurta, situacaoEtapas, tempoTrabalhadoSeg, type EntradaFluxo } from '../lib/fluxo';
+import { ETAPAS, aplicarCobrancaAuto, cobrarAutoEfetivo, bloqueioAvanco, decorridoSeg, horasEfetivasSeg, valorMaoObra, kmTotal, formatDuracao, formatDuracaoCurta, situacaoEtapas, tempoTrabalhadoSeg, type EntradaFluxo } from '../lib/fluxo';
 import { ResumoFinanceiro } from './ResumoFinanceiro';
 import { resumoFinanceiro } from '../lib/resumoFinanceiro';
 import { gerarPdf } from '../lib/pdf';
@@ -143,7 +143,7 @@ export function FluxoAtendimento(p: Props) {
   const agrupado = new Map<string, { seg: number; vh: number | null }>(); for (const tp of tempos) if (tp.encerrado_em) { const a = agrupado.get(tp.tecnico_id) ?? { seg: 0, vh: tp.valor_hora }; a.seg += tp.trabalhado_seg ?? 0; agrupado.set(tp.tecnico_id, a); }
   const equipe: TempoEquipe[] = [...agrupado.entries()].map(([id, a]) => ({ nome: (nomeTec(id) ?? 'Técnico'), seg: a.seg, valorHora: a.vh != null ? Number(a.vh) : null }));
   const cobraAuto = os.modalidade === 'hora_corrida' && os.tipo_negocio !== 'interna'; // valor fechado/assistência: nada de cobrança por apontamento (os registros ficam preservados)
-  const cobrarHora = cobraAuto && (os.cobrar_hora ?? (os.orcamento_id ? false : (emp?.cobranca_hora_auto ?? true))); const cobrarKm = cobraAuto && (os.cobrar_km ?? (os.orcamento_id ? false : (emp?.cobranca_km_auto ?? true)));
+  const cobrarHora = cobraAuto && cobrarAutoEfetivo(os).hora; const cobrarKm = cobraAuto && cobrarAutoEfetivo(os).km;
   const vHora = os.valor_hora ?? emp?.valor_hora_padrao ?? null; const vKm = os.valor_km ?? emp?.valor_km_padrao ?? null;
   // Cada apontamento carrega o seu valor unitário (null = padrão da O.S./empresa). O período atual da O.S. é o que sobra do total.
   const somaApont = data.apontamentos.reduce((a, x) => a + x.trabalhado_seg, 0);
@@ -351,7 +351,7 @@ export function FluxoAtendimento(p: Props) {
       case 'fotos': return <>
         {entrada.fotos_obrigatorias ? <Texto muted>Fotos antes e depois são obrigatórias nesta empresa.</Texto> : null}
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-          {([['antes', interna ? 'Recebimento' : 'Antes'], ['outro', 'Durante'], ['depois', 'Depois']] as const).map(([f, r]) => <Chip key={f} rotulo={`${r} (${midias.filter((x) => x.fase === f && x.tipo === 'foto').length})`} ativo={faseFoto === f} onPress={() => setFaseFoto(f)} testID={`foto-aba-${f}`} />)}
+          {([['antes', interna ? 'Recebimento' : 'Antes'], ['outro', 'Durante'], ['depois', 'Depois']] as const).map(([f, r]) => <Chip key={f} indicador={midias.some((x) => x.fase === f && x.tipo === 'foto') ? 'ok' : 'vazio'} rotulo={`${r} (${midias.filter((x) => x.fase === f && x.tipo === 'foto').length})`} ativo={faseFoto === f} onPress={() => setFaseFoto(f)} testID={`foto-aba-${f}`} />)}
         </View>
         <FotosFase osId={os.id} fase={faseFoto} midias={midias} editavel={editavelOs} />
       </>;

@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import { useOsMutations, type Deslocamento, type Os, type Pausa } from '../lib/queries/os';
 import { useSessao } from '../lib/queries/sessao';
 import { useTheme } from '../lib/useTheme';
-import { formatDuracaoCurta, horasDecimais, kmPercurso, type ModoHoras, type ModoKm } from '../lib/fluxo';
+import { cobrarAutoEfetivo, formatDuracaoCurta, horasDecimais, kmPercurso, type ModoHoras, type ModoKm } from '../lib/fluxo';
 import { formatBRL, parseBRL } from '../lib/money';
 import { Botao, Campo, Cartao, Chip, Erro, Texto } from './ui';
 import { Seletor } from './Seletor';
@@ -144,8 +144,8 @@ export function DeslocamentoKm({ os, deslocamentos, empresaId, travado }: { os: 
       setEdit(null);
     } catch (e: any) { setErro(e.message); }
   }
-  const cobrarHoraEf = os.cobrar_hora ?? (os.orcamento_id ? false : (empresa?.cobranca_hora_auto ?? true));
-  const cobrarKmEf = os.cobrar_km ?? (os.orcamento_id ? false : (empresa?.cobranca_km_auto ?? true));
+  const cobrarHoraEf = cobrarAutoEfetivo(os).hora;
+  const cobrarKmEf = cobrarAutoEfetivo(os).km;
   return (
     <Cartao testID="deslocamento-km">
       <Text style={{ color: t.fg, fontWeight: '800', fontSize: 16 }}>Deslocamento e quilometragem</Text>

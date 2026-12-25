@@ -5,6 +5,7 @@ import type { Item } from './money';
 export type LinhaResumo = { id: 'servicos' | 'maoObra' | 'pecas' | 'horas' | 'km' | 'despesas'; rotulo: string; detalhe?: string; valor: number };
 export type Resumo = { linhas: LinhaResumo[]; subtotal: number; desconto: number; acrescimo: number; total: number };
 const c = (n: number) => Math.round(n * 100);
+const hms = (h: number) => { const s = Math.round(h * 3600); return `${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 const brl = (n: number) => n.toFixed(2).replace('.', ',');
 export function resumoFinanceiro(itens: Item[], descontoPedido: number, o: { tipoNegocio?: string | null; modalidade?: string | null; valorHora?: number | null; valorKm?: number | null; acrescimo?: number }): Resumo {
   const interna = o.tipoNegocio === 'interna'; const hora = !interna && o.modalidade === 'hora_corrida';
@@ -27,7 +28,7 @@ export function resumoFinanceiro(itens: Item[], descontoPedido: number, o: { tip
   // Hora corrida: as linhas de horas e KM aparecem sempre (zeradas até haver registro), com o valor unitário informado
   if (mostraHoras && horasQtd === 0) linhas.push({ id: 'horas', rotulo: 'Horas trabalhadas', detalhe: o.valorHora ? `0 h × R$ ${brl(o.valorHora)}` : 'Informe o valor da hora técnica', valor: 0 });
   if (mostraHoras && kmQtd === 0) linhas.push({ id: 'km', rotulo: 'Quilometragem', detalhe: o.valorKm ? `0 km × R$ ${brl(o.valorKm)}` : 'Informe o valor por km', valor: 0 });
-  if (mostraHoras && horasQtd > 0) linhas.push({ id: 'horas', rotulo: 'Horas trabalhadas', detalhe: taxas.size > 1 ? `${String(Math.round(horasQtd * 100) / 100).replace('.', ',')} h (valores por apontamento)` : `${String(Math.round(horasQtd * 100) / 100).replace('.', ',')} h × R$ ${brl(vh)}`, valor: horas / 100 });
+  if (mostraHoras && horasQtd > 0) linhas.push({ id: 'horas', rotulo: 'Horas trabalhadas', detalhe: taxas.size > 1 ? `${hms(horasQtd)} (valores por apontamento)` : `${hms(horasQtd)} × R$ ${brl(vh)}/h`, valor: horas / 100 });
   if (mostraHoras && kmQtd > 0) linhas.push({ id: 'km', rotulo: 'Quilometragem', detalhe: taxasKm.size > 1 ? `${String(Math.round(kmQtd * 100) / 100).replace('.', ',')} km (valores por deslocamento)` : `${String(Math.round(kmQtd * 100) / 100).replace('.', ',')} km × R$ ${brl(vk)}`, valor: km / 100 });
   if (!interna && despesas > 0) linhas.push({ id: 'despesas', rotulo: 'Despesas adicionais', valor: despesas / 100 });
   else if (interna && despesas > 0) linhas[0].valor = (servicos + despesas) / 100; // assistência não separa despesas: somadas à mão de obra

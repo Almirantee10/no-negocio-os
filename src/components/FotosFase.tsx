@@ -6,7 +6,7 @@ import { useRouter } from 'expo-router';
 import { Botao, Campo, Erro, Texto } from './ui';
 import { PendentesDaOs } from './PendentesEnvio';
 
-type Midia = { id: string; path: string; fase: string; tipo: string; legenda: string | null; criado_em: string };
+type Midia = { id: string; path: string; fase: string; tipo: string; legenda: string | null; criado_em: string; origem?: string };
 type Pendente = { key: string; uri: string; mime: string; legenda: string; em: string };
 const fmt = (iso: string) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 
@@ -23,14 +23,16 @@ function Ampliar({ uri, onFechar }: { uri: string | null; onFechar: () => void }
   );
 }
 
-function Salva({ m, editavel, onAmpliar }: { m: Midia; editavel: boolean; onAmpliar: (u: string) => void }) {
-  const url = useUrl(m.path); const { legendaMidia, excluirMidia } = useOsMutations(); const [leg, setLeg] = useState(m.legenda ?? ''); const [erro, setErro] = useState<string | null>(null);
+function Salva({ m, editavel: editavelOs, onAmpliar }: { m: Midia; editavel: boolean; onAmpliar: (u: string) => void }) {
+  const editavel = editavelOs && !m.origem; const url = useUrl(m.path); const { legendaMidia, excluirMidia } = useOsMutations(); const [leg, setLeg] = useState(m.legenda ?? ''); const [erro, setErro] = useState<string | null>(null);
   return (
     <View style={{ width: 150, gap: 4 }}>
       <Pressable onPress={() => url && onAmpliar(url)} accessibilityLabel="Ampliar foto">
         {url ? <Image source={{ uri: url }} style={{ width: 150, height: 120, borderRadius: 10 }} /> : <View style={{ width: 150, height: 120, borderRadius: 10, backgroundColor: '#8884' }} />}
       </Pressable>
       <Texto muted style={{ fontSize: 12 }}>{fmt(m.criado_em)}</Texto>
+      {m.origem ? <Texto style={{ fontSize: 13, fontWeight: '700' }}>{m.legenda}</Texto> : null}
+      {m.origem ? <Texto muted style={{ fontSize: 12 }}>Importado automaticamente da aba KM</Texto> : null}
       {editavel ? <Campo rotulo="Descrição" value={leg} onChangeText={setLeg} onBlur={() => { if ((m.legenda ?? '') !== leg.trim()) legendaMidia.mutate({ id: m.id, legenda: leg }); }} /> : (m.legenda ? <Texto style={{ fontSize: 13 }}>{m.legenda}</Texto> : null)}
       {editavel ? <Botao titulo="Excluir foto" variante="secundario" onPress={() => excluirMidia.mutate({ id: m.id, path: m.path }, { onError: (e: any) => setErro(e.message) })} style={{ minHeight: 40 }} /> : null}
       {erro ? <Erro mensagem={erro} /> : null}

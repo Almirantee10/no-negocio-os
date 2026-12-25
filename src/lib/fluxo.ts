@@ -79,6 +79,10 @@ export function horasEfetivasSeg(o: DadosHoras, agora: number): number | null {
 export const decorridoSeg = (o: DadosHoras, agora: number): number | null => !o.iniciado_em ? null : Math.max(0, Math.floor(((o.encerrado_em ? new Date(o.encerrado_em).getTime() : agora) - new Date(o.iniciado_em).getTime()) / 1000));
 // 7h30min -> 7,5 h (duas casas)
 export const horasDecimais = (seg: number) => Math.round((seg * 10000) / 3600) / 10000; // 1h20 = 1,3333 h (4 casas; o total em R$ é arredondado em 2 casas)
+// Quantidade de horas SEM arredondar para fins de cobrança (8 casas): 00:02:03 × R$ 500/h = R$ 17,08. O arredondamento a 2 casas é só do valor final da linha.
+export const horasPrecisas = (seg: number) => Math.round((seg * 1e8) / 3600) / 1e8;
+// Regra única de cobrança automática: Hora e KM cobram horas e km por padrão; só deixa de cobrar se a O.S. foi marcada assim ou veio de orçamento.
+export const cobrarAutoEfetivo = (os: { cobrar_hora?: boolean | null; cobrar_km?: boolean | null; orcamento_id?: string | null }) => ({ hora: os.cobrar_hora ?? !os.orcamento_id, km: os.cobrar_km ?? !os.orcamento_id });
 export const arred2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 export const valorMaoObra = (seg: number, valorHora: number) => arred2((seg / 3600) * valorHora);
 
@@ -109,8 +113,8 @@ function porValor<R extends { valor: number | null }>(regs: R[], padrao: number 
 export function aplicarCobrancaAuto<T extends ItemAuto>(itens: T[], o: { horas: RegistroHora[]; valorHora: number | null; cobrarHora: boolean; kms: RegistroKm[]; valorKm: number | null; cobrarKm: boolean; equipe?: TempoEquipe[] }, novo: (i: ItemAuto) => T): T[] {
   const base = itens.filter((i) => !ehLinhaAuto(i.descricao));
   const extra: T[] = [];
-  if (o.cobrarHora) porValor(o.horas, o.valorHora, (r) => r.seg).forEach((g, i) => extra.push(novo({ tipo: 'servico', descricao: i === 0 ? ROTULO_MAO_OBRA : `${ROTULO_MAO_OBRA} · R$ ${brlTxt(g.valor)}/h`, qtd: horasDecimais(g.qtd), valor_unit: g.valor, custo_unit: 0 })));
-  if (o.cobrarHora) for (const e of o.equipe ?? []) { const vh = e.valorHora ?? o.valorHora; if (e.seg > 0 && vh) extra.push(novo({ tipo: 'servico', descricao: rotuloMaoObraTec(e.nome), qtd: horasDecimais(e.seg), valor_unit: vh, custo_unit: 0 })); }
+  if (o.cobrarHora) porValor(o.horas, o.valorHora, (r) => r.seg).forEach((g, i) => extra.push(novo({ tipo: 'servico', descricao: i === 0 ? ROTULO_MAO_OBRA : `${ROTULO_MAO_OBRA} · R$ ${brlTxt(g.valor)}/h`, qtd: horasPrecisas(g.qtd), valor_unit: g.valor, custo_unit: 0 })));
+  if (o.cobrarHora) for (const e of o.equipe ?? []) { const vh = e.valorHora ?? o.valorHora; if (e.seg > 0 && vh) extra.push(novo({ tipo: 'servico', descricao: rotuloMaoObraTec(e.nome), qtd: horasPrecisas(e.seg), valor_unit: vh, custo_unit: 0 })); }
   if (o.cobrarKm) porValor(o.kms, o.valorKm, (r) => r.km).forEach((g, i) => extra.push(novo({ tipo: 'deslocamento', descricao: i === 0 ? ROTULO_DESLOC : `${ROTULO_DESLOC} · R$ ${brlTxt(g.valor)}/km`, qtd: Math.round(g.qtd * 10) / 10, valor_unit: g.valor, custo_unit: 0 })));
   return [...base, ...extra];
 }

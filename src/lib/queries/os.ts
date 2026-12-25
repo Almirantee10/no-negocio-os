@@ -1,4 +1,5 @@
 import React from 'react';
+import { juntarFotos } from '../fotosKm';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../supabase';
 import { uuid } from '../uuid';
@@ -141,7 +142,7 @@ export function useOs(id?: string) {
         conta = c.data;
         if (conta) conta.parcelas = [...(conta.parcelas ?? [])].sort((a: any, b: any) => a.numero - b.numero);
       }
-      return { os: o.data as any as Os & { clientes: { id: string; nome: string; whatsapp: string | null }; equipamentos: { nome: string; marca: string | null; modelo: string | null } | null }, itens: (it.data ?? []) as any[], totais: tot.data as any, historico: (hist.data ?? []) as any[], midias: (mid.data ?? []) as any[], conta, apontamentos: (apo.data ?? []) as Apontamento[], pausas: (pa.data ?? []) as Pausa[], ajustes: (aj.data ?? []) as Ajuste[], alteracoes: (alt.data ?? []) as Alteracao[], deslocamentos: ((des.data ?? []) as any[]).map((d) => ({ ...d, km_ini: d.km_ini === null ? null : Number(d.km_ini), km_fim: d.km_fim === null ? null : Number(d.km_fim), km_total: Number(d.km_total) })) as Deslocamento[], versoes: (ver.data ?? []) as { id: string; versao: number; motivo: string; em: string }[], tipo: (tp.data as any)?.nome as string | undefined, endereco: en.data as { logradouro: string | null; numero: string | null; complemento: string | null; bairro: string | null; cidade: string | null; uf: string | null } | null };
+      return { os: o.data as any as Os & { clientes: { id: string; nome: string; whatsapp: string | null }; equipamentos: { nome: string; marca: string | null; modelo: string | null } | null }, itens: (it.data ?? []) as any[], totais: tot.data as any, historico: (hist.data ?? []) as any[], midias: juntarFotos((mid.data ?? []) as any[], (des.data ?? []) as any[]) as any[], conta, apontamentos: (apo.data ?? []) as Apontamento[], pausas: (pa.data ?? []) as Pausa[], ajustes: (aj.data ?? []) as Ajuste[], alteracoes: (alt.data ?? []) as Alteracao[], deslocamentos: ((des.data ?? []) as any[]).map((d) => ({ ...d, km_ini: d.km_ini === null ? null : Number(d.km_ini), km_fim: d.km_fim === null ? null : Number(d.km_fim), km_total: Number(d.km_total) })) as Deslocamento[], versoes: (ver.data ?? []) as { id: string; versao: number; motivo: string; em: string }[], tipo: (tp.data as any)?.nome as string | undefined, endereco: en.data as { logradouro: string | null; numero: string | null; complemento: string | null; bairro: string | null; cidade: string | null; uf: string | null } | null };
     },
   });
 }

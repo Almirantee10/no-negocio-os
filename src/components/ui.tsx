@@ -73,12 +73,12 @@ export function Cartao({ children, onPress, style, testID }: { testID?: string; 
   return onPress ? <Pressable testID={testID} onPress={onPress} style={({ pressed }: any) => [base, style, { opacity: pressed ? 0.9 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] }, Platform.OS === 'web' ? ({ transitionProperty: 'transform, opacity', transitionDuration: '120ms', transitionTimingFunction: 'ease-out' } as any) : null]}>{children}</Pressable> : <View testID={testID} style={[base, style]}>{children}</View>;
 }
 
-export function Chip({ rotulo, ativo, onPress, testID }: { rotulo: string; ativo?: boolean; onPress?: () => void; testID?: string }) {
+export function Chip({ rotulo, ativo, onPress, testID, indicador }: { rotulo: string; ativo?: boolean; onPress?: () => void; testID?: string; indicador?: 'ok' | 'vazio' }) {
   const t = useTheme();
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityState={{ selected: !!ativo }} accessibilityLabel={rotulo} onPress={onPress} style={({ pressed }) => ({ paddingVertical: 10, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1.5, opacity: pressed ? 0.8 : 1,
       borderColor: ativo ? t.primary : t.border, backgroundColor: ativo ? t.primary : 'transparent' })}>
-      <Text style={{ color: ativo ? t.onPrimary : t.fg, fontWeight: '600' }}>{rotulo}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>{indicador ? <View testID={`${testID ?? 'chip'}-${indicador}`} style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: indicador === 'ok' ? '#22A559' : '#9CA3AF' }} /> : null}<Text style={{ color: ativo ? t.onPrimary : t.fg, fontWeight: '600' }}>{rotulo}</Text></View>
     </Pressable>
   );
 }
