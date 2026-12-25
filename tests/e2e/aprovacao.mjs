@@ -3,6 +3,7 @@ const { browser, page } = await abrir();
 async function novoOrc(desc) {
   await page.goto(BASE + '/orcamentos'); await page.getByRole('button', { name: '+ Novo orçamento' }).click(); await escolherCliente(page);
   await page.getByRole('button', { name: '+ Item avulso' }).click();
+  await page.getByTestId('nova-cat-servico').click();
   await page.getByLabel('Descrição', { exact: true }).last().fill(desc); await page.getByLabel('Valor unitário (R$)').fill('120'); await page.getByLabel('Qtd').fill('1');
   await page.getByRole('button', { name: 'Salvar orçamento' }).click(); await page.getByText(/Orçamento #\d+/).first().waitFor({ timeout: 20000 });
 }

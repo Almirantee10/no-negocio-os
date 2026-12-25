@@ -10,6 +10,7 @@ try {
   await page.getByRole('button', { name: 'Salvar orçamento' }).click();
   check(await page.getByText('Adicione pelo menos um item com descrição.').isVisible(), 'valida itens');
   await page.getByRole('button', { name: '+ Item avulso' }).click();
+  await page.getByTestId('nova-cat-servico').click();
   await page.getByLabel('Descrição', { exact: true }).last().fill('Limpeza de 2 aparelhos');
   await page.getByLabel('Valor unitário (R$)').fill('150');
   await page.getByLabel('Qtd').fill('2');

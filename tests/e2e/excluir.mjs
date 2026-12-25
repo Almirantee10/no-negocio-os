@@ -22,6 +22,7 @@ try {
   await page.getByRole('button', { name: '+ Novo orçamento' }).click();
   await escolherCliente(page);
   await page.getByRole('button', { name: '+ Item avulso' }).click();
+  await page.getByTestId('nova-cat-servico').click();
   await page.getByLabel('Descrição', { exact: true }).last().fill('Item p/ excluir'); await page.getByLabel('Valor unitário (R$)').fill('50');
   await page.getByRole('button', { name: 'Salvar orçamento' }).click();
   await page.getByText(/Orçamento #\d+/).first().waitFor({ timeout: 20000 });

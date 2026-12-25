@@ -34,7 +34,7 @@ export function FormOrcamento({ inicial, clienteInicial }: { inicial?: any; clie
     <>
       <CampoCliente valor={cliente} onChange={setCliente} />
       <Campo rotulo="Descrição do serviço" value={descricao} onChangeText={setDescricao} multiline testID="orc-desc" />
-      <SeletorItens itens={itens} onChange={setItens} />
+      <SeletorItens itens={itens} onChange={setItens} desconto={parseBRL(desconto)} />
       {pode('desconto.conceder') ? <Campo rotulo="Desconto (R$)" value={desconto} onChangeText={setDesconto} keyboardType="decimal-pad" /> : null}
       <Cartao><Texto muted>Subtotal: {formatBRL(t.subtotal)}</Texto><Texto style={{ fontWeight: '800', fontSize: 20 }}>Total: {formatBRL(t.total)}</Texto></Cartao>
       <CampoData rotulo="Validade (AAAA-MM-DD)" value={validade} onChangeText={setValidade} />
