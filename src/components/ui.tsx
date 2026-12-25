@@ -90,12 +90,19 @@ export function Erro({ mensagem, onTentar }: { mensagem: string; onTentar?: () =
   return (
     <View style={{ padding: 16, borderRadius: 12, borderWidth: 1.5, borderColor: t.danger, gap: 8 }}>
       <Text style={{ color: t.danger, fontWeight: '600' }}>{mensagem}</Text>
-      {onTentar ? <Botao titulo="Tentar de novo" variante="secundario" onPress={onTentar} /> : null}
+      {onTentar ? <Texto muted>Tente novamente em instantes.</Texto> : null}
+      {onTentar ? <Botao titulo="Tentar novamente" variante="secundario" onPress={onTentar} testID="tentar-novamente" /> : null}
     </View>
   );
 }
 export function EstadoVazio({ titulo, texto, acao }: { titulo: string; texto?: string; acao?: React.ReactNode }) {
-  return <View style={{ padding: 24, alignItems: 'center', gap: 8 }}><Titulo>{titulo}</Titulo>{texto ? <Texto muted style={{ textAlign: 'center' }}>{texto}</Texto> : null}{acao}</View>;
+  const t = useTheme();
+  return (
+    <View style={{ padding: 24, alignItems: 'center', gap: 8 }}>
+      <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: t.card, borderWidth: 1, borderColor: t.border, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="file-tray-outline" size={26} color={t.muted} /></View>
+      <Titulo>{titulo}</Titulo>{texto ? <Texto muted style={{ textAlign: 'center' }}>{texto}</Texto> : null}{acao}
+    </View>
+  );
 }
 // Confirmação discreta: no navegador aparece como aviso flutuante e some sozinha (5 s); no celular fica na tela, sem bloquear nada.
 export function Sucesso({ mensagem }: { mensagem: string }) {
