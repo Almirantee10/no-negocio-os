@@ -43,10 +43,13 @@ const ABAS: { id: string; rotulo: string; vazioT: string; vazioD: string; icone:
 const FILTROS0: FiltrosKanban = { busca: '', prioridade: null, modalidade: null, tipo: null, atrasadas: false, minhas: false, periodo: 'tudo' };
 const PRIO = [{ id: 'baixa', rotulo: 'Baixa' }, { id: 'normal', rotulo: 'Normal' }, { id: 'alta', rotulo: 'Alta' }, { id: 'urgente', rotulo: 'Urgente' }];
 
-import { CartaoOs } from '../../src/components/CartaoOs';
+import { AcoesEmLoteOs } from '../../src/components/AcoesEmLoteOs';
+import { useEquipe } from '../../src/lib/queries/equipe';
+import { Modal } from 'react-native';
+import { CartaoOs, type Selecao } from '../../src/components/CartaoOs';
 import { useNomesEquipe } from '../../src/lib/queries/equipe';
 export default function PainelOs() {
-  const t = useTheme(); const { session, empresa } = useSessao() as any; const mostraCobranca = empresaUsaHoraCorrida(tiposDaEmpresa(empresa)); const [modo, setModo] = usePreferencia<Modo>('os_visao', 'kanban'); const { modo: modoApp } = useModoApp(); const params = useLocalSearchParams<{ grupo?: string }>(); const grupo = typeof params.grupo === 'string' ? params.grupo : null; const [f, setF] = useState<FiltrosKanban>(() => ({ ...FILTROS0, atrasadas: grupo === 'atrasadas' })); const meu = modoApp === 'meu';
+  const t = useTheme(); const { session, empresa, pode } = useSessao() as any; const mostraCobranca = empresaUsaHoraCorrida(tiposDaEmpresa(empresa)); const [modo, setModo] = usePreferencia<Modo>('os_visao', 'kanban'); const { modo: modoApp } = useModoApp(); const params = useLocalSearchParams<{ grupo?: string }>(); const grupo = typeof params.grupo === 'string' ? params.grupo : null; const [f, setF] = useState<FiltrosKanban>(() => ({ ...FILTROS0, atrasadas: grupo === 'atrasadas' })); const meu = modoApp === 'meu';
   const q = useKanban(); const tc = useTiposECategorias(); const L = useLayout();
   const nomeEq = useNomesEquipe(); const [ordem, setOrdem] = usePreferencia<string>('os_ordem', 'recentes');
   const itensBase = useMemo(() => filtrar(q.data ?? [], { ...f, minhas: f.minhas || meu }, session?.user?.id, Date.now(), nomeEq), [q.data, f, meu, session?.user?.id, nomeEq]);
@@ -55,8 +58,17 @@ export default function PainelOs() {
   React.useEffect(() => { if (typeof window === 'undefined' || !window.addEventListener) return; const on = () => setOnline(true), off = () => setOnline(false); window.addEventListener('online', on); window.addEventListener('offline', off); return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); }; }, []);
   const contagem = useMemo(() => { const m: Record<string, number> = {}; for (const a of ABAS) m[a.id] = (q.data ?? []).filter((o) => a.ok(o.status)).length; return m; }, [q.data]);
   const abaAtual = ABAS.find((a) => a.id === aba) ?? ABAS[0]!; const usaAbas = modoVis === 'cartoes' || (modoVis === 'lista' && !grupo);
+  type FA = { resp: string | null; fin: string | null; cliente: string; equip: string; pend: string | null };
+  const FA0: FA = { resp: null, fin: null, cliente: '', equip: '', pend: null };
+  const [fa, setFa] = useState<FA>(FA0); const [painelFa, setPainelFa] = useState(false); const [rascFa, setRascFa] = useState<FA>(FA0); const eqp = useEquipe();
+  const nFa = [fa.resp, fa.fin, fa.cliente.trim(), fa.equip.trim(), fa.pend].filter(Boolean).length;
+  const [limite, setLimite] = useState(30); const [selecionando, setSelecionando] = useState(false); const [sel, setSel] = useState<Set<string>>(new Set());
+  React.useEffect(() => { setLimite(30); }, [aba, f, fa, ordem, modo]);
+  const alternar = (id: string) => setSel((x) => { const n = new Set(x); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const sair = () => { setSelecionando(false); setSel(new Set()); };
   const itensVis = useMemo(() => {
-    const l = usaAbas ? itens.filter((o) => abaAtual.ok(o.status)) : itens; const PR: Record<string, number> = { urgente: 0, alta: 1, normal: 2, baixa: 3 };
+    const n2 = (v: unknown) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const l = (usaAbas ? itens.filter((o) => abaAtual.ok(o.status)) : itens).filter((o: any) => (!fa.resp || o.tecnico_id === fa.resp) && (!fa.fin || o.status_fin === fa.fin) && (!fa.cliente.trim() || n2(o.clientes?.nome).includes(n2(fa.cliente.trim()))) && (!fa.equip.trim() || n2(o.equipamentos?.nome).includes(n2(fa.equip.trim()))) && (!fa.pend || (fa.pend === 'atrasada' ? atrasada(o.previsto_em, o.status) : fa.pend === 'hora' ? !!o.iniciado_em && !o.encerrado_em && !o.pausado_em && o.status !== 'concluida' && o.status !== 'cancelada' : fa.pend === 'sem_resp' ? !o.tecnico_id : true))); const PR: Record<string, number> = { urgente: 0, alta: 1, normal: 2, baixa: 3 };
     const ts = (v?: string | null) => (v ? new Date(v).getTime() : Infinity);
     const cmp: Record<string, (a: any, b: any) => number> = {
       recentes: (a, b) => b.numero - a.numero, antigas: (a, b) => a.numero - b.numero,
@@ -66,11 +78,12 @@ export default function PainelOs() {
       cliente: (a, b) => String(a.clientes?.nome ?? '').localeCompare(String(b.clientes?.nome ?? ''), 'pt-BR'),
     };
     return [...l].sort(cmp[ordem] ?? cmp.recentes!);
-  }, [itens, usaAbas, abaAtual, ordem]);
-  const temFiltro = !!(f.busca || f.prioridade || f.modalidade || f.tipo || f.atrasadas || f.minhas || f.periodo !== 'tudo');
+  }, [itens, usaAbas, abaAtual, ordem, fa]);
+  const visiveis = useMemo(() => itensVis.slice(0, limite), [itensVis, limite]);
+  const temFiltro = !!(f.busca || f.prioridade || f.modalidade || f.tipo || f.atrasadas || f.minhas || f.periodo !== 'tudo' || nFa);
   const set = (p: Partial<FiltrosKanban>) => setF((x) => ({ ...x, ...p }));
   const porDia = useMemo(() => { const m = new Map<string, typeof itens>(); for (const o of itens.filter((x) => x.previsto_em && x.status !== 'cancelada')) { const d = new Date(o.previsto_em!).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }); m.set(d, [...(m.get(d) ?? []), o]); } return [...m.entries()]; }, [itens]);
-  const Linha = ({ o }: { o: (typeof itens)[number] }) => <CartaoOs o={o} tecnico={o.tecnico_id === session?.user?.id ? 'Você' : nomeEq(o.tecnico_id)} atrasada={atrasada(o.previsto_em, o.status)} onPress={() => router.push(`/os/${o.id}`)} />;
+  const Linha = ({ o }: { o: (typeof itens)[number] }) => <CartaoOs selecao={{ ativo: selecionando, marcado: sel.has(o.id), alternar: () => alternar(o.id), iniciar: () => { setSelecionando(true); setSel(new Set([o.id])); } } as Selecao} o={o} tecnico={o.tecnico_id === session?.user?.id ? 'Você' : nomeEq(o.tecnico_id)} atrasada={atrasada(o.previsto_em, o.status)} onPress={() => router.push(`/os/${o.id}`)} />;
   const LinhaCompacta = ({ o }: { o: (typeof itens)[number] }) => { const c = corStatus(o.status); return (
     <Pressable testID={`os-linha-${o.numero}`} accessibilityRole="button" accessibilityLabel={`Abrir O.S. ${o.numero}`} onPress={() => router.push(`/os/${o.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border, paddingHorizontal: 12, paddingVertical: 10 }}>
       <View style={{ flex: 1, gap: 2 }}>
@@ -118,14 +131,36 @@ export default function PainelOs() {
         {mostraCobranca ? <Chip rotulo="Valor fechado" ativo={f.modalidade === 'valor_fechado'} onPress={() => set({ modalidade: f.modalidade === 'valor_fechado' ? null : 'valor_fechado' })} /> : null}
         {([['hoje', 'Hoje'], ['7d', '7 dias'], ['30d', '30 dias']] as const).map(([id, r]) => <Chip key={id} rotulo={r} ativo={f.periodo === id} onPress={() => set({ periodo: f.periodo === id ? 'tudo' : id })} />)}
       </ScrollView>
-      {usaAbas ? <View style={{ flexDirection: 'row' }}><View style={{ flex: 1, maxWidth: 320 }}><Seletor rotulo="Ordenar por" opcoes={[{ id: 'recentes', rotulo: 'Mais recentes' }, { id: 'antigas', rotulo: 'Mais antigas' }, { id: 'atualizacao', rotulo: 'Última atualização' }, { id: 'prioridade', rotulo: 'Prioridade' }, { id: 'agendamento', rotulo: 'Data de agendamento' }, { id: 'cliente', rotulo: 'Nome do cliente' }]} valor={ordem} onChange={(v) => void setOrdem((v as string) || 'recentes')} testID="os-ordem" /></View></View> : null}
+      {usaAbas ? <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}><View style={{ flex: 1, maxWidth: 320 }}><Seletor rotulo="Ordenar por" opcoes={[{ id: 'recentes', rotulo: 'Mais recentes' }, { id: 'antigas', rotulo: 'Mais antigas' }, { id: 'atualizacao', rotulo: 'Última atualização' }, { id: 'prioridade', rotulo: 'Prioridade' }, { id: 'agendamento', rotulo: 'Data de agendamento' }, { id: 'cliente', rotulo: 'Nome do cliente' }]} valor={ordem} onChange={(v) => void setOrdem((v as string) || 'recentes')} testID="os-ordem" /></View>
+        <Pressable testID="abrir-filtros" accessibilityRole="button" accessibilityLabel="Filtros avançados" onPress={() => { setRascFa(fa); setPainelFa(true); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 48, paddingHorizontal: 14, borderRadius: 10, borderWidth: 1, borderColor: nFa ? t.primary : t.border, backgroundColor: t.card }}>
+          <Ionicons name="options-outline" size={18} color={t.fg} /><Text style={{ color: t.fg, fontWeight: '700' }}>Filtros</Text>{nFa ? <View style={{ minWidth: 20, height: 20, borderRadius: 10, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: t.onPrimary, fontSize: 12, fontWeight: '800' }}>{nFa}</Text></View> : null}
+        </Pressable>
+        {modoVis === 'cartoes' ? <Pressable testID="modo-selecao" accessibilityRole="button" onPress={() => (selecionando ? sair() : setSelecionando(true))} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 48, paddingHorizontal: 14, borderRadius: 10, borderWidth: 1, borderColor: selecionando ? t.primary : t.border, backgroundColor: t.card }}><Ionicons name="checkbox-outline" size={18} color={t.fg} /><Text style={{ color: t.fg, fontWeight: '700' }}>Selecionar</Text></Pressable> : null}
+      </View> : null}
+      {selecionando && modoVis === 'cartoes' ? <AcoesEmLoteOs itens={itensVis.filter((o) => sel.has(o.id))} nomeTec={nomeEq} onSair={sair} /> : null}
+      <Modal transparent visible={painelFa} animationType="fade" onRequestClose={() => setPainelFa(false)}>
+        <Pressable accessibilityLabel="Fechar filtros" onPress={() => setPainelFa(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end', alignItems: 'center' }}>
+          <Pressable style={{ width: '100%', maxWidth: 520, backgroundColor: t.bg, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 16, paddingBottom: 24, borderWidth: 1, borderColor: t.border, gap: 10 }}>
+            <Text style={{ color: t.fg, fontSize: 18, fontWeight: '800' }}>Filtros</Text>
+            <Seletor rotulo="Responsável" opcoes={(eqp.data ?? []).filter((m) => m.ativo).map((m) => ({ id: m.user_id, rotulo: m.nome }))} valor={rascFa.resp} onChange={(v) => setRascFa((x) => ({ ...x, resp: (v as string) || null }))} testID="fa-resp" />
+            {pode('financeiro.ver') ? <Seletor rotulo="Situação financeira" opcoes={Object.entries(ROTULO_STATUS_FIN).map(([id, rotulo]) => ({ id, rotulo }))} valor={rascFa.fin} onChange={(v) => setRascFa((x) => ({ ...x, fin: (v as string) || null }))} testID="fa-fin" /> : null}
+            <Seletor rotulo="Pendências" opcoes={[{ id: 'atrasada', rotulo: 'Atendimento atrasado' }, { id: 'hora', rotulo: 'Hora técnica em andamento' }, { id: 'sem_resp', rotulo: 'Sem responsável' }]} valor={rascFa.pend} onChange={(v) => setRascFa((x) => ({ ...x, pend: (v as string) || null }))} testID="fa-pend" />
+            <Campo rotulo="Cliente" value={rascFa.cliente} onChangeText={(v) => setRascFa((x) => ({ ...x, cliente: v }))} testID="fa-cliente" />
+            <Campo rotulo="Equipamento" value={rascFa.equip} onChangeText={(v) => setRascFa((x) => ({ ...x, equip: v }))} testID="fa-equip" />
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Botao titulo="Limpar filtros" variante="secundario" onPress={() => { setFa(FA0); setPainelFa(false); }} style={{ flex: 1 }} />
+              <Botao titulo="Aplicar filtros" onPress={() => { setFa(rascFa); setPainelFa(false); }} style={{ flex: 1 }} testID="fa-aplicar" />
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <View style={{ flex: 1 }}><Seletor rotulo="Prioridade" opcoes={PRIO} valor={f.prioridade} onChange={(v) => set({ prioridade: (v as string) || null })} testID="filtro-prio" /></View>
         <View style={{ flex: 1 }}><Seletor rotulo="Tipo" opcoes={(tc.data?.tipos ?? []).map((x: any) => ({ id: x.id, rotulo: x.nome }))} valor={f.tipo} onChange={(v) => set({ tipo: (v as string) || null })} testID="filtro-tipo" /></View>
       </View>
       {temFiltro ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }} testID="filtros-ativos">
         {([[f.busca ? `Busca: ${f.busca}` : '', { busca: '' }], [f.prioridade ? `Prioridade: ${PRIO.find((x) => x.id === f.prioridade)?.rotulo ?? f.prioridade}` : '', { prioridade: null }], [f.tipo ? `Tipo: ${tc.data?.tipos?.find((x: any) => x.id === f.tipo)?.nome ?? ''}` : '', { tipo: null }], [f.modalidade ? ROTULO_MODALIDADE[f.modalidade] : '', { modalidade: null }], [f.atrasadas ? 'Atrasadas' : '', { atrasadas: false }], [f.minhas ? 'Minhas O.S.' : '', { minhas: false }], [f.periodo !== 'tudo' ? `Período: ${f.periodo}` : '', { periodo: 'tudo' }]] as [string, Partial<FiltrosKanban>][]).filter(([r]) => r).map(([r, p]) => <Chip key={r} rotulo={`${r} ✕`} ativo onPress={() => set(p)} />)}
-        <Pressable accessibilityRole="button" onPress={() => { setF({ ...FILTROS0 }); }}><Text style={{ color: t.muted, fontWeight: '700' }}>Limpar filtros</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => { setF({ ...FILTROS0 }); setFa(FA0); }}><Text style={{ color: t.muted, fontWeight: '700' }}>Limpar filtros</Text></Pressable>
       </View> : null}
       {!online ? <View testID="aviso-offline" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 10, borderWidth: 1, borderColor: t.border, backgroundColor: t.card }}><Ionicons name="cloud-offline-outline" size={16} color={t.muted} /><Texto muted style={{ fontSize: 13, flex: 1 }}>Você está sem conexão. Mostrando os dados salvos neste aparelho{q.dataUpdatedAt ? ` (atualizados em ${new Date(q.dataUpdatedAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })})` : ''}.</Texto></View> : null}
       {usaAbas && q.data?.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} testID="os-abas">{ABAS.map((a) => { const ativo = a.id === abaAtual.id; return (
@@ -136,9 +171,10 @@ export default function PainelOs() {
       {q.isLoading ? <EsqueletoCartoesOs /> : q.error && !q.data ? <EstadoLista testID="os-erro" icone="alert-circle-outline" titulo="Não foi possível carregar as informações." texto="Tente novamente em instantes." acao="Tentar novamente" onAcao={() => q.refetch()} /> :
         !(q.data?.length) ? <EstadoLista testID="os-vazio" icone="clipboard-outline" titulo="Nenhuma ordem de serviço cadastrada" texto="Crie sua primeira ordem de serviço e comece a organizar seus atendimentos." acao="Nova ordem de serviço" onAcao={() => router.push('/os/nova')} /> :
         modoVis === 'kanban' ? <QuadroOs itens={itens} /> :
-        modoVis === 'cartoes' ? (!itensVis.length ? (temFiltro ? <EstadoLista testID="os-sem-resultado" icone="search-outline" titulo="Nenhum resultado encontrado" texto="Tente alterar sua pesquisa ou remover os filtros selecionados." acao="Limpar filtros" onAcao={() => { setF({ ...FILTROS0 }); setAba('todas'); }} /> : <EstadoLista testID="os-vazio-aba" icone={abaAtual.icone} titulo={abaAtual.vazioT} texto={abaAtual.vazioD} acao={abaAtual.id === 'todas' || abaAtual.id === 'aberta' ? 'Nova ordem de serviço' : 'Ver todas as O.S.'} onAcao={() => (abaAtual.id === 'todas' || abaAtual.id === 'aberta' ? router.push('/os/nova') : setAba('todas'))} />) : <View style={{ gap: 12, ...(L.desktop ? { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))' } as any : null) }}>{itensVis.map((o) => <Linha key={o.id} o={o} />)}</View>) :
-        modoVis === 'lista' ? (!itensVis.length ? (temFiltro ? <EstadoLista testID="os-sem-resultado" icone="search-outline" titulo="Nenhum resultado encontrado" texto="Tente alterar sua pesquisa ou remover os filtros selecionados." acao="Limpar filtros" onAcao={() => { setF({ ...FILTROS0 }); setAba('todas'); }} /> : <EstadoLista testID="os-vazio-aba" icone={abaAtual.icone} titulo={abaAtual.vazioT} texto={abaAtual.vazioD} acao={abaAtual.id === 'todas' || abaAtual.id === 'aberta' ? 'Nova ordem de serviço' : 'Ver todas as O.S.'} onAcao={() => (abaAtual.id === 'todas' || abaAtual.id === 'aberta' ? router.push('/os/nova') : setAba('todas'))} />) : (L.desktop ? <TabelaOs /> : <View style={{ gap: 8 }}>{itensVis.map((o) => <LinhaCompacta key={o.id} o={o} />)}</View>)) :
+        modoVis === 'cartoes' ? (!itensVis.length ? (temFiltro ? <EstadoLista testID="os-sem-resultado" icone="search-outline" titulo="Nenhum resultado encontrado" texto="Tente alterar sua pesquisa ou remover os filtros selecionados." acao="Limpar filtros" onAcao={() => { setF({ ...FILTROS0 }); setFa(FA0); setAba('todas'); }} /> : <EstadoLista testID="os-vazio-aba" icone={abaAtual.icone} titulo={abaAtual.vazioT} texto={abaAtual.vazioD} acao={abaAtual.id === 'todas' || abaAtual.id === 'aberta' ? 'Nova ordem de serviço' : 'Ver todas as O.S.'} onAcao={() => (abaAtual.id === 'todas' || abaAtual.id === 'aberta' ? router.push('/os/nova') : setAba('todas'))} />) : <View style={{ gap: 12, ...(L.desktop ? { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))' } as any : null) }}>{visiveis.map((o) => <Linha key={o.id} o={o} />)}</View>) :
+        modoVis === 'lista' ? (!itensVis.length ? (temFiltro ? <EstadoLista testID="os-sem-resultado" icone="search-outline" titulo="Nenhum resultado encontrado" texto="Tente alterar sua pesquisa ou remover os filtros selecionados." acao="Limpar filtros" onAcao={() => { setF({ ...FILTROS0 }); setFa(FA0); setAba('todas'); }} /> : <EstadoLista testID="os-vazio-aba" icone={abaAtual.icone} titulo={abaAtual.vazioT} texto={abaAtual.vazioD} acao={abaAtual.id === 'todas' || abaAtual.id === 'aberta' ? 'Nova ordem de serviço' : 'Ver todas as O.S.'} onAcao={() => (abaAtual.id === 'todas' || abaAtual.id === 'aberta' ? router.push('/os/nova') : setAba('todas'))} />) : (L.desktop ? <TabelaOs /> : <View style={{ gap: 8 }}>{visiveis.map((o) => <LinhaCompacta key={o.id} o={o} />)}</View>)) :
         (porDia.length ? porDia.map(([d, l]) => <View key={d} style={{ gap: 6 }}><Text style={{ color: t.muted, fontWeight: '800', textTransform: 'capitalize' }}>{d}</Text>{l.map((o) => <Linha key={o.id} o={o} />)}</View>) : <Texto muted>Nenhuma O.S. com data prevista.</Texto>)}
+      {(modoVis === 'cartoes' || (modoVis === 'lista' && !L.desktop)) && itensVis.length > limite ? <Botao testID="carregar-mais" titulo={`Carregar mais (${itensVis.length - limite} restantes)`} variante="secundario" onPress={() => setLimite((n) => n + 30)} /> : null}
     </Tela>
   );
 }

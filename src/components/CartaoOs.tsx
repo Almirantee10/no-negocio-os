@@ -25,7 +25,8 @@ function Campo2({ rotulo, valor }: { rotulo: string; valor?: string | null }) {
 }
 
 // Cartão da O.S. (padrão único das abas de controle): topo (status, data, ⋮), centro (nº + duas colunas) e rodapé (Detalhes / Visualizar O.S.).
-export function CartaoOs({ o, tecnico, atrasada, onPress }: { o: any; tecnico?: string | null; atrasada?: boolean; onPress: () => void }) {
+export type Selecao = { ativo: boolean; marcado: boolean; alternar: () => void; iniciar: () => void };
+export function CartaoOs({ o, tecnico, atrasada, onPress, selecao }: { o: any; tecnico?: string | null; atrasada?: boolean; onPress: () => void; selecao?: Selecao }) {
   const t = useTheme(); const c = corStatus(o.status);
   const { pode } = useSessao() as any; const mut = useOsMutations(); const equipe = useEquipe(); const [tela, setTela] = useState<'menu' | 'prioridade' | 'responsavel' | 'status' | 'cancelar'>('menu'); const mover = useMoverOs(); const [msg, setMsg] = useState<string | null>(null); const [salvando, setSalvando] = useState(false);
   const [menu, setMenu0] = useState(false); const setMenu = (v: boolean) => { setMenu0(v); if (v) { setTela('menu'); setMsg(null); } }; const [nome, setNome] = useState(false); const [copiado, setCopiado] = useState(false); const [erro, setErro] = useState<string | null>(null); const [pdf, setPdf] = useState(false);
@@ -47,17 +48,19 @@ export function CartaoOs({ o, tecnico, atrasada, onPress }: { o: any; tecnico?: 
     catch (e: any) { setMsg(e?.message ?? 'Não foi possível alterar o status. Tente novamente.'); } finally { setSalvando(false); }
   }
   const podeStatus = podeEditar && o.tipo_negocio !== 'interna'; const podeCancelar = pode('os.cancelar') && !encerrada;
+  const selecionando = !!selecao?.ativo;
   const abrir = () => { setMenu(false); onPress(); };
   return (
-    <View testID={`os-card-${o.numero}`} style={{ backgroundColor: t.card, borderRadius: 16, borderWidth: 1, borderColor: t.border, padding: 14, gap: 12 }}>
+    <Pressable testID={`os-card-${o.numero}`} disabled={!selecionando} accessibilityRole={selecionando ? 'checkbox' : undefined} accessibilityState={selecionando ? { checked: !!selecao?.marcado } : undefined} onPress={selecao?.alternar} onLongPress={selecao && !selecionando ? selecao.iniciar : undefined} style={{ backgroundColor: t.card, borderRadius: 16, borderWidth: selecao?.marcado ? 2 : 1, borderColor: selecao?.marcado ? t.primary : t.border, padding: 14, gap: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        {selecionando ? <Ionicons name={selecao?.marcado ? 'checkbox' : 'square-outline'} size={22} color={selecao?.marcado ? t.primary : t.muted} /> : null}
         <View testID={`os-status-${o.numero}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: c.fundo, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
           <Ionicons name={c.icone as any} size={13} color={c.cor} /><Text style={{ color: c.cor, fontWeight: '700', fontSize: 12.5 }}>{status}</Text>
         </View>
         {prio ? <View style={{ backgroundColor: prio.fundo, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4 }}><Text style={{ color: prio.cor, fontWeight: '700', fontSize: 12 }}>{prio.rotulo}</Text></View> : null}
         <View style={{ flex: 1 }} />
         <Text style={{ color: t.muted, fontSize: 13 }}>{dataHora(o.criado_em)}</Text>
-        <Pressable testID={`os-menu-${o.numero}`} accessibilityRole="button" accessibilityLabel={`Ações da O.S. ${o.numero}`} onPress={() => setMenu(true)} hitSlop={10} style={{ minWidth: 32, minHeight: 32, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable testID={`os-menu-${o.numero}`} accessibilityRole="button" accessibilityLabel={`Ações da O.S. ${o.numero}`} onPress={() => (selecionando ? selecao?.alternar() : setMenu(true))} hitSlop={10} style={{ minWidth: 32, minHeight: 32, alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name="ellipsis-vertical" size={18} color={t.muted} />
         </Pressable>
       </View>
@@ -87,10 +90,10 @@ export function CartaoOs({ o, tecnico, atrasada, onPress }: { o: any; tecnico?: 
         </View>) : null}
       <View style={{ height: 1, backgroundColor: t.border }} />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Pressable testID={`os-abrir-${o.numero}`} accessibilityRole="button" accessibilityLabel={`Detalhes da O.S. ${o.numero}`} onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: t.primary, borderRadius: 10, paddingHorizontal: 14, minHeight: 40 }}>
+        <Pressable testID={`os-abrir-${o.numero}`} accessibilityRole="button" accessibilityLabel={`Detalhes da O.S. ${o.numero}`} onPress={selecionando ? selecao?.alternar : onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: t.primary, borderRadius: 10, paddingHorizontal: 14, minHeight: 40 }}>
           <Ionicons name="document-text-outline" size={16} color={t.onPrimary} /><Text style={{ color: t.onPrimary, fontWeight: '700', fontSize: 14 }}>Detalhes</Text>
         </Pressable>
-        <Pressable testID={`os-pdf-${o.numero}`} accessibilityRole="button" accessibilityLabel={`Visualizar a O.S. ${o.numero}`} onPress={verPdf} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 6 }}>
+        <Pressable testID={`os-pdf-${o.numero}`} accessibilityRole="button" accessibilityLabel={`Visualizar a O.S. ${o.numero}`} onPress={selecionando ? selecao?.alternar : verPdf} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 6 }}>
           <Ionicons name="document-outline" size={17} color={t.muted} /><Text style={{ color: t.muted, fontSize: 14, fontWeight: '600' }}>{pdf ? 'Gerando…' : 'Visualizar O.S.'}</Text>
         </Pressable>
       </View>
@@ -103,6 +106,7 @@ export function CartaoOs({ o, tecnico, atrasada, onPress }: { o: any; tecnico?: 
             {tela === 'menu' ? ([
               { r: 'Visualizar detalhes', i: 'eye-outline', f: abrir },
               ...(podeEditar ? [{ r: 'Alterar responsável', i: 'people-outline', f: () => setTela('responsavel') }, { r: 'Alterar prioridade', i: 'flag-outline', f: () => setTela('prioridade') }] : []),
+              ...(selecao ? [{ r: 'Selecionar', i: 'checkbox-outline', f: () => { setMenu0(false); selecao.iniciar(); } }] : []),
               ...(podeStatus ? [{ r: 'Alterar status', i: 'sync-outline', f: () => setTela('status') }] : []),
               ...(pode('os.criar') ? [{ r: 'Duplicar O.S.', i: 'duplicate-outline', f: () => { setMenu0(false); router.push(`/os/nova?copiar=${o.id}` as any); } }] : []),
               { r: 'Visualizar O.S. (PDF)', i: 'document-outline', f: () => { setMenu0(false); void verPdf(); } },
@@ -138,6 +142,6 @@ export function CartaoOs({ o, tecnico, atrasada, onPress }: { o: any; tecnico?: 
           </View>
         </Pressable>
       </Modal>
-    </View>
+    </Pressable>
   );
 }

@@ -1,6 +1,7 @@
 import { apagarRascunho, lerRascunho, salvarRascunho } from '../../src/lib/rascunho';
 import { RegistroAutoria } from '../../src/components/RegistroAutoria';
 import { ContaDoDocumento } from '../../src/components/ContaDoDocumento';
+import { LinhaDoTempoOs } from '../../src/components/LinhaDoTempoOs';
 import React, { useEffect, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Linking, View } from 'react-native';
@@ -139,7 +140,7 @@ export default function OsDetalhe() {
       {pode('os.ver_todas') && pode('os.editar') && excluindo ? <BotaoExcluir inicial semBotao onCancelar={() => setExcluindo(false)} rotulo="Excluir O.S." aviso={`Excluir a O.S. #${os.numero}? Itens, fotos, assinaturas, agenda e conta a receber (sem recebimentos) serão apagados. Isso não pode ser desfeito.`} onExcluir={async () => { await excluirOs.mutateAsync(os.id); router.replace('/os'); }} /> : null}
 
       <Recolhivel titulo={`Histórico (${historico.length})`} testID="historico-os">
-        {historico.map((h) => <Texto key={h.id} muted>{fmt(h.em)} · {ROTULO_STATUS[h.para_status as StatusOs]}{h.nota ? ` — ${h.nota}` : ''}</Texto>)}
+        <LinhaDoTempoOs historico={historico as any[]} alteracoes={(data as any).alteracoes ?? []} />
       </Recolhivel>
     </Tela>
   );
