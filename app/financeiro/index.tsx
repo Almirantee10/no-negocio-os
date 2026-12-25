@@ -8,6 +8,7 @@ import { useSessao } from '../../src/lib/queries/sessao';
 import { useFinMutations, usePagar, useReceber, useResumo, vencida } from '../../src/lib/queries/financeiro';
 import { formatBRL, parseBRL } from '../../src/lib/money';
 import { FORMAS } from '../../src/components/Recebimento';
+import { ListaReceber, ListaPagar } from '../../src/components/FinListas';
 import { FinGeral } from '../../src/components/FinGeral';
 import { FinContas } from '../../src/components/FinContas';
 import { FinMetas } from '../../src/components/FinMetas';
@@ -46,17 +47,7 @@ export default function Financeiro() {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}><Chip rotulo="Visão geral" ativo={aba === 'geral'} onPress={() => setAba('geral')} /><Chip rotulo="Contas a receber" ativo={aba === 'receber'} onPress={() => setAba('receber')} />{empresa?.usar_despesas ? <Chip rotulo="Contas a pagar" ativo={aba === 'pagar'} onPress={() => setAba('pagar')} /> : null}<Chip rotulo="Análises" ativo={aba === 'analise'} onPress={() => setAba('analise')} /><Chip rotulo="Contas bancárias" ativo={aba === 'contas'} onPress={() => setAba('contas')} /><Chip rotulo="Metas" ativo={aba === 'metas'} onPress={() => setAba('metas')} /></ScrollView>
       {ok ? <Sucesso mensagem={ok} /> : null}{erro ? <Erro mensagem={erro} /> : null}
 
-      {aba === 'analise' ? <FinAnalise /> : aba === 'geral' ? <FinGeral /> : aba === 'metas' ? <FinMetas /> : aba === 'contas' ? <FinContas /> : aba === 'receber' ? (rec.isLoading ? <Carregando /> : rec.error ? <Erro mensagem="Não foi possível carregar." onTentar={() => rec.refetch()} /> : !rec.data?.length ? <EstadoVazio titulo="Nada a receber" texto="Quando você finalizar uma O.S., o valor aparece aqui." /> :
-        rec.data.map((p) => { const v = vencida(p.vencimento, p.status); const saldo = p.valor - p.pago; const c = p.contas_receber; const prox = !v && (new Date(p.vencimento + 'T12:00:00').getTime() - Date.now()) / 86400000 <= 7; const cor = v ? '#DC2626' : p.status === 'paga' ? '#16A34A' : prox ? '#CA8A04' : '#2563EB'; return (
-          <Cartao key={p.id} style={{ borderLeftWidth: 5, borderLeftColor: cor }}>
-            <Texto style={{ fontWeight: '700' }}>{c?.clientes?.nome} {c?.ordens_servico ? `· O.S. #${c.ordens_servico.numero}` : ''}</Texto>
-            <Texto>Parcela {p.numero} · {formatBRL(p.valor)} · saldo {formatBRL(saldo)}</Texto>
-            <Texto style={{ color: v ? '#d33' : undefined, fontWeight: v ? '800' : '400' }}>{v ? 'VENCIDA em ' : 'Vence em '}{dataBR(p.vencimento)}</Texto>
-            {p.status === 'parcial' ? <Texto muted>Pagamento parcial — abatido {formatBRL(p.pago)}</Texto> : null}
-            {editar ? <AcoesParcela parcela={{ id: p.id, numero: p.numero, valor: p.valor, pago: p.pago, vencimento: p.vencimento, status: p.status }} onFeito={(m) => { setOk(m); setErro(null); }} /> : null}
-            {empresa?.chave_pix ? (pixId === p.id ? <><PixQr chave={empresa.chave_pix} valor={saldo} nome={empresa.nome} cidade={empresa.endereco?.cidade ?? 'BRASIL'} txid={`OS${c?.ordens_servico?.numero ?? ''}P${p.numero}`} /><Botao titulo="Ocultar Pix" variante="secundario" onPress={() => setPixId(null)} style={{ minHeight: 44 }} /></> : <Botao titulo="Gerar QR Pix" variante="secundario" onPress={() => setPixId(p.id)} style={{ minHeight: 44 }} />) : <Texto muted>Cadastre a chave Pix da empresa para gerar o QR Pix.</Texto>}
-            {c?.os_id ? <Botao titulo="Abrir O.S." variante="secundario" onPress={() => router.push(`/os/${c.os_id}`)} style={{ minHeight: 44 }} /> : null}
-          </Cartao>); })) : aba === 'pagar' ? (<>
+      {aba === 'analise' ? <FinAnalise /> : aba === 'geral' ? <FinGeral /> : aba === 'metas' ? <FinMetas /> : aba === 'contas' ? <FinContas /> : aba === 'receber' ? <ListaReceber q={rec as any} editar={editar} empresa={empresa} onFeito={(m) => { setOk(m); setErro(null); }} /> : aba === 'pagar' ? (<>
         {editar ? (nova ? <Cartao>
           <Titulo>Nova despesa</Titulo>
           <Campo rotulo="Descrição *" value={d.descricao} onChangeText={(v) => setD({ ...d, descricao: v })} />
@@ -70,14 +61,7 @@ export default function Financeiro() {
           <Botao titulo="Salvar despesa" onPress={salvarDespesa} carregando={m.criarDespesa.isPending} />
           <Botao titulo="Cancelar" variante="secundario" onPress={() => setNova(false)} />
         </Cartao> : <Botao titulo="+ Nova despesa" onPress={() => { setNova(true); setOk(null); }} />) : null}
-        {pag.isLoading ? <Carregando /> : pag.error ? <Erro mensagem="Não foi possível carregar." onTentar={() => pag.refetch()} /> : !pag.data?.length ? <EstadoVazio titulo="Nenhuma despesa" texto="Cadastre peças, combustível e outros custos." /> :
-          pag.data.map((x) => { const v = vencida(x.vencimento, x.status); const corD = v ? '#DC2626' : x.status === 'paga' ? '#16A34A' : '#6B7280'; return (
-            <Cartao key={x.id} style={{ borderLeftWidth: 5, borderLeftColor: corD }}>
-              <Texto style={{ fontWeight: '700' }}>{x.descricao} · {formatBRL(x.valor)}</Texto>
-              {x.fornecedor || x.categoria ? <Texto muted>{[x.fornecedor, x.categoria].filter(Boolean).join(' · ')}</Texto> : null}
-              <Texto style={{ color: v ? '#d33' : undefined, fontWeight: v ? '800' : '400' }}>{x.status === 'paga' ? `Paga em ${dataBR((x.pago_em ?? '').slice(0, 10))}` : `${v ? 'VENCIDA em ' : 'Vence em '}${dataBR(x.vencimento)}`}</Texto>
-              {editar && x.status === 'aberta' ? <Botao titulo="Dar baixa (paga)" variante="secundario" onPress={() => m.pagarDespesa.mutate(x.id, { onSuccess: () => setOk('Despesa baixada.'), onError: (e: any) => setErro(e.message) })} style={{ minHeight: 44 }} /> : null}
-            </Cartao>); })}
+        <ListaPagar q={pag as any} editar={editar} onBaixar={(id) => m.pagarDespesa.mutate(id, { onSuccess: () => setOk('Despesa baixada.'), onError: (e: any) => setErro(e.message) })} />
       </>) : null}
     </Tela>
   );

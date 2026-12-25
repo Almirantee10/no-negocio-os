@@ -1,6 +1,8 @@
 import { CampoData } from '../../src/components/CampoData';
 import { Seletor } from '../../src/components/Seletor';
-import { useEquipe } from '../../src/lib/queries/equipe';
+import { useEquipe, useNomesEquipe } from '../../src/lib/queries/equipe';
+import { EsqueletoCartoesOs, EstadoLista } from '../../src/components/EstadosOs';
+import { BotaoCartao, CartaoPadrao, Pilula } from '../../src/components/ListaPadrao';
 import React, { useState } from 'react';
 import { router } from 'expo-router';
 import { View } from 'react-native';
@@ -10,7 +12,7 @@ import { diaDe, hhmm, intervaloVisao, mensagemConflito, paraIso, somaDias, ymd }
 import { useSessao } from '../../src/lib/queries/sessao';
 import { corStatus } from '../../src/lib/statusCor';
 import { ROTULO_STATUS, type StatusOs } from '../../src/lib/os';
-import { Botao, Campo, Cartao, Carregando, Chip, Erro, EstadoVazio, Sucesso, Tela, Texto, Titulo } from '../../src/components/ui';
+import { Botao, Campo, Cartao, Chip, Erro, Sucesso, Tela, Texto, Titulo } from '../../src/components/ui';
 
 const VISOES = [['dia', 'Dia'], ['semana', 'Semana'], ['mes', 'Mês']] as const;
 const dataBR = (d: string) => new Date(`${d}T12:00:00-03:00`).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' });
@@ -38,6 +40,10 @@ export default function Agenda() {
   const porDia = new Map<string, NonNullable<typeof ag.data>>();
   (ag.data ?? []).forEach((a) => { const k = diaDe(a.inicio); porDia.set(k, [...(porDia.get(k) ?? []), a]); });
 
+  const [fPrio, setFPrio] = useState<string | null>(null); const [fSit, setFSit] = useState<string | null>(null); const nomeEqA = useNomesEquipe();
+  const situacao = (a: any): 'atrasado' | 'breve' | 'ok' => { const st = a.ordens_servico?.status; if (st === 'concluida' || st === 'cancelada') return 'ok'; const ini = new Date(a.inicio).getTime(); const agora = Date.now(); return ini < agora && ['agendada', 'aberta'].includes(st) ? 'atrasado' : ini >= agora && ini - agora <= 3600000 ? 'breve' : 'ok'; };
+  const filtrada = (ag.data ?? []).filter((a: any) => (!fPrio || a.ordens_servico?.prioridade === fPrio) && (!fSit || (fSit === 'atrasado' ? situacao(a) === 'atrasado' : fSit === 'andamento' ? ['em_atendimento', 'em_execucao', 'em_deslocamento', 'pausada'].includes(a.ordens_servico?.status) : fSit === 'concluida' ? a.ordens_servico?.status === 'concluida' : a.ordens_servico?.status === 'agendada')));
+  const porDia2 = new Map<string, any[]>(); filtrada.forEach((a: any) => { const k = diaDe(a.inicio); porDia2.set(k, [...(porDia2.get(k) ?? []), a]); });
   return (
     <Tela>
       <Titulo>Agenda</Titulo>
@@ -63,23 +69,29 @@ export default function Agenda() {
           <Botao titulo="Cancelar" variante="secundario" onPress={() => { setNovo(false); setErro(null); }} />
         </Cartao>) : <Botao titulo="+ Agendar atendimento" onPress={() => { setNovo(true); setData(dia); setOk(null); }} />) : null}
 
-      {ag.isLoading ? <Carregando /> : ag.error ? <Erro mensagem="Não foi possível carregar a agenda." onTentar={() => ag.refetch()} /> :
-        !ag.data?.length ? <EstadoVazio titulo="Nada agendado" texto="Não há atendimentos neste período." /> :
-        [...porDia.entries()].map(([k, lista]) => (
+      {ag.isLoading ? <EsqueletoCartoesOs quantidade={2} /> : ag.error && !ag.data ? <EstadoLista testID="ag-erro" icone="alert-circle-outline" titulo="Não foi possível carregar as informações." texto="Tente novamente em instantes." acao="Tentar novamente" onAcao={() => ag.refetch()} /> : <>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flex: 1 }}><Seletor rotulo="Prioridade" opcoes={[{ id: 'baixa', rotulo: 'Baixa' }, { id: 'normal', rotulo: 'Normal' }, { id: 'alta', rotulo: 'Alta' }, { id: 'urgente', rotulo: 'Urgente' }]} valor={fPrio} onChange={(v) => setFPrio((v as string) || null)} testID="agenda-prio" /></View>
+          <View style={{ flex: 1 }}><Seletor rotulo="Situação" opcoes={[{ id: 'agendada', rotulo: 'Agendada' }, { id: 'andamento', rotulo: 'Em andamento' }, { id: 'atrasado', rotulo: 'Atrasado' }, { id: 'concluida', rotulo: 'Concluída' }]} valor={fSit} onChange={(v) => setFSit((v as string) || null)} testID="agenda-sit" /></View>
+        </View>
+        {!(ag.data ?? []).length ? <EstadoLista testID="ag-vazio" icone="calendar-outline" titulo={visao === 'dia' ? 'Nenhum atendimento agendado para esta data' : 'Nenhum atendimento agendado neste período'} texto="Seus próximos atendimentos aparecerão aqui." />
+          : !filtrada.length ? <EstadoLista testID="ag-sem-resultado" icone="search-outline" titulo="Nenhum resultado encontrado" texto="Tente remover os filtros selecionados." acao="Limpar filtros" onAcao={() => { setFPrio(null); setFSit(null); }} />
+          : [...porDia2.entries()].map(([k, lista]) => (
           <View key={k} style={{ gap: 8 }}>
             {visao !== 'dia' ? <Texto style={{ fontWeight: '800' }}>{dataBR(k)} · {lista.length} atendimento(s)</Texto> : null}
-            {lista.map((a) => (
-              <Cartao key={a.id} style={{ borderLeftWidth: 5, borderLeftColor: corStatus((a.ordens_servico as any)?.status ?? 'agendada').cor }}>
-                <Texto style={{ fontWeight: '700' }}>{hhmm(a.inicio)}–{hhmm(a.fim)} · O.S. #{a.ordens_servico?.numero}</Texto>
-                {(a.ordens_servico as any)?.status ? <Texto style={{ color: corStatus((a.ordens_servico as any).status).cor, fontWeight: '700', fontSize: 13 }}>{ROTULO_STATUS[(a.ordens_servico as any).status as StatusOs] ?? (a.ordens_servico as any).status}</Texto> : null}
-                <Texto>{a.ordens_servico?.clientes?.nome}</Texto>
-                {a.ordens_servico?.descricao ? <Texto muted>{a.ordens_servico.descricao}</Texto> : null}
-                <View style={{ flexDirection: 'row', gap: 8 }}>
-                  <Botao titulo="Abrir O.S." variante="secundario" onPress={() => router.push(`/os/${a.os_id}`)} style={{ flex: 1, minHeight: 44 }} />
-                  {pode('os.criar') ? <Botao titulo="Cancelar horário" variante="secundario" onPress={() => cancelar.mutate(a.id)} style={{ flex: 1, minHeight: 44 }} /> : null}
-                </View>
-              </Cartao>))}
+            {lista.map((a) => {
+              const os: any = a.ordens_servico; const st = os?.status ?? 'agendada'; const c = corStatus(st); const sit = situacao(a); const pr = os?.prioridade;
+              return (
+                <CartaoPadrao key={a.id} testID={`ag-card-${a.id}`} onPress={() => router.push(`/os/${a.os_id}`)}
+                  topoEsq={<View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}><Pilula rotulo={ROTULO_STATUS[st as StatusOs] ?? st} cor={c.cor} fundo={c.fundo} icone={c.icone} />{pr === 'alta' || pr === 'urgente' ? <Pilula rotulo={pr === 'urgente' ? 'Urgente' : 'Alta'} cor={pr === 'urgente' ? '#DC2626' : '#C2410C'} fundo={pr === 'urgente' ? '#DC26261F' : '#EA580C1F'} /> : null}{sit === 'atrasado' ? <Pilula rotulo="Atrasado" cor="#DC2626" fundo="#DC26261F" icone="alert-circle-outline" /> : sit === 'breve' ? <Pilula rotulo="Começa em breve" cor="#A16207" fundo="#EAB3081F" icone="time-outline" /> : null}</View>}
+                  topoDir={<Texto style={{ fontWeight: '800' }}>{hhmm(a.inicio)}–{hhmm(a.fim)}</Texto>}
+                  titulo={`O.S. Nº ${String(os?.numero ?? '').padStart(6, '0')}`}
+                  campos={[{ rotulo: 'Cliente', valor: os?.clientes?.nome }, { rotulo: 'Equipamento', valor: os?.equipamentos?.nome }, { rotulo: 'Tipo de atendimento', valor: os?.tipos_atendimento?.nome }, { rotulo: 'Responsável', valor: nomeEqA(a.tecnico_id) }]}
+                  rodapeEsq={<BotaoCartao principal rotulo="Abrir O.S." icone="document-text-outline" onPress={() => router.push(`/os/${a.os_id}`)} />}
+                  rodapeDir={pode('os.criar') ? <BotaoCartao rotulo="Cancelar horário" icone="close-circle-outline" onPress={() => cancelar.mutate(a.id)} /> : undefined} />);
+            })}
           </View>))}
+      </>}
     </Tela>
   );
 }
