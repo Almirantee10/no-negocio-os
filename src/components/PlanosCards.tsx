@@ -22,7 +22,7 @@ export function PlanosCards({ contratar, selecionado, onSelecionar, atual, rotul
   if (q.isLoading || !q.data?.length) return null;
   return (
     <View testID="planos-cards" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-      {q.data.map((p) => {
+      {[...q.data].sort((x, y) => (y.codigo === 'master' ? 1 : 0) - (x.codigo === 'master' ? 1 : 0)).map((p) => {
         const sel = selecionado === p.codigo; const master = p.codigo === 'master'; const cor = master ? '#7C3AED' : '#16A34A';
         const Corpo = (
           <View style={{ gap: 10 }}>

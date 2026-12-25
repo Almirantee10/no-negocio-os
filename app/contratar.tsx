@@ -35,8 +35,8 @@ export default function Contratar() {
   return (
     <AuthTela titulo="Contratar agora" descricao="Pague e receba por e-mail o link para ativar sua conta. Sem cadastro antes do pagamento.">
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
-        <Chip rotulo="PRO · R$ 99,99" ativo={plano === 'pro'} onPress={() => setPlano('pro')} testID="plano-pro" />
         <Chip rotulo="MASTER · R$ 189,99" ativo={plano === 'master'} onPress={() => setPlano('master')} testID="plano-master" />
+        <Chip rotulo="PRO · R$ 99,99" ativo={plano === 'pro'} onPress={() => setPlano('pro')} testID="plano-pro" />
       </View>
       <AuthCampo rotulo="Nome completo" value={nome} onChangeText={setNome} autoComplete="name" testID="ctr-nome" />
       <AuthCampo rotulo="E-mail" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email" testID="ctr-email" />

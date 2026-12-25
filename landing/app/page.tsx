@@ -75,8 +75,8 @@ export default function Home() {
 
       <section className="secao" id="planos"><div className="wrap"><PlanosTitulo />
         <p className="lead centro">Os dois planos têm as mesmas funcionalidades. A diferença está na quantidade de usuários e de fotos por O.S.</p>
-        <div className="planos">{PLANOS.map((p) => <PlanoCartao key={p.id} id={p.id} nome={p.nome} preco={brl(p.normal)} itens={BENEF5(p)} destaque={p.id === 'master'}><PlanoBotoes id={p.id} nome={p.nome} /></PlanoCartao>)}</div>
-        <CompararPlanos planos={PLANOS.map((p) => ({ id: p.id, nome: p.nome, preco: brl(p.normal), usuarios: p.usuarios, fotos: p.fotos }))} />
+        <div className="planos">{[...PLANOS].reverse().map((p) => <PlanoCartao key={p.id} id={p.id} nome={p.nome} preco={brl(p.normal)} itens={BENEF5(p)} destaque={p.id === 'master'}><PlanoBotoes id={p.id} nome={p.nome} /></PlanoCartao>)}</div>
+        <CompararPlanos planos={[...PLANOS].reverse().map((p) => ({ id: p.id, nome: p.nome, preco: brl(p.normal), usuarios: p.usuarios, fotos: p.fotos }))} />
         <PlanosNota />
       </div></section>
 
