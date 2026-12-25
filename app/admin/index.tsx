@@ -6,18 +6,25 @@ import { ALERTAS, alertasDe, contar, kpisComerciais, serieCadastros } from '../.
 import { pode, useAdminLinhas, useAdminPerm, useAdminRpc } from '../../src/lib/queries/admin';
 import { formatBRL } from '../../src/lib/money';
 import { BarrasMensais } from '../../src/components/Graficos';
-import { BarrasContagem, Estado, Evolucao, GradeAuto, Kpi, Pagina, Painel } from '../../src/components/admin/ui';
+import { BarrasContagem, BotaoMini, Estado, Evolucao, GradeAuto, Kpi, Pagina, Painel } from '../../src/components/admin/ui';
 
 const MES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 const ir = (rota: string) => () => router.push(rota as any);
 
 export default function VisaoGeral() {
   const t = useTheme(); const q = useAdminLinhas(); const perm = useAdminPerm(); const fin = pode(perm.data, 'financeiro.ver');
-  const f = useAdminRpc<any>('fin-visao', 'admin_financeiro', {}, fin); const rows = q.data ?? []; const k = kpisComerciais(rows); const alertas = alertasDe(rows).filter((a) => a.n > 0);
+  const f = useAdminRpc<any>('fin-visao', 'admin_financeiro', {}, fin); const [fUf, setFUf] = React.useState<string | null>(null); const [fPlano, setFPlano] = React.useState<string | null>(null); const [fSeg, setFSeg] = React.useState<string | null>(null);
+  const todas = q.data ?? []; const rows = todas.filter((l) => (!fUf || l.uf === fUf) && (!fPlano || l.plano === fPlano) && (!fSeg || (l.segmento ?? []).includes(fSeg))); const k = kpisComerciais(rows); const alertas = alertasDe(rows).filter((a) => a.n > 0);
   const serie = (fin ? (f.data?.series ?? []) : serieCadastros(rows, new Date())) as any[]; const vazio = rows.length === 0;
   return (
     <Pagina titulo="Visão geral" sub="Gestão da plataforma">
       <Estado carregando={q.isLoading} erro={q.error} onTentar={() => q.refetch()}>
+        {todas.length ? <Painel titulo="Filtros do painel" direita={fUf || fPlano || fSeg ? <BotaoMini titulo="Limpar" onPress={() => { setFUf(null); setFPlano(null); setFSeg(null); }} /> : undefined}>
+          {([['Estado', todas.map((l) => l.uf), fUf, setFUf], ['Plano', todas.map((l) => l.plano), fPlano, setFPlano], ['Segmento', todas.flatMap((l) => l.segmento ?? []), fSeg, setFSeg]] as const).map(([rot, xs, atual, set]) => (
+            <View key={rot} style={{ gap: 4 }}><Text style={{ color: t.muted, fontWeight: '700' }}>{rot}</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{[...new Set((xs as (string | null | undefined)[]).filter(Boolean) as string[])].sort().map((x) => <BotaoMini key={x} titulo={x} ativo={atual === x} onPress={() => (set as any)(atual === x ? null : x)} />)}</View></View>))}
+          <Text style={{ color: t.muted, fontSize: 12 }}>Os indicadores comerciais e os gráficos de clientes respondem aos filtros; os valores financeiros mostram a plataforma inteira.</Text>
+        </Painel> : null}
         <Text style={{ color: t.muted, fontWeight: '700' }}>Clientes</Text>
         <GradeAuto min={170}>
           <Kpi testID="kpi-total" rotulo="Empresas cadastradas" valor={String(k.total)} onPress={ir('/admin/empresas')} />
