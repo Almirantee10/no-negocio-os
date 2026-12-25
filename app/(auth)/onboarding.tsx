@@ -44,7 +44,7 @@ export default function Onboarding() {
       <Titulo>{pendente ? 'Bem-vindo ao NO NEGÓCIO O.S.!' : 'Vamos configurar sua empresa'}</Titulo>
       {pendente ? <Texto>Vamos configurar seu negócio para você começar a utilizar o sistema.</Texto> : null}
       <Texto muted>Leva 1 minuto. CNPJ é opcional: autônomos podem usar o CPF ou deixar em branco.</Texto>
-      <Campo rotulo="Nome da empresa ou do seu trabalho *" value={f.nome} onChangeText={set('nome')} erro={erros.nome} testID="nome" />
+      <Campo rotulo="Nome da empresa *" placeholder="Como sua empresa é conhecida" value={f.nome} onChangeText={set('nome')} erro={erros.nome} testID="nome" />
       <Campo rotulo="Nome do responsável *" value={f.responsavel} onChangeText={set('responsavel')} erro={erros.responsavel} testID="responsavel" />
       <Texto style={{ fontWeight: '800', fontSize: 18 }}>Qual é o seu tipo de negócio?</Texto>
       <Texto muted>{inicial ? 'Já deixamos marcado o que você escolheu no site. Pode alterar ou somar outros tipos.' : 'Escolha um ou mais.'} Você também pode mudar depois em Meu negócio.</Texto>
