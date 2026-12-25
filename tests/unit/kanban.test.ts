@@ -63,4 +63,10 @@ describe('colunas da assistência técnica (derivadas do andamento)', () => {
     expect(ordemColunas(true, true).map((c) => c.id)).toEqual(['abertas', 'em_diagnostico', 'aguardando_aprovacao', 'orcamento_aprovado', 'aguardando_pecas', 'em_atendimento', 'em_testes', 'pronto_retirada', 'devolvido_sem_reparo', 'finalizadas', 'canceladas']);
     expect(ordemColunas(false, false).map((c) => c.id)).not.toContain('em_testes'); expect(ordemColunas(false, true).map((c) => c.id)).toContain('em_testes');
   });
+  it('busca ignora acentos e maiúsculas e olha equipamento, marca, série e técnico', () => {
+    const f = { busca: '', prioridade: null, modalidade: null, tipo: null, atrasadas: false, minhas: false, periodo: 'tudo' as const };
+    const l: any[] = [{ id: '1', numero: 1, status: 'aberta', prioridade: 'normal', modalidade: 'x', previsto_em: null, tecnico_id: 't1', clientes: { nome: 'João Silva' }, equipamentos: { nome: 'Pulverizador', marca: 'Jacto', modelo: 'Uniport', serie: 'AB123' } }];
+    const ids = (busca: string) => filtrar(l, { ...f, busca }, 'u', Date.now(), (id) => (id === 't1' ? 'Maria Técnica' : null)).length;
+    expect(ids('joao')).toBe(1); expect(ids('JACTO')).toBe(1); expect(ids('ab12')).toBe(1); expect(ids('tecnica')).toBe(1); expect(ids('zzz')).toBe(0);
+  });
 });

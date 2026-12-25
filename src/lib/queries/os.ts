@@ -323,7 +323,7 @@ export function useKanban() {
     queryKey: ['os', 'kanban', empresa?.id], enabled: !!empresa,
     queryFn: async () => {
       const desde = new Date(Date.now() - 30 * 86400000).toISOString();
-      const { data, error } = await supabase.from('ordens_servico').select('id,numero,descricao,status,prioridade,modalidade,previsto_em,criado_em,tipo_id,tecnico_id,iniciado_em,encerrado_em,pausado_em,pausa_total_seg,horas_manual_seg,modo_horas,atualizado_em,tipo_negocio,clientes(nome),equipamentos(nome),tipos_atendimento(nome)')
+      const { data, error } = await supabase.from('ordens_servico').select('id,numero,descricao,status,prioridade,modalidade,previsto_em,criado_em,tipo_id,tecnico_id,iniciado_em,encerrado_em,pausado_em,pausa_total_seg,horas_manual_seg,modo_horas,atualizado_em,tipo_negocio,clientes(nome),equipamentos(nome,marca,modelo,serie),tipos_atendimento(nome)')
         .or(`status.not.in.(concluida,cancelada),atualizado_em.gte.${desde}`).order('numero', { ascending: false }).limit(400);
       if (error) throw error; const rows = (data ?? []) as any[];
       let tot: Record<string, number> = {};

@@ -48,17 +48,28 @@ import { useNomesEquipe } from '../../src/lib/queries/equipe';
 export default function PainelOs() {
   const t = useTheme(); const { session, empresa } = useSessao() as any; const mostraCobranca = empresaUsaHoraCorrida(tiposDaEmpresa(empresa)); const [modo, setModo] = usePreferencia<Modo>('os_visao', 'kanban'); const { modo: modoApp } = useModoApp(); const params = useLocalSearchParams<{ grupo?: string }>(); const grupo = typeof params.grupo === 'string' ? params.grupo : null; const [f, setF] = useState<FiltrosKanban>(() => ({ ...FILTROS0, atrasadas: grupo === 'atrasadas' })); const meu = modoApp === 'meu';
   const q = useKanban(); const tc = useTiposECategorias(); const L = useLayout();
-  const itensBase = useMemo(() => filtrar(q.data ?? [], { ...f, minhas: f.minhas || meu }, session?.user?.id), [q.data, f, meu, session?.user?.id]);
+  const nomeEq = useNomesEquipe(); const [ordem, setOrdem] = usePreferencia<string>('os_ordem', 'recentes');
+  const itensBase = useMemo(() => filtrar(q.data ?? [], { ...f, minhas: f.minhas || meu }, session?.user?.id, Date.now(), nomeEq), [q.data, f, meu, session?.user?.id, nomeEq]);
   const itens = useMemo(() => { const g = GRUPOS[grupo ?? '']; return g ? itensBase.filter((o) => g.ok(o.status)) : itensBase; }, [itensBase, grupo]);
   const modoVis: Modo = grupo ? 'lista' : modo; const [aba, setAba] = useState('todas'); const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine !== false));
   React.useEffect(() => { if (typeof window === 'undefined' || !window.addEventListener) return; const on = () => setOnline(true), off = () => setOnline(false); window.addEventListener('online', on); window.addEventListener('offline', off); return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); }; }, []);
   const contagem = useMemo(() => { const m: Record<string, number> = {}; for (const a of ABAS) m[a.id] = (q.data ?? []).filter((o) => a.ok(o.status)).length; return m; }, [q.data]);
   const abaAtual = ABAS.find((a) => a.id === aba) ?? ABAS[0]!; const usaAbas = modoVis === 'cartoes' || (modoVis === 'lista' && !grupo);
-  const itensVis = useMemo(() => (usaAbas ? itens.filter((o) => abaAtual.ok(o.status)) : itens), [itens, usaAbas, abaAtual]);
+  const itensVis = useMemo(() => {
+    const l = usaAbas ? itens.filter((o) => abaAtual.ok(o.status)) : itens; const PR: Record<string, number> = { urgente: 0, alta: 1, normal: 2, baixa: 3 };
+    const ts = (v?: string | null) => (v ? new Date(v).getTime() : Infinity);
+    const cmp: Record<string, (a: any, b: any) => number> = {
+      recentes: (a, b) => b.numero - a.numero, antigas: (a, b) => a.numero - b.numero,
+      atualizacao: (a, b) => ts(b.atualizado_em) - ts(a.atualizado_em) || 0,
+      prioridade: (a, b) => (PR[a.prioridade] ?? 2) - (PR[b.prioridade] ?? 2) || b.numero - a.numero,
+      agendamento: (a, b) => ts(a.previsto_em) - ts(b.previsto_em),
+      cliente: (a, b) => String(a.clientes?.nome ?? '').localeCompare(String(b.clientes?.nome ?? ''), 'pt-BR'),
+    };
+    return [...l].sort(cmp[ordem] ?? cmp.recentes!);
+  }, [itens, usaAbas, abaAtual, ordem]);
   const temFiltro = !!(f.busca || f.prioridade || f.modalidade || f.tipo || f.atrasadas || f.minhas || f.periodo !== 'tudo');
   const set = (p: Partial<FiltrosKanban>) => setF((x) => ({ ...x, ...p }));
   const porDia = useMemo(() => { const m = new Map<string, typeof itens>(); for (const o of itens.filter((x) => x.previsto_em && x.status !== 'cancelada')) { const d = new Date(o.previsto_em!).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }); m.set(d, [...(m.get(d) ?? []), o]); } return [...m.entries()]; }, [itens]);
-  const nomeEq = useNomesEquipe();
   const Linha = ({ o }: { o: (typeof itens)[number] }) => <CartaoOs o={o} tecnico={o.tecnico_id === session?.user?.id ? 'Você' : nomeEq(o.tecnico_id)} atrasada={atrasada(o.previsto_em, o.status)} onPress={() => router.push(`/os/${o.id}`)} />;
   const LinhaCompacta = ({ o }: { o: (typeof itens)[number] }) => { const c = corStatus(o.status); return (
     <Pressable testID={`os-linha-${o.numero}`} accessibilityRole="button" accessibilityLabel={`Abrir O.S. ${o.numero}`} onPress={() => router.push(`/os/${o.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border, paddingHorizontal: 12, paddingVertical: 10 }}>
@@ -99,7 +110,7 @@ export default function PainelOs() {
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {([['cartoes', 'Cartões'], ['lista', 'Lista'], ['kanban', 'Kanban'], ['calendario', 'Calendário']] as const).map(([id, r]) => <Chip key={id} rotulo={r} ativo={modo === id} onPress={() => void setModo(id)} />)}
       </View>
-      <Campo rotulo="Buscar por cliente ou número" value={f.busca} onChangeText={(v) => set({ busca: v })} testID="os-busca" />
+      <Campo rotulo="Buscar: nº, cliente, equipamento, marca, modelo, série, técnico…" value={f.busca} onChangeText={(v) => set({ busca: v })} testID="os-busca" />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
         <Chip rotulo="Minhas O.S." ativo={f.minhas || meu} onPress={() => { if (!meu) set({ minhas: !f.minhas }); }} />
         <Chip rotulo="Atrasadas" ativo={f.atrasadas} onPress={() => set({ atrasadas: !f.atrasadas })} />
@@ -107,10 +118,15 @@ export default function PainelOs() {
         {mostraCobranca ? <Chip rotulo="Valor fechado" ativo={f.modalidade === 'valor_fechado'} onPress={() => set({ modalidade: f.modalidade === 'valor_fechado' ? null : 'valor_fechado' })} /> : null}
         {([['hoje', 'Hoje'], ['7d', '7 dias'], ['30d', '30 dias']] as const).map(([id, r]) => <Chip key={id} rotulo={r} ativo={f.periodo === id} onPress={() => set({ periodo: f.periodo === id ? 'tudo' : id })} />)}
       </ScrollView>
+      {usaAbas ? <View style={{ flexDirection: 'row' }}><View style={{ flex: 1, maxWidth: 320 }}><Seletor rotulo="Ordenar por" opcoes={[{ id: 'recentes', rotulo: 'Mais recentes' }, { id: 'antigas', rotulo: 'Mais antigas' }, { id: 'atualizacao', rotulo: 'Última atualização' }, { id: 'prioridade', rotulo: 'Prioridade' }, { id: 'agendamento', rotulo: 'Data de agendamento' }, { id: 'cliente', rotulo: 'Nome do cliente' }]} valor={ordem} onChange={(v) => void setOrdem((v as string) || 'recentes')} testID="os-ordem" /></View></View> : null}
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <View style={{ flex: 1 }}><Seletor rotulo="Prioridade" opcoes={PRIO} valor={f.prioridade} onChange={(v) => set({ prioridade: (v as string) || null })} testID="filtro-prio" /></View>
         <View style={{ flex: 1 }}><Seletor rotulo="Tipo" opcoes={(tc.data?.tipos ?? []).map((x: any) => ({ id: x.id, rotulo: x.nome }))} valor={f.tipo} onChange={(v) => set({ tipo: (v as string) || null })} testID="filtro-tipo" /></View>
       </View>
+      {temFiltro ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }} testID="filtros-ativos">
+        {([[f.busca ? `Busca: ${f.busca}` : '', { busca: '' }], [f.prioridade ? `Prioridade: ${PRIO.find((x) => x.id === f.prioridade)?.rotulo ?? f.prioridade}` : '', { prioridade: null }], [f.tipo ? `Tipo: ${tc.data?.tipos?.find((x: any) => x.id === f.tipo)?.nome ?? ''}` : '', { tipo: null }], [f.modalidade ? ROTULO_MODALIDADE[f.modalidade] : '', { modalidade: null }], [f.atrasadas ? 'Atrasadas' : '', { atrasadas: false }], [f.minhas ? 'Minhas O.S.' : '', { minhas: false }], [f.periodo !== 'tudo' ? `Período: ${f.periodo}` : '', { periodo: 'tudo' }]] as [string, Partial<FiltrosKanban>][]).filter(([r]) => r).map(([r, p]) => <Chip key={r} rotulo={`${r} ✕`} ativo onPress={() => set(p)} />)}
+        <Pressable accessibilityRole="button" onPress={() => { setF({ ...FILTROS0 }); }}><Text style={{ color: t.muted, fontWeight: '700' }}>Limpar filtros</Text></Pressable>
+      </View> : null}
       {!online ? <View testID="aviso-offline" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 10, borderWidth: 1, borderColor: t.border, backgroundColor: t.card }}><Ionicons name="cloud-offline-outline" size={16} color={t.muted} /><Texto muted style={{ fontSize: 13, flex: 1 }}>Você está sem conexão. Mostrando os dados salvos neste aparelho{q.dataUpdatedAt ? ` (atualizados em ${new Date(q.dataUpdatedAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })})` : ''}.</Texto></View> : null}
       {usaAbas && q.data?.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} testID="os-abas">{ABAS.map((a) => { const ativo = a.id === abaAtual.id; return (
         <Pressable key={a.id} testID={`aba-${a.id}`} accessibilityRole="tab" accessibilityState={{ selected: ativo }} accessibilityLabel={`${a.rotulo}, ${contagem[a.id]}`} onPress={() => setAba(a.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 14, borderRadius: 999, backgroundColor: ativo ? t.primary : t.card, borderWidth: 1, borderColor: ativo ? t.primary : t.border }}>

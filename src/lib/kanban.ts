@@ -63,10 +63,11 @@ export function mensagemMover(r: ResultadoMover): { tipo: 'ok' | 'erro' | 'final
 }
 export type CartaoKanban = { id: string; status: string; tipo_negocio?: string | null; andamento?: AndamentoInterna | null; previsto_em: string | null; prioridade: string; modalidade: string; numero: number; clientes: { nome: string } | null };
 export type FiltrosKanban = { busca: string; prioridade: string | null; modalidade: string | null; tipo: string | null; atrasadas: boolean; minhas: boolean; periodo: 'tudo' | 'hoje' | '7d' | '30d' };
-export function filtrar<T extends CartaoKanban & { tipo_id?: string | null; tecnico_id?: string | null; criado_em?: string }>(l: T[], f: FiltrosKanban, uid: string | undefined, agora = Date.now()): T[] {
-  const b = f.busca.trim().toLowerCase(); const n = Number(b.replace('#', ''));
+export const norm = (v: unknown) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+export function filtrar<T extends CartaoKanban & { tipo_id?: string | null; tecnico_id?: string | null; criado_em?: string }>(l: T[], f: FiltrosKanban, uid: string | undefined, agora = Date.now(), nomeTec?: (id?: string | null) => string | null): T[] {
+  const b = norm(f.busca.trim()); const n = Number(b.replace('#', ''));
   const desde = f.periodo === 'hoje' ? agora - 86400000 : f.periodo === '7d' ? agora - 7 * 86400000 : f.periodo === '30d' ? agora - 30 * 86400000 : 0;
-  return l.filter((o) => (!b || (Number.isInteger(n) && b.replace('#', '') !== '' && o.numero === n) || (o.clientes?.nome ?? '').toLowerCase().includes(b))
+  return l.filter((o) => (!b || (Number.isInteger(n) && b.replace('#', '') !== '' && o.numero === n) || [(o as any).clientes?.nome, (o as any).equipamentos?.nome, (o as any).equipamentos?.marca, (o as any).equipamentos?.modelo, (o as any).equipamentos?.serie, (o as any).tipos_atendimento?.nome, (o as any).descricao, nomeTec?.(o.tecnico_id)].some((x) => norm(x).includes(b)))
     && (!f.prioridade || o.prioridade === f.prioridade) && (!f.modalidade || o.modalidade === f.modalidade) && (!f.tipo || o.tipo_id === f.tipo)
     && (!f.atrasadas || atrasada(o.previsto_em, o.status, agora)) && (!f.minhas || o.tecnico_id === uid) && (!desde || !o.criado_em || new Date(o.criado_em).getTime() >= desde));
 }
