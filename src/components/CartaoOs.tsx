@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Linking, Modal, Platform, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { useTheme } from '../lib/useTheme';
 import { corStatus } from '../lib/statusCor';
 import { ROTULO_STATUS, type StatusOs } from '../lib/os';
@@ -103,6 +104,7 @@ export function CartaoOs({ o, tecnico, atrasada, onPress }: { o: any; tecnico?: 
               { r: 'Visualizar detalhes', i: 'eye-outline', f: abrir },
               ...(podeEditar ? [{ r: 'Alterar responsável', i: 'people-outline', f: () => setTela('responsavel') }, { r: 'Alterar prioridade', i: 'flag-outline', f: () => setTela('prioridade') }] : []),
               ...(podeStatus ? [{ r: 'Alterar status', i: 'sync-outline', f: () => setTela('status') }] : []),
+              ...(pode('os.criar') ? [{ r: 'Duplicar O.S.', i: 'duplicate-outline', f: () => { setMenu0(false); router.push(`/os/nova?copiar=${o.id}` as any); } }] : []),
               { r: 'Visualizar O.S. (PDF)', i: 'document-outline', f: () => { setMenu0(false); void verPdf(); } },
               { r: 'Copiar número', i: 'copy-outline', f: () => { setMenu0(false); void copiar(); } },
               ...(podeCancelar ? [{ r: 'Cancelar O.S.', i: 'close-circle-outline', f: () => setTela('cancelar'), perigo: true }] : []),

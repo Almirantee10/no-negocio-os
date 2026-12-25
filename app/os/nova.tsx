@@ -27,9 +27,10 @@ let rascunho: Rasc | null = null;
 const PRIORIDADES = [{ id: 'baixa', n: 'Baixa' }, { id: 'normal', n: 'Normal' }, { id: 'alta', n: 'Alta' }, { id: 'urgente', n: 'Urgente' }];
 
 export default function NovaOs() {
-  const { cliente: pre } = useLocalSearchParams<{ cliente?: string }>();
+  const { cliente: pre0, copiar } = useLocalSearchParams<{ cliente?: string; copiar?: string }>();
+  const pre = pre0;
   const pr = useCliente(pre);
-  const r0 = pre ? null : rascunho;
+  const r0 = pre || copiar ? null : rascunho;
   const [cliente, setCliente] = useState<{ id: string; nome: string } | null>(r0?.cliente ?? null);
   const clienteAtual = cliente ?? (pr.data ? { id: pr.data.cliente.id, nome: pr.data.cliente.nome } : null);
   const [equip, setEquip] = useState<string | null>(r0?.equip ?? null); const [end, setEnd] = useState<string | null>(r0?.end ?? null);
@@ -38,6 +39,19 @@ export default function NovaOs() {
   const [descricao, setDescricao] = useState(r0?.descricao ?? ''); const [defeito, setDefeito] = useState(r0?.defeito ?? ''); const [erroCliente, setErroCliente] = useState<string | null>(null); const [erroDesc, setErroDesc] = useState<string | null>(null); const [erro, setErro] = useState<string | null>(null);
   const tc = useTiposECategorias(); const { criar } = useOsMutations();
   const { session, pode, empresa } = useSessao(); const eq = useEquipe(); const [tecnico, setTecnico] = useState<string | null>(null);
+  const [avisoCopia, setAvisoCopia] = useState<string | null>(null);
+  // Duplicar O.S.: copia só cliente e dados de abertura (equipamento, endereço, tipo, prioridade, modalidade, relato). Itens, serviço, diagnóstico, assinaturas, pagamentos e horas NÃO são copiados.
+  React.useEffect(() => {
+    if (!copiar) return; let vivo = true;
+    void (async () => {
+      const { data, error } = await supabase.from('ordens_servico').select('cliente_id,equipamento_id,endereco_id,tipo_id,prioridade,modalidade,descricao,numero,clientes(id,nome)').eq('id', copiar).maybeSingle();
+      if (!vivo) return; if (error || !data) { setAvisoCopia('Não foi possível carregar os dados da O.S. original. Preencha a nova O.S. normalmente.'); return; }
+      const d: any = data; if (d.clientes) setCliente({ id: d.clientes.id, nome: d.clientes.nome });
+      setEquip(d.equipamento_id ?? null); setEnd(d.endereco_id ?? null); setTipo(d.tipo_id ?? null); setPrio(d.prioridade ?? 'normal'); setModalidade(d.modalidade ?? 'valor_fechado'); setDescricao(d.descricao ?? '');
+      setAvisoCopia(`Dados de abertura copiados da O.S. ${String(d.numero).padStart(6, '0')}. Confira antes de salvar: itens, serviço e valores não foram copiados.`);
+    })();
+    return () => { vivo = false; };
+  }, [copiar]);
   const profissionais = (eq.data ?? []).filter((m) => m.ativo && m.atende); const euId = session?.user.id ?? null;
   const tecnicoAtual = tecnico ?? (profissionais.length <= 1 ? euId : euId); // sozinho: ele mesmo; com equipe: padrão = eu, editável
   const podeEscolher = pode('os.ver_todas') && profissionais.length > 1;
@@ -131,6 +145,7 @@ export default function NovaOs() {
   return (
     <Tela colunas>
       <Cabecalho titulo="Nova O.S." />
+      {avisoCopia ? <Texto muted testID="aviso-copia">{avisoCopia}</Texto> : null}
       <Secao titulo="Atendimento" />
       <CampoCliente valor={clienteAtual} onChange={(c) => { setCliente(c); setEquip(null); setEnd(null); setErroCliente(null); setEqCat(null); setEqTipo(null); setEqMarca(null); setEqModelo(null); setEqAc([]); setHistEq(false); }} />
       {erroCliente ? <Erro mensagem={erroCliente} /> : null}
