@@ -12,6 +12,8 @@ import { Carregando } from '../ui';
 export const MENU_ADMIN: { id: string; rotulo: string; rota: string; icone: any; chave?: string }[] = [
   { id: 'visao', rotulo: 'Visão geral', rota: '/admin', icone: 'grid-outline', chave: 'empresas.ver' },
   { id: 'empresas', rotulo: 'Empresas cadastradas', rota: '/admin/empresas', icone: 'business-outline', chave: 'empresas.ver' },
+  { id: 'mapa', rotulo: 'Mapa de clientes', rota: '/admin/mapa', icone: 'map-outline', chave: 'empresas.ver' },
+  { id: 'usoos', rotulo: 'Uso das O.S.', rota: '/admin/uso-os', icone: 'document-text-outline', chave: 'empresas.ver' },
   { id: 'testes', rotulo: 'Clientes em teste', rota: '/admin/testes', icone: 'timer-outline', chave: 'empresas.ver' },
   { id: 'assinantes', rotulo: 'Assinantes ativos', rota: '/admin/assinaturas?preset=ativos', icone: 'card-outline', chave: 'empresas.ver' },
   { id: 'vencidas', rotulo: 'Assinaturas vencidas', rota: '/admin/assinaturas?preset=vencidas', icone: 'alert-circle-outline', chave: 'empresas.ver' },
