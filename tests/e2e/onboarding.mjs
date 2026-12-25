@@ -13,7 +13,7 @@ try {
   await page.getByTestId('tipo-urbano').click(); await page.getByTestId('tipo-interna').click();
   await page.getByRole('button', { name: 'Concluir e começar' }).click();
   check(await page.getByText('Informe o nome da empresa').isVisible(), 'onboarding valida nome');
-  await page.getByLabel('Nome da empresa ou do seu trabalho *').fill('E2E Frio Bom');
+  await page.getByLabel('Nome da empresa *').fill('E2E Frio Bom');
   await page.getByLabel('Nome do responsável *').fill('Carlos E2E');
   await page.getByText('Elétrica', { exact: true }).click();
   await page.getByLabel('CPF ou CNPJ (opcional)').fill('123');
