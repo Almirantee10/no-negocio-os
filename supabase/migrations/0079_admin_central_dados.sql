@@ -69,7 +69,7 @@ begin
   if p_status not in ('aberto','em_andamento','resolvido') then raise exception 'status inválido'; end if;
   update public.suporte_chamados set status = p_status where id = p_id returning empresa_id into v_emp;
   if v_emp is null then raise exception 'chamado não encontrado'; end if;
-  perform public.admin_log(v_emp, 'chamado_status', 'Chamado de suporte marcado como ' || p_status, jsonb_build_object('chamado', p_id, 'status', p_status));
+  perform core.admin_log(v_emp, 'chamado_status', 'Chamado de suporte marcado como ' || p_status, jsonb_build_object('chamado', p_id, 'status', p_status));
 end $$;
 
 create or replace function public.admin_saude() returns jsonb language plpgsql stable security definer set search_path = '' as $$

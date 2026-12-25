@@ -54,6 +54,14 @@ export default function VisaoGeral() {
               <Kpi rotulo="Previsão (próx. 30 dias)" valor={formatBRL(f.data?.previsao_30d ?? 0)} onPress={ir('/admin/financeiro')} />
             </GradeAuto>
           </Estado></> : null}
+        {todas.length ? <Painel titulo="Comparação de períodos (cadastros de empresas)">
+          <GradeAuto min={200}>{(() => {
+            const n = new Date(); const ini = (d: Date) => new Date(d.getFullYear(), d.getMonth(), 1).getTime(); const m0 = ini(n); const m1 = ini(new Date(n.getFullYear(), n.getMonth() - 1, 1));
+            const c = (de: number, ate: number) => rows.filter((l) => { const x = new Date(l.criado_em).getTime(); return x >= de && x < ate; }).length;
+            const a1 = c(m0, Infinity), a0 = c(m1, m0); const d30 = Date.now() - 30 * 86400000, d60 = Date.now() - 60 * 86400000; const b1 = c(d30, Infinity), b0 = c(d60, d30);
+            const v = (x: number, y: number) => (y ? `${x >= y ? '+' : ''}${Math.round(((x - y) / y) * 100)}% vs. período anterior (${y})` : `período anterior: ${y}`);
+            return [<Kpi key="m" rotulo="Novas empresas neste mês" valor={String(a1)} sub={v(a1, a0)} tom={a1 >= a0 ? 'ok' : 'aviso'} />, <Kpi key="d" rotulo="Novas empresas nos últimos 30 dias" valor={String(b1)} sub={v(b1, b0)} tom={b1 >= b0 ? 'ok' : 'aviso'} />];
+          })()}</GradeAuto></Painel> : null}
         {vazio ? null : (
           <GradeAuto min={360}>
             <Painel titulo="Evolução de empresas cadastradas">{serie.length && (!fin || f.data) ? <Evolucao dados={serie.map((s) => ({ rotulo: MES[Number(String(s.mes).slice(5)) - 1], valor: s.acumulado }))} /> : <Text style={{ color: t.muted }}>{fin ? 'Carregando…' : 'Disponível para perfis com acesso financeiro.'}</Text>}</Painel>

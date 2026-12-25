@@ -3,8 +3,8 @@ import { supabase } from '../supabase';
 import { useSessao } from './sessao';
 import type { Linha } from '../admin';
 
-export type PermAdmin = { papel: 'super' | 'comercial' | 'financeiro' | 'suporte'; nome?: string | null; chaves: string[] } | null;
-export const PAPEIS: Record<string, string> = { super: 'Administrador geral', comercial: 'Comercial', financeiro: 'Financeiro', suporte: 'Suporte' };
+export type PermAdmin = { papel: 'super' | 'comercial' | 'financeiro' | 'suporte' | 'analista' | 'tecnico'; nome?: string | null; chaves: string[] } | null;
+export const PAPEIS: Record<string, string> = { super: 'Administrador geral', comercial: 'Comercial', financeiro: 'Financeiro', suporte: 'Suporte', analista: 'Analista de dados', tecnico: 'Administrador técnico' };
 
 export async function rpcAdmin<T = any>(fn: string, args?: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.rpc(fn, args as any);

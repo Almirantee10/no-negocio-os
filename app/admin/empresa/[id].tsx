@@ -92,9 +92,11 @@ function FormAcao({ acao, l, onFechar, onOk }: { acao: Acao; l: Linha; onFechar:
   const [prox, setProx] = useState(l.proximo_contato ?? ''); const [etapa, setEtapa] = useState<string>(l.etapa ?? ''); const [resp, setResp] = useState(l.responsavel_comercial ?? ''); const [interesse, setInteresse] = useState(l.interesse ?? ''); const [dific, setDific] = useState(l.dificuldades ?? '');
   const [mnc, setMnc] = useState(l.motivo_nao_contratacao ?? ''); const [mc, setMc] = useState(l.motivo_cancelamento ?? '');
   const [c, setC] = useState({ nome: l.nome, proprietario: l.proprietario ?? '', nome_fantasia: l.nome_fantasia ?? '', razao_social: l.razao_social ?? '', doc: l.doc ?? '', telefone: l.telefone ?? '', whatsapp: l.whatsapp ?? '', cidade: l.cidade ?? '', uf: l.uf ?? '', origem: l.origem ?? '' });
+  const [conf, setConf] = useState(''); const sensivel = acao === 'bloquear' || acao === 'cancelar';
   const periodoOk = acao === 'liberar' || acao === 'cortesia'; const usaDias = acao === 'prorrogar' || acao === 'dias_extras';
   const enviar = async () => {
     setErro('');
+    if (sensivel && conf.trim().toUpperCase() !== 'CONFIRMAR') return setErro('Ação sensível: digite CONFIRMAR para prosseguir.');
     try {
       if (['liberar', 'cortesia', 'prorrogar', 'dias_extras', 'bloquear', 'reativar', 'cancelar'].includes(acao)) {
         const ate = periodoOk ? (data ? dataParaFim(data) : validadeEm(dias)) : null; if (periodoOk && data && !ate) throw new Error('Data inválida. Use AAAA-MM-DD.');
@@ -118,6 +120,7 @@ function FormAcao({ acao, l, onFechar, onOk }: { acao: Acao; l: Linha; onFechar:
       {usaDias ? <><Text style={{ color: t.muted, fontSize: 13 }}>Quantidade de dias</Text><Opcoes opcoes={PERIODOS_RAPIDOS.filter((p) => p.dias != null).map((p) => ({ id: String(p.dias), rotulo: p.rotulo }))} valor={String(dias)} onChange={(v) => setDias(Number(v))} /></> : null}
       {acao === 'desconto' ? <Caixa rotulo="Desconto (%)" valor={pct} onChange={setPct} teclado="decimal-pad" testID="f-pct" /> : null}
       {acao === 'cancelar' ? <Text style={{ color: t.muted }}>O cliente mantém o acesso até o fim do período já pago. A cobrança recorrente é cancelada.</Text> : null}
+      {sensivel ? <Caixa rotulo="Confirmação extra: digite CONFIRMAR" valor={conf} onChange={setConf} testID="f-conf-extra" /> : null}
       {['liberar', 'cortesia', 'prorrogar', 'dias_extras', 'bloquear', 'reativar', 'cancelar', 'desconto'].includes(acao) ? <Caixa rotulo="Motivo (obrigatório)" valor={motivo} onChange={setMotivo} multiline testID="f-motivo" /> : null}
       {acao === 'editar' ? <>{campo('nome', 'Empresa')}{campo('proprietario', 'Proprietário')}{campo('nome_fantasia', 'Nome fantasia')}{campo('razao_social', 'Razão social')}{campo('doc', 'CPF/CNPJ')}{campo('telefone', 'Telefone')}{campo('whatsapp', 'WhatsApp')}{campo('cidade', 'Cidade')}{campo('uf', 'UF')}{campo('origem', 'Origem do cadastro')}</> : null}
       {acao === 'contato' || acao === 'observacao' ? <Caixa rotulo={acao === 'contato' ? 'O que foi conversado' : 'Observação'} valor={texto} onChange={setTexto} multiline testID="f-texto" /> : null}

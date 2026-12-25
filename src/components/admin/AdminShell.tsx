@@ -6,6 +6,7 @@ import { router, usePathname } from 'expo-router';
 import { useTheme } from '../../lib/useTheme';
 import { useLayout } from '../../lib/useLayout';
 import { useSessao } from '../../lib/queries/sessao';
+import { DesafioMfa, useNivelMfa, useRecarregarMfa } from './Mfa';
 import { PAPEIS, pode, useAdminPerm } from '../../lib/queries/admin';
 import { Carregando } from '../ui';
 
@@ -34,6 +35,8 @@ export const MENU_ADMIN: { id: string; rotulo: string; rota: string; icone: any;
   { id: 'relatorios', rotulo: 'Relatórios', rota: '/admin/relatorios', icone: 'document-text-outline', chave: 'relatorios.ver' },
   { id: 'administradores', rotulo: 'Administradores', rota: '/admin/administradores', icone: 'shield-checkmark-outline', chave: 'admins.gerenciar' },
   { id: 'historico', rotulo: 'Histórico de atividades', rota: '/admin/historico', icone: 'time-outline', chave: 'historico.ver' },
+  { id: 'assistido', rotulo: 'Acesso assistido', rota: '/admin/acesso-assistido', icone: 'eye-outline', chave: 'suporte' },
+  { id: 'mfa', rotulo: 'Segurança (2 etapas)', rota: '/admin/seguranca-mfa', icone: 'key-outline' },
   { id: 'config', rotulo: 'Configurações', rota: '/admin/configuracoes', icone: 'settings-outline', chave: 'empresas.ver' },
 ];
 const FUNDO = MENU.fundo, FUNDO_SEL = MENU.sel, TEXTO = MENU.texto, SUAVE = MENU.suave, VERDE = MENU.verde;
@@ -44,7 +47,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const [recolhido, setRecolhido] = useState<boolean>(() => { try { return (globalThis as any).localStorage?.getItem('admin_menu_recolhido') === '1'; } catch { return false; } });
   const [aberto, setAberto] = useState(false);
   const alterna = () => { const v = !recolhido; setRecolhido(v); try { (globalThis as any).localStorage?.setItem('admin_menu_recolhido', v ? '1' : '0'); } catch { /* sem armazenamento */ } };
-  if (perm.isLoading) return <Carregando />;
+  const mfa = useNivelMfa(); const recarregar = useRecarregarMfa();
+  if (perm.isLoading || mfa.isLoading) return <Carregando />;
+  if (mfa.data && mfa.data.proximo === 'aal2' && mfa.data.atual !== 'aal2' && mfa.data.fatores[0]) return <DesafioMfa fatorId={mfa.data.fatores[0].id} onOk={recarregar} />;
   if (!perm.data) return (
     <View style={{ flex: 1, backgroundColor: t.bg, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}>
       <Ionicons name="lock-closed-outline" size={40} color={t.muted} />
