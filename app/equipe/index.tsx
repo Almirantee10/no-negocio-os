@@ -13,6 +13,8 @@ import { Seletor } from '../../src/components/Seletor';
 import { useClientes } from '../../src/lib/queries/clientes';
 import { useTiposECategorias } from '../../src/lib/queries/os';
 import { Botao, Cabecalho, Campo, Cartao, Carregando, Chip, Erro, Sucesso, Tela, Texto, Titulo } from '../../src/components/ui';
+import { EsqueletoCartoesOs, EstadoLista } from '../../src/components/EstadosOs';
+import { AbasContador, BotaoCartao, CartaoPadrao, Pilula, casa } from '../../src/components/ListaPadrao';
 import { SeletorPerfil, SeletorPermissoes } from '../../src/components/SeletorPermissoes';
 import { perfilDe, validaCriacao, type Perfil } from '../../src/lib/perfis';
 
@@ -117,6 +119,8 @@ export default function MinhaEquipe() {
   const [per, setPer] = useState('mes'); const { ini, fim } = intervalo(per); const [fCliente, setFCliente] = useState<string | null>(null); const [fTipo, setFTipo] = useState<string | null>(null); const [fTec, setFTec] = useState<string | null>(null);
   const prod = useProdutividade(ini, fim, true, fCliente, fTipo); const cls = useClientes(''); const tc = useTiposECategorias(); const ativ = useAtividades(fTec, true);
   const [conv, setConv] = useState(false); const [edit, setEdit] = useState<string | null>(null); const [ok, setOk] = useState<string | null>(null); const [erro, setErro] = useState<string | null>(null);
+  const [abaEq, setAbaEq] = useState('todos'); const [buscaEq, setBuscaEq] = useState('');
+  const membrosVis = (eq.data ?? []).filter((m) => (abaEq === 'todos' || (abaEq === 'ativos' ? m.ativo : !m.ativo)) && (!buscaEq.trim() || casa(buscaEq, [m.nome, m.login, m.cargo, m.email, m.especialidade])));
   if (!pode('equipe.gerenciar')) return <Tela><Cabecalho titulo="Minha equipe" /><Erro mensagem="Você não tem permissão para gerenciar a equipe." /></Tela>;
   const v = vg.data; const restantes = v?.restantes ?? 0;
   async function alternar(m: Membro) {
@@ -135,21 +139,20 @@ export default function MinhaEquipe() {
       </Cartao>
       {ok ? <Sucesso mensagem={ok} /> : null}{erro ? <Erro mensagem={erro} /> : null}
       {restantes > 0 ? (conv ? <CriarUsuario vagas={restantes} usados={v?.usados ?? 0} limite={v?.limite ?? 0} onFeito={(m) => { setOk(m); setConv(false); }} onCancelar={() => setConv(false)} /> : <Botao titulo="+ Criar usuário" onPress={() => { setConv(true); setOk(null); }} testID="criar-usuario" />) : null}
-      {eq.isLoading ? <Carregando /> : eq.error ? <Erro mensagem="Não foi possível carregar a equipe." onTentar={() => eq.refetch()} /> : (eq.data ?? []).map((m) => (
-        <Cartao key={m.user_id} testID={`membro-${m.nome}`} style={{ borderLeftWidth: 5, borderLeftColor: m.ativo ? '#16A34A' : '#9CA3AF' }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: '#2563EB' + (t.bg === '#FFFFFF' ? '1A' : '33'), alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#2563EB', fontWeight: '800', fontSize: 17 }}>{(m.nome ?? '?').trim().charAt(0).toUpperCase()}</Text></View>
-            <Text style={{ color: t.fg, fontWeight: '800', fontSize: 16, flex: 1 }}>{m.nome}{m.eu ? ' (você)' : ''}</Text>
-            <View style={{ backgroundColor: (m.ativo ? '#16A34A' : '#6B7280') + '1F', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}><Text style={{ color: m.ativo ? '#16A34A' : '#6B7280', fontWeight: '700', fontSize: 12 }}>{m.ativo ? 'Ativo' : 'Inativo'}</Text></View>
-          </View>
-          <Texto muted>{m.papel === 'gestor' && m.atende ? 'Administrador e técnico' : ROTULO_PAPEL[m.papel]}{m.cargo ? ` · ${m.cargo}` : ''}{m.especialidade ? ` · ${m.especialidade}` : ''} · {m.ativo ? 'Ativo' : 'Inativo'}</Texto>
-          {m.login ? <Texto muted>Login: {m.login}{m.whatsapp ? ` · ${m.whatsapp}` : ''}</Texto> : m.email ? <Texto muted>{m.email}{m.whatsapp ? ` · ${m.whatsapp}` : ''}</Texto> : null}
-          {m.ultimo_acesso ? <Texto muted>Último acesso: {new Date(m.ultimo_acesso).toLocaleString('pt-BR')}</Texto> : <Texto muted>Último acesso: ainda não entrou</Texto>}
-          {edit === m.user_id ? <EditarMembro m={m} onFim={(msg) => { setEdit(null); if (msg) setOk(msg); }} /> : <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Botao titulo="Editar" variante="secundario" onPress={() => { setEdit(m.user_id); setOk(null); }} style={{ flex: 1, minHeight: 44 }} testID={`editar-${m.nome}`} />
-            {m.papel !== 'proprietario' ? <Botao titulo={m.ativo ? 'Desativar' : 'Reativar'} variante="secundario" onPress={() => alternar(m)} style={{ flex: 1, minHeight: 44 }} testID={`ativo-${m.nome}`} /> : null}
-          </View>}
-        </Cartao>))}
+      {!eq.isLoading && (eq.data ?? []).length > 1 ? <>
+        <AbasContador abas={[{ id: 'todos', rotulo: 'Todos', n: (eq.data ?? []).length }, { id: 'ativos', rotulo: 'Ativos', n: (eq.data ?? []).filter((m) => m.ativo).length }, { id: 'inativos', rotulo: 'Inativos', n: (eq.data ?? []).filter((m) => !m.ativo).length }]} ativa={abaEq} onChange={setAbaEq} />
+        <Campo rotulo="Buscar: nome, login, cargo ou e-mail" value={buscaEq} onChangeText={setBuscaEq} testID="equipe-busca" />
+      </> : null}
+      {eq.isLoading ? <EsqueletoCartoesOs quantidade={2} /> : eq.error && !eq.data ? <EstadoLista testID="equipe-erro" icone="alert-circle-outline" titulo="Não foi possível carregar as informações." texto="Tente novamente em instantes." acao="Tentar novamente" onAcao={() => eq.refetch()} /> :
+        !membrosVis.length ? <EstadoLista testID="equipe-sem-resultado" icone="search-outline" titulo="Nenhum resultado encontrado" texto="Tente alterar sua pesquisa ou a aba selecionada." acao="Limpar filtros" onAcao={() => { setBuscaEq(''); setAbaEq('todos'); }} /> : membrosVis.map((m) => (
+        <CartaoPadrao key={m.user_id} testID={`membro-${m.nome}`}
+          topoEsq={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: t.border, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: t.fg, fontWeight: '800', fontSize: 13 }}>{String(m.nome ?? '?').trim().split(/\s+/).slice(0, 2).map((x: string) => x[0]!.toUpperCase()).join('')}</Text></View><Pilula rotulo={m.ativo ? 'Ativo' : 'Inativo'} cor={m.ativo ? '#15803D' : '#6B7280'} fundo={m.ativo ? '#16A34A1F' : '#6B72801F'} /></View>}
+          titulo={`${m.nome}${m.eu ? ' (você)' : ''}`}
+          campos={[{ rotulo: 'Função / perfil', valor: `${m.papel === 'gestor' && m.atende ? 'Administrador e técnico' : ROTULO_PAPEL[m.papel]}${m.cargo ? ` · ${m.cargo}` : ''}` }, { rotulo: 'Especialidade', valor: m.especialidade }, { rotulo: m.login ? 'Login' : 'E-mail', valor: m.login ?? m.email }, { rotulo: 'WhatsApp', valor: m.whatsapp }, { rotulo: 'Último acesso', valor: m.ultimo_acesso ? new Date(m.ultimo_acesso).toLocaleString('pt-BR') : 'ainda não entrou' }]}
+          rodapeEsq={edit === m.user_id ? undefined : <BotaoCartao principal testID={`editar-${m.nome}`} rotulo="Editar" icone="create-outline" onPress={() => { setEdit(m.user_id); setOk(null); }} />}
+          rodapeDir={edit !== m.user_id && m.papel !== 'proprietario' ? <BotaoCartao testID={`ativo-${m.nome}`} rotulo={m.ativo ? 'Desativar' : 'Reativar'} icone={m.ativo ? 'pause-circle-outline' : 'play-circle-outline'} onPress={() => alternar(m)} /> : undefined}>
+          {edit === m.user_id ? <EditarMembro m={m} onFim={(msg) => { setEdit(null); if (msg) setOk(msg); }} /> : null}
+        </CartaoPadrao>))}
       <LimiteDesconto />
       <Texto style={{ fontWeight: '800', fontSize: 18 }}>Produtividade</Texto>
       <Texto muted>O administrador entra na comparação com os mesmos critérios dos demais.</Texto>

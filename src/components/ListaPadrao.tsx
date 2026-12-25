@@ -35,7 +35,7 @@ export function AbasContador({ abas, ativa, onChange }: { abas: { id: string; ro
 }
 
 // Cartão padrão: topo (identificação + data + ⋮), centro (título e campos) e rodapé (ação principal + secundária).
-export function CartaoPadrao({ testID, topoEsq, topoDir, menu, titulo, campos, rodapeEsq, rodapeDir, onPress }: { testID?: string; topoEsq?: React.ReactNode; topoDir?: React.ReactNode; menu?: React.ReactNode; titulo: string; campos?: { rotulo: string; valor?: string | null }[]; rodapeEsq?: React.ReactNode; rodapeDir?: React.ReactNode; onPress?: () => void }) {
+export function CartaoPadrao({ testID, topoEsq, topoDir, menu, titulo, campos, rodapeEsq, rodapeDir, onPress, children }: { children?: React.ReactNode; testID?: string; topoEsq?: React.ReactNode; topoDir?: React.ReactNode; menu?: React.ReactNode; titulo: string; campos?: { rotulo: string; valor?: string | null }[]; rodapeEsq?: React.ReactNode; rodapeDir?: React.ReactNode; onPress?: () => void }) {
   const t = useTheme(); const cs = (campos ?? []).filter((c) => c.valor);
   return (
     <Pressable testID={testID} accessibilityRole="button" onPress={onPress} style={({ pressed }: any) => ({ backgroundColor: t.card, borderRadius: 16, borderWidth: 1, borderColor: t.border, padding: 14, gap: 12, opacity: pressed ? 0.95 : 1 })}>
@@ -44,6 +44,7 @@ export function CartaoPadrao({ testID, topoEsq, topoDir, menu, titulo, campos, r
         <View style={{ height: 1, backgroundColor: t.border }} /></> : null}
       <Text style={{ color: t.fg, fontSize: 18, fontWeight: '800' }}>{titulo}</Text>
       {cs.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 10 }}>{cs.map((c) => <View key={c.rotulo} style={{ minWidth: '45%', flexGrow: 1, flexBasis: '45%', gap: 2 }}><Text style={{ color: t.muted, fontSize: 12 }}>{c.rotulo}</Text><Text style={{ color: t.fg, fontSize: 15, fontWeight: '700' }}>{c.valor}</Text></View>)}</View> : null}
+      {children}
       {rodapeEsq || rodapeDir ? <><View style={{ height: 1, backgroundColor: t.border }} /><View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>{rodapeEsq}{rodapeDir}</View></> : null}
     </Pressable>
   );

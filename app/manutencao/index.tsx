@@ -5,7 +5,10 @@ import React, { useState } from 'react';
 import { Linking, View } from 'react-native';
 import { router } from 'expo-router';
 import { Seletor } from '../../src/components/Seletor';
-import { Botao, Cabecalho, Campo, Cartao, Carregando, Chip, Erro, EstadoVazio, Sucesso, Tela, Texto, Titulo } from '../../src/components/ui';
+import { Botao, Cabecalho, Campo, Cartao, Erro, Sucesso, Tela, Texto, Titulo } from '../../src/components/ui';
+import { MenuAcoes } from '../../src/components/MenuAcoes';
+import { EsqueletoCartoesOs, EstadoLista } from '../../src/components/EstadosOs';
+import { AbasContador, BotaoCartao, BotaoMais, CartaoPadrao, Pilula, casa, useLimite } from '../../src/components/ListaPadrao';
 import { useClientes } from '../../src/lib/queries/clientes';
 import { useEquipamentosDoCliente, usePreventivaMut, usePreventivas } from '../../src/lib/queries/preventiva';
 import { useSessao } from '../../src/lib/queries/sessao';
@@ -27,7 +30,10 @@ export default function Manutencao() {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(prox)) return setErro('Próxima data no formato AAAA-MM-DD.');
     try { await m.criar.mutateAsync({ cliente_id: cli, equipamento_id: eqp, descricao: desc.trim(), intervalo_meses: n, proxima_em: prox }); setOk('Plano salvo.'); setNovo(false); setCli(null); setEqp(null); setDesc(''); setProx(''); } catch (e: any) { setErro(e.message); }
   }
-  const lista = (q.data ?? []).map((p) => ({ p, s: situacaoPrev(p.proxima_em), d: diasAte(p.proxima_em) })).filter((x) => f === 'todas' || x.s === f);
+  const [busca, setBusca] = useState(''); const [ordem, setOrdem] = useState('proxima');
+  const todos = (q.data ?? []).map((p) => ({ p, s: situacaoPrev(p.proxima_em), d: diasAte(p.proxima_em) }));
+  const lista = todos.filter((x) => (f === 'todas' || x.s === f) && (!busca.trim() || casa(busca, [x.p.descricao, x.p.clientes?.nome, x.p.equipamentos?.nome]))).sort((a, b) => ordem === 'cliente' ? String(a.p.clientes?.nome ?? '').localeCompare(String(b.p.clientes?.nome ?? ''), 'pt-BR') : a.d - b.d);
+  const { limite, mais } = useLimite([f, busca, ordem]);
   return (
     <Tela>
       <Cabecalho titulo="Manutenção preventiva" />
@@ -43,8 +49,12 @@ export default function Manutencao() {
         <Botao titulo="Salvar plano" onPress={salvar} carregando={m.criar.isPending} testID="prev-salvar" />
         <Botao titulo="Cancelar" variante="secundario" onPress={() => setNovo(false)} />
       </Cartao> : <Botao titulo="+ Novo plano" onPress={() => { setNovo(true); setOk(null); }} testID="prev-novo" />) : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{([['todas', 'Todas'], ['atrasada', 'Atrasadas'], ['proxima', 'Próximas'], ['em_dia', 'Em dia']] as const).map(([id, n]) => <Chip key={id} rotulo={n} ativo={f === id} onPress={() => setF(id)} />)}</View>
-      {q.isLoading ? <Carregando /> : q.error ? <Erro mensagem="Não foi possível carregar os planos." onTentar={() => q.refetch()} /> : !lista.length ? <EstadoVazio titulo="Nenhum plano" texto="Cadastre revisões periódicas para não perder clientes." /> :
+      {!q.isLoading && todos.length ? <>
+        <AbasContador abas={([['todas', 'Todas'], ['atrasada', 'Atrasadas'], ['proxima', 'Próximas'], ['em_dia', 'Em dia']] as const).map(([id, rotulo]) => ({ id, rotulo, n: todos.filter((x) => id === 'todas' || x.s === id).length }))} ativa={f} onChange={(v) => setF(v as any)} />
+        <Campo rotulo="Buscar: plano, cliente ou equipamento" value={busca} onChangeText={setBusca} testID="prev-busca" />
+        <View style={{ maxWidth: 260 }}><Seletor rotulo="Ordenar por" opcoes={[{ id: 'proxima', rotulo: 'Próxima visita' }, { id: 'cliente', rotulo: 'Nome do cliente' }]} valor={ordem} onChange={(v) => setOrdem((v as string) || 'proxima')} testID="prev-ordem" /></View>
+      </> : null}
+      {q.isLoading ? <EsqueletoCartoesOs /> : q.error && !q.data ? <EstadoLista testID="prev-erro" icone="alert-circle-outline" titulo="Não foi possível carregar as informações." texto="Tente novamente em instantes." acao="Tentar novamente" onAcao={() => q.refetch()} /> : !todos.length ? <EstadoLista testID="prev-vazio" icone="build-outline" titulo="Nenhum plano de manutenção" texto="Cadastre revisões periódicas para não perder clientes." /> : !lista.length ? <EstadoLista testID="prev-sem-resultado" icone="search-outline" titulo="Nenhum resultado encontrado" texto="Tente alterar sua pesquisa ou escolher outra aba." acao="Limpar filtros" onAcao={() => { setBusca(''); setF('todas'); }} /> :
         L.desktop ? <Tabela testID="tabela-manutencao" linhas={lista.map((x) => ({ ...x, id: x.p.id }))} onAbrir={(x: any) => router.push(`/clientes/${x.p.cliente_id}`)} rotuloAbrir="Ver cliente" ordemInicial={{ coluna: 'proxima' }}
           painel={(x: any) => (<>
             <Texto style={{ fontWeight: '800', fontSize: 18 }}>{x.p.descricao}</Texto>
@@ -60,17 +70,17 @@ export default function Manutencao() {
           { id: 'proxima', titulo: 'Próxima', flex: 1, render: (x: any) => dBR(x.p.proxima_em), valor: (x: any) => x.p.proxima_em },
           { id: 'situacao', titulo: 'Situação', flex: 1, render: (x: any) => ROT[x.s as keyof typeof ROT], valor: (x: any) => x.d },
         ]} /> :
-        lista.map(({ p, s, d }) => (
-          <Cartao key={p.id}>
-            <Texto style={{ fontWeight: '700' }} testID={`prev-${p.descricao}`}>{p.descricao}</Texto>
-            <Texto muted>{p.clientes?.nome ?? '—'}{p.equipamentos?.nome ? ` · ${p.equipamentos.nome}` : ''} · a cada {p.intervalo_meses} mês(es)</Texto>
-            <Texto style={{ fontWeight: '800', color: s === 'atrasada' ? '#d33' : undefined }}>{ROT[s]} · {dBR(p.proxima_em)}{s === 'atrasada' ? ` (${-d} dia(s))` : d >= 0 ? ` (em ${d} dia(s))` : ''}</Texto>
-            {p.ultima_em ? <Texto muted>Última visita: {dBR(p.ultima_em)}</Texto> : null}
-            <Botao titulo="Ver cliente" variante="secundario" onPress={() => router.push(`/clientes/${p.cliente_id}`)} style={{ minHeight: 44 }} />
-            {p.clientes?.whatsapp ? <Botao titulo="Lembrar cliente (WhatsApp)" variante="secundario" style={{ minHeight: 44 }} onPress={() => Linking.openURL(`https://wa.me/55${p.clientes!.whatsapp!.replace(/\D/g, '').replace(/^55/, '')}?text=${encodeURIComponent(`Olá, ${p.clientes!.nome}! Aqui é da ${empresa?.nome ?? 'nossa empresa'}. Está chegando a hora da manutenção preventiva: ${p.descricao}. Quer agendar?`)}`)} /> : null}
-            {editar ? <><Botao titulo="Registrar visita realizada" onPress={() => m.realizar.mutate(p)} carregando={m.realizar.isPending} style={{ minHeight: 44 }} testID={`prev-realizar-${p.descricao}`} />
-              <Botao titulo="Encerrar plano" variante="perigo" onPress={() => m.encerrar.mutate(p.id)} style={{ minHeight: 44 }} /></> : null}
-          </Cartao>))}
+        <>
+          {lista.slice(0, limite).map(({ p, s, d }) => (
+            <CartaoPadrao key={p.id} testID={`prev-card-${p.id}`} onPress={() => router.push(`/clientes/${p.cliente_id}`)}
+              topoEsq={<Pilula rotulo={s === 'atrasada' ? `Atrasada há ${-d} dia(s)` : s === 'proxima' ? `Em ${d} dia(s)` : 'Em dia'} cor={s === 'atrasada' ? '#DC2626' : s === 'proxima' ? '#A16207' : '#15803D'} fundo={s === 'atrasada' ? '#DC26261F' : s === 'proxima' ? '#EAB3081F' : '#16A34A1F'} icone={s === 'atrasada' ? 'alert-circle-outline' : 'calendar-outline'} />}
+              topoDir={<Texto muted style={{ fontSize: 13 }}>{dBR(p.proxima_em)}</Texto>}
+              titulo={p.descricao}
+              campos={[{ rotulo: 'Cliente', valor: p.clientes?.nome }, { rotulo: 'Equipamento', valor: p.equipamentos?.nome }, { rotulo: 'Repetição', valor: `a cada ${p.intervalo_meses} mês(es)` }, { rotulo: 'Última visita', valor: p.ultima_em ? dBR(p.ultima_em) : null }]}
+              rodapeEsq={editar ? <BotaoCartao principal testID={`prev-realizar-${p.descricao}`} rotulo="Registrar visita" icone="checkmark-done-outline" onPress={() => m.realizar.mutate(p)} /> : <BotaoCartao principal rotulo="Ver cliente" icone="person-outline" onPress={() => router.push(`/clientes/${p.cliente_id}`)} />}
+              rodapeDir={<MenuAcoes itens={[{ rotulo: 'Ver cliente', onPress: () => router.push(`/clientes/${p.cliente_id}`) }, ...(p.clientes?.whatsapp ? [{ rotulo: 'Lembrar cliente (WhatsApp)', onPress: () => { void Linking.openURL(`https://wa.me/55${p.clientes!.whatsapp!.replace(/\D/g, '').replace(/^55/, '')}?text=${encodeURIComponent(`Olá, ${p.clientes!.nome}! Aqui é da ${empresa?.nome ?? 'nossa empresa'}. Está chegando a hora da manutenção preventiva: ${p.descricao}. Quer agendar?`)}`); } }] : []), ...(editar ? [{ rotulo: 'Encerrar plano', perigo: true, onPress: () => m.encerrar.mutate(p.id) }] : [])]} />} />))}
+          <BotaoMais total={lista.length} limite={limite} onMais={mais} />
+        </>}
     </Tela>
   );
 }
