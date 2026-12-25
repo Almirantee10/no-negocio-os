@@ -6,6 +6,9 @@ import { corStatus } from '../lib/statusCor';
 import { ROTULO_STATUS, type StatusOs } from '../lib/os';
 import { gerarPdf } from '../lib/pdf';
 import { Texto } from './ui';
+import { useSessao } from '../lib/queries/sessao';
+import { useOsMutations } from '../lib/queries/os';
+import { useEquipe } from '../lib/queries/equipe';
 
 const iniciais = (n?: string | null) => (n ?? '?').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('') || '?';
 const dataHora = (v?: string | null) => (v ? new Date(v).toLocaleDateString('pt-BR') : '');
@@ -22,13 +25,20 @@ function Campo2({ rotulo, valor }: { rotulo: string; valor?: string | null }) {
 // Cartão da O.S. (padrão único das abas de controle): topo (status, data, ⋮), centro (nº + duas colunas) e rodapé (Detalhes / Visualizar O.S.).
 export function CartaoOs({ o, tecnico, atrasada, onPress }: { o: any; tecnico?: string | null; atrasada?: boolean; onPress: () => void }) {
   const t = useTheme(); const c = corStatus(o.status);
-  const [menu, setMenu] = useState(false); const [nome, setNome] = useState(false); const [copiado, setCopiado] = useState(false); const [erro, setErro] = useState<string | null>(null); const [pdf, setPdf] = useState(false);
+  const { pode } = useSessao() as any; const mut = useOsMutations(); const equipe = useEquipe(); const [tela, setTela] = useState<'menu' | 'prioridade' | 'responsavel'>('menu'); const [msg, setMsg] = useState<string | null>(null); const [salvando, setSalvando] = useState(false);
+  const [menu, setMenu0] = useState(false); const setMenu = (v: boolean) => { setMenu0(v); if (v) { setTela('menu'); setMsg(null); } }; const [nome, setNome] = useState(false); const [copiado, setCopiado] = useState(false); const [erro, setErro] = useState<string | null>(null); const [pdf, setPdf] = useState(false);
   const num = String(o.numero).padStart(6, '0'); const prio = PRIO[o.prioridade as string];
   const encerrada = o.status === 'concluida' || o.status === 'cancelada';
   const rodando = !!o.iniciado_em && !o.encerrado_em && !o.pausado_em && o.modo_horas === 'automatico' && !encerrada;
   async function copiar() { try { await (globalThis as any).navigator?.clipboard?.writeText?.(num); setCopiado(true); setTimeout(() => setCopiado(false), 1500); } catch { /* sem permissão */ } }
   async function verPdf() { setErro(null); setPdf(true); try { const { url } = await gerarPdf('os', o.id); await Linking.openURL(url); } catch (e: any) { setErro(e?.message ?? 'Não foi possível gerar o PDF.'); } finally { setPdf(false); } }
   const status = ROTULO_STATUS[o.status as StatusOs] ?? o.status;
+  const podeEditar = pode('os.editar') && !encerrada;
+  async function salvar(campos: Record<string, unknown>, ok: string) {
+    setSalvando(true); setMsg(null);
+    try { await mut.atualizar.mutateAsync({ id: o.id, campos }); setMsg(ok); setTimeout(() => setMenu0(false), 900); }
+    catch (e: any) { setMsg(e?.message ?? 'Não foi possível salvar. Tente novamente.'); } finally { setSalvando(false); }
+  }
   const abrir = () => { setMenu(false); onPress(); };
   return (
     <View testID={`os-card-${o.numero}`} style={{ backgroundColor: t.card, borderRadius: 16, borderWidth: 1, borderColor: t.border, padding: 14, gap: 12 }}>
@@ -82,14 +92,27 @@ export function CartaoOs({ o, tecnico, atrasada, onPress }: { o: any; tecnico?: 
           <View style={{ width: '100%', maxWidth: 520, backgroundColor: t.bg, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 16, paddingBottom: 24, borderWidth: 1, borderColor: t.border, gap: 4 }}>
             <Text style={{ color: t.fg, fontSize: 17, fontWeight: '800' }}>O.S. Nº {num}</Text>
             <Text style={{ color: t.muted, fontSize: 14, marginBottom: 8 }}>{o.clientes?.nome}</Text>
-            {[
+            {tela === 'menu' ? [
               { r: 'Visualizar detalhes', i: 'eye-outline', f: abrir },
-              { r: 'Visualizar O.S. (PDF)', i: 'document-outline', f: () => { setMenu(false); void verPdf(); } },
-              { r: 'Copiar número', i: 'copy-outline', f: () => { setMenu(false); void copiar(); } },
+              ...(podeEditar ? [{ r: 'Alterar responsável', i: 'people-outline', f: () => setTela('responsavel') }, { r: 'Alterar prioridade', i: 'flag-outline', f: () => setTela('prioridade') }] : []),
+              { r: 'Visualizar O.S. (PDF)', i: 'document-outline', f: () => { setMenu0(false); void verPdf(); } },
+              { r: 'Copiar número', i: 'copy-outline', f: () => { setMenu0(false); void copiar(); } },
             ].map((m) => (
               <Pressable key={m.r} accessibilityRole="button" accessibilityLabel={m.r} onPress={m.f} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 }}>
                 <Ionicons name={m.i as any} size={20} color={t.fg} /><Text style={{ color: t.fg, fontSize: 16 }}>{m.r}</Text>
-              </Pressable>))}
+              </Pressable>)) : (
+              <View style={{ gap: 2 }}>
+                <Pressable accessibilityRole="button" onPress={() => { setTela('menu'); setMsg(null); }} style={{ minHeight: 40, justifyContent: 'center' }}><Text style={{ color: t.muted, fontWeight: '700' }}>‹ Voltar</Text></Pressable>
+                <Text style={{ color: t.fg, fontWeight: '800', fontSize: 16, marginBottom: 4 }}>{tela === 'prioridade' ? 'Alterar prioridade' : 'Alterar responsável'}</Text>
+                {tela === 'prioridade' ? [['baixa', 'Baixa'], ['normal', 'Normal'], ['alta', 'Alta'], ['urgente', 'Urgente']].map(([id, r]) => (
+                  <Pressable key={id} testID={`prio-${id}`} accessibilityRole="button" disabled={salvando} onPress={() => (o.prioridade === id ? setMenu0(false) : void salvar({ prioridade: id }, 'Prioridade atualizada.'))} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 46 }}>
+                    <Ionicons name={o.prioridade === id ? 'radio-button-on' : 'radio-button-off'} size={20} color={o.prioridade === id ? t.primary : t.muted} /><Text style={{ color: t.fg, fontSize: 16 }}>{r}</Text>
+                  </Pressable>)) : equipe.isLoading ? <Text style={{ color: t.muted }}>Carregando equipe…</Text> : (equipe.data ?? []).filter((m) => m.ativo).map((m) => (
+                  <Pressable key={m.user_id} testID={`resp-${m.user_id}`} accessibilityRole="button" disabled={salvando} onPress={() => (o.tecnico_id === m.user_id ? setMenu0(false) : void salvar({ tecnico_id: m.user_id }, 'Responsável atualizado.'))} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 46 }}>
+                    <Ionicons name={o.tecnico_id === m.user_id ? 'radio-button-on' : 'radio-button-off'} size={20} color={o.tecnico_id === m.user_id ? t.primary : t.muted} /><Text style={{ color: t.fg, fontSize: 16 }}>{m.nome}{m.eu ? ' (você)' : ''}</Text>
+                  </Pressable>))}
+              </View>)}
+            {msg ? <Text accessibilityLiveRegion="polite" style={{ color: msg.endsWith('atualizada.') || msg.endsWith('atualizado.') ? t.primary : t.danger, fontWeight: '600', marginTop: 6 }}>{msg}</Text> : null}
           </View>
         </Pressable>
       </Modal>
