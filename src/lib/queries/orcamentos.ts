@@ -18,12 +18,12 @@ export function useOrcamentos() {
   return useQuery({
     queryKey: ['orcamentos', empresa?.id], enabled: !!empresa,
     queryFn: async () => {
-      const { data, error } = await supabase.from('orcamentos').select('*, clientes(nome)').order('numero', { ascending: false }).limit(100);
+      const { data, error } = await supabase.from('orcamentos').select('*, clientes(nome,whatsapp)').order('numero', { ascending: false }).limit(400);
       if (error) throw error;
       const ids = (data ?? []).map((o: any) => o.id);
       const { data: tot } = ids.length ? await supabase.from('orcamentos_totais').select('orcamento_id,total').in('orcamento_id', ids) : { data: [] as any[] };
       const m = new Map((tot ?? []).map((t: any) => [t.orcamento_id, Number(t.total)]));
-      return (data ?? []).map((o: any) => ({ ...(o as Orcamento), cliente_nome: o.clientes?.nome as string, total: m.get(o.id) ?? 0 }));
+      return (data ?? []).map((o: any) => ({ ...(o as Orcamento), cliente_nome: o.clientes?.nome as string, cliente_whatsapp: (o.clientes?.whatsapp ?? null) as string | null, total: m.get(o.id) ?? 0 }));
     },
   });
 }
