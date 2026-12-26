@@ -37,7 +37,7 @@ export function MenuLateral({ aberto, onFechar }: { aberto: boolean; onFechar: (
                     <Text style={{ flex: 1, color: ativo ? MENU.verde : sai ? MENU.perigo : MENU.texto, fontSize: 16, fontWeight: ativo ? '800' : '600' }}>{i.nome}</Text>
                   </Pressable>); })}
               </View>))}
-          <View style={{ paddingHorizontal: 14, paddingBottom: 14 }}><SeletorTema /></View></ScrollView>
+          <View style={{ paddingHorizontal: 14, paddingBottom: 14 }}><SeletorTema sobreMenu /></View></ScrollView>
         </Animated.View>
         <Pressable testID="fundo-menu" accessibilityLabel="Fechar menu" onPress={onFechar} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' }} />
       </View>
