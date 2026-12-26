@@ -22,7 +22,7 @@ try {
   await expandirOs(page);
   await page.getByText(/Situação financeira: A receber/).waitFor({ timeout: 15000 }); check(true, 'status financeiro A receber na O.S. (operacional concluída)');
 
-  await page.getByRole('button', { name: 'Registrar recebimento' }).first().click();
+  await page.getByRole('button', { name: 'Registrar recebimento' }).nth(1).click(); // o 1º é o do cartão financeiro; o 2º é o da parcela
   // validações
   await page.getByLabel(/Valor recebido/).fill('500'); await page.getByTestId('pag-confirmar').click();
   await page.getByText(/passa do saldo/).first().waitFor({ timeout: 10000 }); check(true, 'bloqueia valor acima do saldo');

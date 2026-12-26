@@ -18,7 +18,8 @@ try {
   check(true, 'O.S. finalizada');
   await page.getByText(/Parcela 1/).waitFor({ timeout: 10000 });
   check(await page.getByText(/Parcela 2/).isVisible(), 'conta a receber com 2 parcelas');
-  await page.getByRole('button', { name: 'Registrar recebimento' }).first().click();
+  await page.getByTestId('cartao-financeiro').waitFor(); check(await page.getByTestId('fin-status').isVisible(), 'cartão financeiro no topo com status');
+  await page.getByRole('button', { name: 'Registrar recebimento' }).nth(1).click(); // o 1º é o do cartão; o 2º é o da parcela
   await page.getByRole('button', { name: 'Confirmar recebimento' }).click();
   await page.getByText('Paga').first().waitFor({ timeout: 10000 });
   check(true, 'recebimento registrado');
