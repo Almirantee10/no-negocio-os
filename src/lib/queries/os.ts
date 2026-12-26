@@ -1,3 +1,4 @@
+import { infoDeContas } from '../naoRecebidas';
 import React from 'react';
 import { juntarFotos } from '../fotosKm';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -330,7 +331,7 @@ export function useKanban() {
     queryKey: ['os', 'kanban', empresa?.id], enabled: !!empresa,
     queryFn: async () => {
       const desde = new Date(Date.now() - 30 * 86400000).toISOString();
-      const { data, error } = await supabase.from('ordens_servico').select('id,numero,descricao,status,prioridade,modalidade,previsto_em,criado_em,tipo_id,tecnico_id,iniciado_em,encerrado_em,pausado_em,pausa_total_seg,horas_manual_seg,modo_horas,atualizado_em,tipo_negocio,clientes(nome),equipamentos(nome,marca,modelo,serie),tipos_atendimento(nome)')
+      const { data, error } = await supabase.from('ordens_servico').select('id,numero,descricao,status,prioridade,modalidade,previsto_em,criado_em,tipo_id,tecnico_id,iniciado_em,encerrado_em,pausado_em,pausa_total_seg,horas_manual_seg,modo_horas,atualizado_em,tipo_negocio,forma_pagamento,venc_pagamento,clientes(nome),equipamentos(nome,marca,modelo,serie),tipos_atendimento(nome)')
         .or(`status.not.in.(concluida,cancelada),atualizado_em.gte.${desde}`).order('numero', { ascending: false }).limit(400);
       if (error) throw error; const rows = (data ?? []) as any[];
       let tot: Record<string, number> = {};
@@ -352,6 +353,22 @@ export function useKanban() {
         for (const x of (rt.data ?? []) as any[]) { and[x.os_id].pronto = !!x.pronto_em; and[x.os_id].retirado = !!x.retirado_em; }
       }
       return rows.map((r) => ({ ...r, andamento: and[r.id] ?? null, status_fin: sf[r.id] ?? null, total: pode('financeiro.ver') ? (tot[r.id] ?? 0) : null, pausa_total_seg: Number(r.pausa_total_seg ?? 0) })) as OsKanban[];
+    },
+  });
+}
+// "Não recebidas": saldo em aberto por O.S. (mesma fonte do financeiro: contas_receber + parcelas, sem criar lançamentos)
+// e as O.S. finalizadas antigas (fora da janela de 30 dias da lista) que ainda têm saldo.
+export function useNaoRecebidas() {
+  const { empresa, pode } = useSessao() as any; const ok = !!empresa && pode('financeiro.ver');
+  return useQuery({
+    queryKey: ['os', 'nr', empresa?.id], enabled: ok,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('contas_receber').select('os_id,valor_total,parcelas!inner(valor,pago,vencimento,status)').not('os_id', 'is', null).in('parcelas.status', ['aberta', 'parcial']).limit(500);
+      if (error) throw error;
+      const info = infoDeContas(((data ?? []) as any[]).map((c) => ({ ...c, parcelas: (c.parcelas ?? []).filter((p: any) => p.status !== 'cancelada') })));
+      const ids = Object.keys(info); let extras: any[] = [];
+      if (ids.length) { const { data: o } = await supabase.from('ordens_servico').select('id,numero,descricao,status,prioridade,modalidade,previsto_em,criado_em,tipo_id,tecnico_id,iniciado_em,encerrado_em,pausado_em,pausa_total_seg,horas_manual_seg,modo_horas,atualizado_em,tipo_negocio,forma_pagamento,venc_pagamento,clientes(nome),equipamentos(nome,marca,modelo,serie),tipos_atendimento(nome)').in('id', ids); extras = (o ?? []).map((r: any) => ({ ...r, andamento: null, status_fin: null, total: info[r.id]?.total ?? 0, pausa_total_seg: Number(r.pausa_total_seg ?? 0) })); }
+      return { info, extras };
     },
   });
 }

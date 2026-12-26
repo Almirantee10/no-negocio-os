@@ -11,6 +11,7 @@ import { useSessao } from '../lib/queries/sessao';
 import { useOsMutations, useMoverOs } from '../lib/queries/os';
 import { COLUNAS } from '../lib/kanban';
 import { useEquipe } from '../lib/queries/equipe';
+import { COR_NR, type ClasseNr } from '../lib/naoRecebidas';
 
 const iniciais = (n?: string | null) => (n ?? '?').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('') || '?';
 const dataHora = (v?: string | null) => (v ? new Date(v).toLocaleDateString('pt-BR') : '');
@@ -22,6 +23,22 @@ const PRIO: Record<string, { rotulo: string; cor: string; fundo: string }> = {
 function Campo2({ rotulo, valor }: { rotulo: string; valor?: string | null }) {
   const t = useTheme(); if (!valor) return null;
   return <View style={{ gap: 2 }}><Text style={{ color: t.muted, fontSize: 12 }}>{rotulo}</Text><Text style={{ color: t.fg, fontSize: 15, fontWeight: '700' }}>{valor}</Text></View>;
+}
+
+const brl = (n: number) => 'R$ ' + Number(n).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const FORMA: Record<string, string> = { pix: 'PIX', dinheiro: 'Dinheiro', credito: 'Cartão de crédito', debito: 'Cartão de débito', boleto: 'Boleto', transferencia: 'Transferência bancária', outros: 'Outros', a_definir: 'A definir' };
+// Informações financeiras do filtro "Não recebidas" (complemento; a estrutura do cartão não muda).
+function BlocoNaoRecebida({ nr, forma, numero }: { nr: ClasseNr; forma?: string | null; numero: number }) {
+  const t = useTheme(); const c = COR_NR[nr.st]; const par = (r: string, v: string) => <View style={{ gap: 2, minWidth: 96 }}><Text style={{ color: t.muted, fontSize: 12 }}>{r}</Text><Text style={{ color: t.fg, fontSize: 14, fontWeight: '700' }}>{v}</Text></View>;
+  return (
+    <View testID={`os-nr-${numero}`} style={{ gap: 8, borderRadius: 10, padding: 10, backgroundColor: c.fundo }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={{ color: c.cor, fontWeight: '800', fontSize: 13 }}>{c.rotulo}</Text><Text style={{ color: t.muted, fontSize: 12 }}>· {nr.grupo === 'final' ? 'Finalizada' : 'Em aberto'}</Text></View>
+      {nr.st === 'definir' ? <Text style={{ color: t.muted, fontSize: 13 }}>Valor a definir</Text> : (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
+          {par('Valor total', brl(nr.total))}{par('Recebido', brl(nr.recebido))}{par('Saldo a receber', brl(nr.saldo))}
+          {forma ? par('Forma de pagamento', FORMA[forma] ?? forma) : null}{nr.venc ? par('Vencimento', nr.venc.split('-').reverse().join('/')) : null}
+        </View>)}
+    </View>);
 }
 
 // Cartão da O.S. (padrão único das abas de controle): topo (status, data, ⋮), centro (nº + duas colunas) e rodapé (Detalhes / Visualizar O.S.).
@@ -88,6 +105,7 @@ export function CartaoOs({ o, tecnico, atrasada, onPress, selecao }: { o: any; t
           {rodando ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Ionicons name="timer-outline" size={15} color="#16A34A" /><Text style={{ color: '#16A34A', fontSize: 13, fontWeight: '600' }}>Hora técnica em andamento</Text></View> : null}
           {atrasada ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Ionicons name="alert-circle-outline" size={15} color="#DC2626" /><Text style={{ color: '#DC2626', fontSize: 13, fontWeight: '600' }}>Atrasada</Text></View> : null}
         </View>) : null}
+      {o.nr ? <BlocoNaoRecebida nr={o.nr} forma={o.forma_pagamento} numero={o.numero} /> : null}
       <View style={{ height: 1, backgroundColor: t.border }} />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Pressable testID={`os-abrir-${o.numero}`} accessibilityRole="button" accessibilityLabel={`Detalhes da O.S. ${o.numero}`} onPress={selecionando ? selecao?.alternar : onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: t.primary, borderRadius: 10, paddingHorizontal: 14, minHeight: 40 }}>
