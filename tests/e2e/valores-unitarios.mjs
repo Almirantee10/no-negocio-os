@@ -14,17 +14,17 @@ try {
   await page.getByTestId('topico-pecas').click(); // sai SEM tirar o foco do campo
   await page.waitForTimeout(1500); await page.getByTestId('topico-horas').click();
   check((await page.getByTestId('valor-hora-topico').inputValue()) === '150', 'valor da hora continua após trocar de tópico');
-  await page.getByTestId('topico-km').click(); await page.getByTestId('valor-km').fill('2,5'); await page.waitForTimeout(1200);
-  await page.getByTestId('apontar-km').click(); await page.getByTestId('opt-km-auto').click(); await page.getByTestId('km-ini').fill('1000'); await page.getByTestId('iniciar-desl').click();
-  await page.getByTestId('finalizar-desl').click(); await page.getByTestId('km-fim').fill('1040'); await page.getByTestId('concluir-desl').click();
-  await page.getByText(/40 km registrados/).waitFor({ timeout: 10000 });
+  await page.getByTestId('topico-km_fim').click(); await page.getByTestId('valor-km').fill('2,5'); await page.waitForTimeout(1200);
+  await page.getByTestId('topico-km_ini').click(); await page.getByTestId('km-ini').fill('1000'); await page.getByTestId('salvar-km-inicial').click();
+  await page.getByTestId('topico-km_fim').click(); await page.getByTestId('km-fim').fill('1040'); await page.getByTestId('salvar-km-final').click();
+  await page.getByTestId('topico-km_fim').click(); await page.getByText(/40 km registrados/).waitFor({ timeout: 10000 });
   await page.getByTestId('topico-financeiro').click();
   await page.getByText(/40 km × R\$ 2,50/).waitFor({ timeout: 15000 }); check(true, 'resumo: 40 km × R$ 2,50');
   check(/R\$\s*100,00/.test(await page.getByTestId('resumo-km').innerText()), 'resumo: deslocamento R$ 100,00');
   check(/0 h × R\$ 150,00/.test(await page.getByTestId('resumo-horas').innerText()), 'resumo: horas com valor da hora');
   await page.reload(); await page.getByTestId('topicos').waitFor({ timeout: 20000 });
   await page.getByTestId('topico-horas').click(); check((await page.getByTestId('valor-hora-topico').inputValue()) === '150', 'valor da hora persiste após recarregar');
-  await page.getByTestId('topico-km').click(); check((await page.getByTestId('valor-km').inputValue()) === '2,5', 'valor do km persiste após recarregar');
+  await page.getByTestId('topico-km_fim').click(); check((await page.getByTestId('valor-km').inputValue()) === '2,5', 'valor do km persiste após recarregar');
   console.log('OK valores');
 } catch (e) { console.log('FALHOU', e.message.split('\n').slice(0, 2).join(' | '), (e.stack.match(/valores-unitarios.mjs:\d+/) || [])[0]); await page.screenshot({ path: '/tmp/valores-falha.png' }); }
 await browser.close();

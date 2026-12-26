@@ -12,7 +12,7 @@ try {
   await page.getByRole('button', { name: 'Abrir O.S.' }).click(); await page.waitForURL(/\/os\/[0-9a-f-]{20,}/, { timeout: 15000 }); await page.getByTestId('topicos').waitFor({ timeout: 15000 });
 
   // KM: tela inicial enxuta
-  await page.getByTestId('topico-km').click(); await page.getByTestId('painel-km').waitFor();
+  await page.getByTestId('topico-km_ini').click(); await page.getByTestId('usar-km-total').click(); await page.getByTestId('painel-km').waitFor({ timeout: 10000 });
   check(await page.getByTestId('km-ini').count() === 0 && await page.getByTestId('km-total').count() === 0, 'KM: campos só aparecem após Apontar KM');
   await page.getByTestId('apontar-km').click();
   check(await page.getByTestId('opt-km-auto').isVisible() && await page.getByTestId('opt-km-total').isVisible(), 'janela com KM automático e KM total');

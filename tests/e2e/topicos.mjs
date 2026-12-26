@@ -22,10 +22,10 @@ try {
 
   // Hora corrida: KM e horas independentes
   await criar(true);
-  check((await tem('horas')) && (await tem('km')), 'hora corrida: tópicos Horas e KM');
-  await page.getByTestId('topico-km').click(); await page.getByTestId('apontar-km').click(); await page.getByTestId('opt-km-auto').click();
-  await page.getByTestId('km-ini').fill('1000'); await page.getByTestId('iniciar-desl').click();
-  await page.getByText(/Aguardando KM final/).waitFor({ timeout: 10000 }); check(true, 'KM inicial salvo sem KM final');
+  check((await tem('horas')) && (await tem('km_ini')) && (await tem('km_fim')), 'hora corrida: tópicos Horas, KM inicial e KM final');
+  await page.getByTestId('topico-km_ini').click();
+  await page.getByTestId('km-ini').fill('1000'); await page.getByTestId('salvar-km-inicial').click();
+  await page.getByTestId('km-pendente').waitFor({ timeout: 10000 }); check(true, 'KM inicial salvo sem KM final');
   await page.getByTestId('topico-horas').click(); await iniciarHoras(page); await page.getByTestId('cronometro').waitFor({ timeout: 15000 });
   check(true, 'cronômetro iniciado com KM pendente');
   await page.getByTestId('topico-pecas').click(); check(await page.getByTestId('cronometro').isVisible(), 'cronômetro visível em Peças');
@@ -42,10 +42,10 @@ try {
   await page.getByTestId('finalizar-os').click(); await page.getByTestId('pendencias').waitFor();
   const txt = await page.getByTestId('pendencias').innerText();
   check(/Cronômetro ainda em andamento/.test(txt) && /Quilometragem inicial/.test(txt) && /Assinatura do cliente/.test(txt), 'pendências listadas na finalização');
-  await page.getByTestId('pend-km').click(); await page.getByTestId('apontar-km').waitFor({ timeout: 5000 }); check(true, 'pendência leva ao tópico'); check(await page.getByTestId('km-banner-pendente').isVisible(), 'banner de KM pendente');
+  await page.getByTestId('pend-km').click(); await page.getByTestId('etapa-km-final').waitFor({ timeout: 5000 }); check(true, 'pendência leva ao tópico KM final'); check(await page.getByTestId('km-banner-pendente').isVisible(), 'banner de KM pendente');
   // completar o KM final (editar o deslocamento pendente)
-  await page.getByTestId('finalizar-desl').click(); await page.getByTestId('km-fim').fill('1040'); await page.getByTestId('concluir-desl').click();
-  await page.getByText(/40 km registrados/).waitFor({ timeout: 15000 }); check(await page.getByTestId('km-banner-pendente').count() === 0, 'banner de KM pendente some após o KM final');
+  await page.getByTestId('km-fim').fill('1040'); await page.getByTestId('salvar-km-final').click();
+  await page.getByTestId('topico-km_fim').click(); await page.getByText(/40 km registrados/).waitFor({ timeout: 15000 }); check(await page.getByTestId('km-banner-pendente').count() === 0, 'banner de KM pendente some após o KM final');
 
   // Vários apontamentos: encerra o atual, inicia outro e mantém o histórico
   await page.getByTestId('topico-horas').click(); await page.getByTestId('encerrar-atendimento').click(); await page.getByTestId('resumo-horas').waitFor({ timeout: 15000 });
