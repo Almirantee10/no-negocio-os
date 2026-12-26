@@ -112,9 +112,9 @@ describe('valor final negociado', () => {
   });
   it('Hora e KM esconde Serviços (sem serviço lançado); Valor fechado esconde Mão de obra e KM', () => {
     const hk = topicosDisponiveis({ tipoNegocio: 'agro', modalidade: 'hora_corrida' }).map((t) => t.id);
-    expect(hk).toEqual(['geral', 'km_ini', 'horas', 'pecas', 'diagnostico', 'km_fim', 'fotos', 'despesas', 'financeiro', 'assinaturas']);
+    expect(hk).toEqual(['geral', 'km_ini', 'horas', 'pecas', 'diagnostico', 'km_fim', 'fotos', 'despesas', 'financeiro', 'pagamento', 'assinaturas']);
     const vf = topicosDisponiveis({ tipoNegocio: 'agro', modalidade: 'valor_fechado' }).map((t) => t.id);
-    expect(vf).toEqual(['geral', 'servicos', 'pecas', 'diagnostico', 'fotos', 'despesas', 'financeiro', 'assinaturas']);
+    expect(vf).toEqual(['geral', 'servicos', 'pecas', 'diagnostico', 'fotos', 'despesas', 'financeiro', 'pagamento', 'assinaturas']);
     expect(topicosDisponiveis({ tipoNegocio: 'agro', modalidade: 'hora_corrida', temServicos: true }).map((t) => t.id)).toContain('servicos');
   });
 });
@@ -137,7 +137,7 @@ describe('etapas KM inicial e final', () => {
   });
   it('CA-09/10/11/21/22: ordem das etapas e modalidades', () => {
     const ids = (c: any) => topicosDisponiveis(c).map((x) => x.id);
-    expect(ids({ tipoNegocio: 'agro', modalidade: 'hora_corrida' })).toEqual(['geral', 'km_ini', 'horas', 'pecas', 'diagnostico', 'km_fim', 'fotos', 'despesas', 'financeiro', 'assinaturas']);
+    expect(ids({ tipoNegocio: 'agro', modalidade: 'hora_corrida' })).toEqual(['geral', 'km_ini', 'horas', 'pecas', 'diagnostico', 'km_fim', 'fotos', 'despesas', 'financeiro', 'pagamento', 'assinaturas']);
     expect(ids({ tipoNegocio: 'agro', modalidade: 'hora_corrida', modoKm: 'total' })).toEqual(expect.arrayContaining(['km']));
     expect(ids({ tipoNegocio: 'agro', modalidade: 'hora_corrida', modoKm: 'total' })).not.toContain('km_ini');
     expect(ids({ tipoNegocio: 'agro', modalidade: 'valor_fechado' })).not.toContain('km_fim');

@@ -40,14 +40,17 @@ export async function concluirNoFluxo(page, { item, valor, parcelas = '1', ate, 
   await page.getByLabel('Descrição').last().fill(item); await page.getByLabel('Valor unitário (R$)').last().fill(valor);
   await page.getByText(/Salvo (às )?\d/).waitFor({ timeout: 15000 });
   if (horas) { await page.getByTestId('topico-horas').click(); await page.getByTestId('encerrar-atendimento').click(); await page.getByTestId('resumo-horas').waitFor({ timeout: 15000 }); }
+  await page.getByTestId('topico-pagamento').click(); await page.getByTestId('etapa-pagamento').waitFor({ timeout: 10000 });
+  if (parcelas !== '1') { await page.getByRole('button', { name: 'Condição de pagamento' }).click(); await page.getByText('Parcelado', { exact: true }).last().click(); await page.getByTestId('pag-parcelas').fill(parcelas); }
   await page.getByTestId('topico-assinaturas').click();
   if (ate === 8) return;
   await assinarEm(page, 'Assinatura do cliente'); await page.getByText(/Cliente assinou em/).waitFor({ timeout: 15000 });
   await assinarEm(page, 'Assinatura do técnico'); await page.getByText(/Técnico assinou em/).waitFor({ timeout: 15000 });
   await page.getByTestId('finalizar-os').click();
-  await page.getByLabel('Número de parcelas').fill(parcelas);
   await page.getByTestId('confirmar-finalizar').click();
   await page.getByText('O.S. finalizada').waitFor({ timeout: 20000 });
+  // O recebimento agora fica num cartão compacto no topo; abre o painel de parcelas como as telas antigas esperavam.
+  await page.getByTestId('cartao-financeiro').waitFor({ timeout: 10000 }); if (await page.getByTestId('fin-registrar').count()) await page.getByTestId('fin-registrar').click();
 }
 
 export async function escolherCliente(page, nome = 'E2E João Silva') {

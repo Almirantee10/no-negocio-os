@@ -51,7 +51,7 @@ Deno.serve(async (req) => {
     return out;
   };
 
-  let empresaId = '', nome = '', doc!: Doc, rod: any = null;
+  let empresaId = '', nome = '', doc!: Doc, rod: any = null; let previa = false; let previaId = '';
   const cliente = (cl: any): [string, any][] => [['Cliente', cl?.nome], ['CPF/CNPJ', cl?.doc], ['Telefone', cl?.whatsapp || cl?.telefone], ['E-mail', cl?.email], ['Endereço', cl?.localizacao && typeof cl.localizacao === 'string' ? cl.localizacao : null]];
 
   if (b.tipo === 'os') {
@@ -66,7 +66,8 @@ Deno.serve(async (req) => {
     const { data: midiasOs } = await user.from('os_midias').select('path,fase,tipo,legenda,criado_em').eq('os_id', o.id).eq('tipo', 'foto').order('criado_em');
     const midias = juntaKm(midiasOs ?? [], desl ?? []);
     empresaId = o.empresa_id; nome = `OS-${pad(o.numero, 5)}-${slugNome(o.clientes?.nome)}`;
-    doc = await novoDoc(emp, { titulo: 'ORDEM DE SERVIÇO', numero: pad(o.numero, 5) + (o.versao > 1 ? ` (v${o.versao})` : ''), status: STATUS_OS[o.status] ?? o.status, idDoc: `O.S. ${pad(o.numero, 5)}` });
+    doc = await novoDoc(emp, { titulo: 'ORDEM DE SERVIÇO', numero: pad(o.numero, 5) + (o.versao > 1 ? ` (v${o.versao})` : ''), status: ['concluida', 'cancelada'].includes(o.status) ? (STATUS_OS[o.status] ?? o.status) : 'PRÉVIA - ainda não finalizada nem assinada', idDoc: `O.S. ${pad(o.numero, 5)}` });
+    previa = !['concluida', 'cancelada'].includes(o.status);
     const eq: any = o.equipamentos; const itensL = itens ?? [];
     doc.secao('Identificação do cliente'); doc.campos(cliente(o.clientes), 2);
     if (eq) { doc.secao('Identificação do equipamento'); doc.campos([['Categoria', eq.categoria], ['Equipamento', eq.nome], ['Marca', eq.marca], ['Modelo', eq.modelo], ['Nº de série', eq.serie], ...Object.entries(eq.campos ?? {}).filter(([, v]) => typeof v === 'string' || typeof v === 'number').slice(0, 6).map(([k, v]) => [k.replace(/_/g, ' '), v] as [string, any])], 3); }
@@ -102,6 +103,21 @@ Deno.serve(async (req) => {
     for (const [r, v] of [['Mão de obra', vMo], ['Serviços', vServ], ['Peças e materiais', vPec], ['Deslocamento', vDlT], ['Despesas adicionais', vDes]] as [string, number][]) if (v > 0) linhasR.push([r, v]);
     if (Number(o.desconto) > 0) linhasR.push(['Descontos', Number(o.desconto), true]); if (Number(o.acrescimo) > 0) linhasR.push(['Acréscimos', Number(o.acrescimo)]);
     if (itensL.length) { doc.secao('Resumo financeiro', 120); doc.resumo(linhasR, ['VALOR TOTAL', t.total]); }
+    {
+      const FORMA_P: Record<string, string> = { pix: 'PIX', dinheiro: 'Dinheiro', credito: 'Cartão de crédito', debito: 'Cartão de débito', boleto: 'Boleto', transferencia: 'Transferência bancária', outros: 'Outros', a_definir: 'A definir' };
+      const COND_P: Record<string, string> = { a_vista: 'À vista', a_prazo: 'A prazo', parcelado: 'Parcelado', a_definir: 'A definir' };
+      if (o.condicao_pagamento || o.forma_pagamento) {
+        const np = o.condicao_pagamento === 'parcelado' ? Number(o.parcelas_pagamento ?? 1) : 1; const vp = np > 0 ? Math.round((t.total / np) * 100) / 100 : t.total;
+        doc.secao('Pagamento da O.S.', 80);
+        doc.campos([['Forma de pagamento', FORMA_P[o.forma_pagamento] ?? o.forma_pagamento], ['Condição', COND_P[o.condicao_pagamento] ?? null], ['Vencimento', o.venc_pagamento ? data(o.venc_pagamento + 'T12:00:00Z') : null], ['Parcelas', np > 1 ? `${np}x de ${brl(vp)}` : null], ['Valor total', brl(t.total)]], 3);
+        doc.bloco('Observações sobre o pagamento', o.obs_pagamento);
+      }
+      if (o.status === 'concluida') {
+        const { data: hp } = await user.from('os_pagamento_hist').select('em,anterior,novo').eq('os_id', o.id).order('em');
+        const rs = (j: any) => `${FORMA_P[j?.forma] ?? j?.forma ?? '-'}, ${COND_P[j?.condicao] ?? '-'}${j?.vencimento ? `, venc. ${data(j.vencimento + 'T12:00:00Z')}` : ''}${j?.condicao === 'parcelado' ? `, ${j?.parcelas}x` : ''}`;
+        if (hp?.length) { doc.secao('Condições de pagamento renegociadas após a finalização', 80); doc.tabela([{ t: 'Data', w: 22 }, { t: 'Condição anterior', w: 39 }, { t: 'Nova condição', w: 39 }], hp.map((h: any) => [dh(h.em), rs(h.anterior), rs(h.novo)])); }
+      }
+    }
     if (o.garantia_dias) doc.bloco('Garantia', `${o.garantia_dias} dias. ${emp.garantia_padrao ?? ''}`);
     for (const [fase, titulo, rot] of [['antes', 'Registro fotográfico - Antes', 'Antes'], ['outro', 'Registro fotográfico - Durante', 'Durante'], ['depois', 'Registro fotográfico - Depois', 'Depois']] as const) {
       const fs = (midias ?? []).filter((m: any) => m.fase === fase); if (fs.length) await doc.fotos(titulo, await fotosDe(doc, empresaId, fs, rot));
@@ -110,6 +126,7 @@ Deno.serve(async (req) => {
     if (sc) assin.push({ svg: sc, titulo: `Cliente: ${o.clientes?.nome ?? ''}`, quando: dh(o.assinatura_cliente_em) });
     if (st) assin.push({ svg: st, titulo: `Técnico: ${tecnicoNome ?? ''}`, quando: dh(o.assinatura_tecnico_em) });
     if (assin.length) doc.assinaturas(assin);
+    previaId = o.id;
     rod = { emp, pag, total: t.total, cond: o.condicoes_pagamento, txid: `OS${o.numero}` };
   } else if (b.tipo === 'orcamento') {
     const { data: o } = await user.from('orcamentos').select('*, clientes(nome,doc,whatsapp,telefone,email)').eq('id', b.id).maybeSingle();
@@ -217,8 +234,9 @@ Deno.serve(async (req) => {
   if (rod) doc.pagamento(rod);
   const bytes = await doc.bytes();
 
-  const path = `${empresaId}/pdf/${nome}-${Date.now()}.pdf`;
-  const up = await admin.storage.from('midias').upload(path, bytes, { contentType: 'application/pdf' });
+  // Prévia: um único arquivo por O.S., sobrescrito a cada geração (não acumula documentos).
+  const path = previa ? `${empresaId}/pdf/previa-${previaId}.pdf` : `${empresaId}/pdf/${nome}-${Date.now()}.pdf`;
+  const up = await admin.storage.from('midias').upload(path, bytes, { contentType: 'application/pdf', upsert: previa });
   if (up.error) return json({ erro: 'falha ao gerar o arquivo' }, 500);
   const { data: s } = await admin.storage.from('midias').createSignedUrl(path, 600);
   return json({ url: s?.signedUrl, nome: `${nome}.pdf`, expira_em_s: 600 });

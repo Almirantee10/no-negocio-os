@@ -184,6 +184,12 @@ export function useOsMutations() {
         if (error) throw new Error(error.message.replace(/^.*?: /, '').slice(0, 160) || 'Não foi possível finalizar.');
         return data as string | null;
       }, onSuccess: inval }),
+    definirPagamento: useMutation({
+      mutationFn: async (v: { id: string; forma: string; condicao: string; venc: string | null; parcelas: number; obs: string }) => {
+        const { data, error } = await supabase.rpc('os_definir_pagamento', { p_os: v.id, p_forma: v.forma, p_condicao: v.condicao, p_venc: v.venc, p_parcelas: v.parcelas, p_obs: v.obs });
+        if (error) throw new Error(error.message.replace(/^.*?: /, '').slice(0, 200) || 'Não foi possível salvar as condições de pagamento.');
+        return data as { parcelas_refeitas: boolean };
+      }, onSuccess: () => { inval(); void qc.invalidateQueries({ queryKey: ['os-pag-hist'] }); void qc.invalidateQueries({ queryKey: ['financeiro'] }); } }),
     pagar: useMutation({
       mutationFn: async ({ parcela, valor, forma }: { parcela: string; valor: number; forma: string }) => {
         const { error } = await supabase.rpc('registrar_pagamento', { p_parcela: parcela, p_valor: valor, p_forma: forma });

@@ -1,5 +1,5 @@
 // Tópicos da O.S. aberta (central de atendimento com navegação livre). Funções puras, testadas em tests/unit/topicos.test.ts.
-export type TopicoId = 'geral' | 'km' | 'km_ini' | 'km_fim' | 'horas' | 'servicos' | 'pecas' | 'diagnostico' | 'fotos' | 'despesas' | 'financeiro' | 'qualidade' | 'assinaturas';
+export type TopicoId = 'geral' | 'km' | 'km_ini' | 'km_fim' | 'horas' | 'servicos' | 'pecas' | 'diagnostico' | 'fotos' | 'despesas' | 'financeiro' | 'pagamento' | 'qualidade' | 'assinaturas';
 export type Topico = { id: TopicoId; rotulo: string; icone: string };
 export type CtxTopicos = { tipoNegocio?: string | null; modalidade?: string | null; temHoras?: boolean; temKm?: boolean; temServicos?: boolean; modoKm?: string | null };
 
@@ -15,6 +15,7 @@ const T: Record<TopicoId, Topico> = {
   fotos: { id: 'fotos', rotulo: 'Fotos', icone: 'camera-outline' },
   despesas: { id: 'despesas', rotulo: 'Despesas', icone: 'receipt-outline' },
   financeiro: { id: 'financeiro', rotulo: 'Resumo', icone: 'cash-outline' },
+  pagamento: { id: 'pagamento', rotulo: 'Pagamento', icone: 'card-outline' },
   qualidade: { id: 'qualidade', rotulo: 'Testes', icone: 'shield-checkmark-outline' },
   assinaturas: { id: 'assinaturas', rotulo: 'Assinaturas', icone: 'create-outline' },
 };
@@ -38,7 +39,7 @@ export function topicosDisponiveis(c: CtxTopicos): Topico[] {
   l.push(T.fotos);
   if (!interna) l.push(T.despesas);
   if (interna) l.push(T.qualidade);
-  l.push(T.financeiro, T.assinaturas);
+  l.push(T.financeiro, T.pagamento, T.assinaturas);
   return l;
 }
 

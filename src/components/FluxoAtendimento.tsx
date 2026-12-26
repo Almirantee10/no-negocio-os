@@ -24,6 +24,8 @@ import { formatBRL, parseBRL, totalItens, ajusteFinal, type Item } from '../lib/
 import { FORMAS } from './Recebimento';
 import { formasAtivas } from '../lib/formasPagamento';
 import { SeletorItens } from './SeletorItens';
+import { EtapaPagamento } from './EtapaPagamento';
+import { validarPagamento, rotuloForma, rotuloCondicao, type CondPag } from '../lib/pagamento';
 import { EtapaKmFinal, EtapaKmInicial } from './EtapasKm';
 import { AssinaturaCanvas } from './AssinaturaCanvas';
 import { AssinaturaRemota } from './AssinaturaRemota';
@@ -54,7 +56,7 @@ export type Campos = { diagnostico: string; servico: string; relatorio: string; 
 type Dados = NonNullable<ReturnType<typeof useOs>['data']>;
 type Props = {
   salvarAgora?: () => Promise<void>; data: Dados; campos: Campos; editar: (p: Partial<Campos>) => void; itens: Item[]; setItens: (i: Item[]) => void; desconto: string; setDesconto: (s: string) => void; negociado: string; setNegociado: (s: string) => void;
-  salvando: boolean; salvoEm: Date | null; venc: string; setVenc: (s: string) => void; parcelas: string; setParcelas: (s: string) => void; forma: string; setForma: (s: string) => void;
+  salvando: boolean; salvoEm: Date | null; venc: string; setVenc: (s: string) => void; parcelas: string; setParcelas: (s: string) => void; forma: string; setForma: (s: string) => void; condicao: string; setCondicao: (s: string) => void; obsPag: string; setObsPag: (s: string) => void;
   onFinalizar: () => void; finalizando: boolean; run: (fn: () => Promise<unknown>, ok?: string) => Promise<void>;
 };
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'medium' }) : '—');
@@ -167,7 +169,10 @@ export function FluxoAtendimento(p: Props) {
   const itensResumo = rodando && cobrarHora && estSeg ? aplicarCobrancaAuto(itens, { horas: regsHoras(estSeg), valorHora: vHora != null ? Number(vHora) : null, cobrarHora, kms: regsKm, valorKm: vKm != null ? Number(vKm) : null, cobrarKm, equipe }, (i) => ({ ...i, custo_unit: 0 } as Item)) : itens;
   const adjR = ajusteFinal(itensResumo, parseBRL(desconto), negNum);
   const resumoFin = resumoFinanceiro(itensResumo, adjR.desconto, { acrescimo: adjR.acrescimo, tipoNegocio: os.tipo_negocio, modalidade: os.modalidade, valorHora: vHora != null ? Number(vHora) : null, valorKm: vKm != null ? Number(vKm) : null }); const [previa, setPrevia] = useState(false); const [erroPrevia, setErroPrevia] = useState<string | null>(null);
-  async function verPrevia() { setErroPrevia(null); setPrevia(true); try { const { url } = await gerarPdf('os', os.id); await Linking.openURL(url); } catch (e: any) { setErroPrevia(e.message ?? 'Não foi possível gerar a prévia.'); } finally { setPrevia(false); } }
+  const condPag: CondPag = { forma: p.forma, condicao: p.condicao, venc: p.venc, parcelas: p.parcelas, obs: p.obsPag };
+  const mudarPag = (x: Partial<CondPag>) => { if (x.forma !== undefined) p.setForma(x.forma); if (x.condicao !== undefined) p.setCondicao(x.condicao); if (x.venc !== undefined) p.setVenc(x.venc); if (x.parcelas !== undefined) p.setParcelas(x.parcelas); if (x.obs !== undefined) p.setObsPag(x.obs); };
+  // A prévia sempre usa o que está na tela: salva os campos (inclusive pagamento) antes de gerar. Não finaliza, não muda status, não gera cobrança.
+  async function verPrevia() { setErroPrevia(null); setPrevia(true); try { await p.salvarAgora?.(); const { url } = await gerarPdf('os', os.id); await Linking.openURL(url); } catch (e: any) { setErroPrevia(e.message ?? 'Não foi possível gerar a prévia.'); } finally { setPrevia(false); } }
   const tecnico = os.tecnico_id === session?.user.id ? 'Você' : (nomeTec(os.tecnico_id) ?? empresa?.responsavel ?? '—');
   const end = data.endereco ? [data.endereco.logradouro, data.endereco.numero, data.endereco.complemento, data.endereco.bairro, [data.endereco.cidade, data.endereco.uf].filter(Boolean).join('/')].filter(Boolean).join(', ') : null;
   const eq = os.equipamentos ? `${os.equipamentos.nome} ${os.equipamentos.marca ?? ''} ${os.equipamentos.modelo ?? ''}`.trim() : null;
@@ -369,6 +374,7 @@ export function FluxoAtendimento(p: Props) {
         <FotosFase osId={os.id} fase={faseFoto} midias={midias} editavel={editavelOs} />
       </>;
       case 'despesas': return <><SeletorItens itens={itens} onChange={setItens} grupo="despesas" salvar={p.salvarAgora} /><Cartao><Texto muted>Despesas adicionais {formatBRL(sub(['despesa']))}</Texto></Cartao></>;
+      case 'pagamento': return <EtapaPagamento total={adjR.total} valor={condPag} onChange={mudarPag} onPrevia={() => void verPrevia()} carregandoPrevia={previa} erroPrevia={erroPrevia} />;
       case 'financeiro': return <>
         {interna && os.status !== 'cancelada' ? <RegistrarFotos osId={os.id} midias={midias} editavel={editavelOs} /> : null}
         <ResumoFinanceiro resumo={resumoFin} estimativa={rodando && !!estSeg} />
@@ -428,6 +434,7 @@ export function FluxoAtendimento(p: Props) {
       case 'fotos': { const a = midias.some((x) => x.tipo === 'foto' && x.fase === 'antes'); const d = midias.some((x) => x.tipo === 'foto' && x.fase === 'depois'); if (os.tipo_negocio === 'interna') return a && d ? 'ok' : a || d ? 'pend' : 'vazio'; return midias.some((x) => x.tipo === 'foto') ? 'ok' : 'vazio'; }
       case 'assinaturas': return os.assinatura_cliente_path && os.assinatura_tecnico_path ? 'ok' : os.assinatura_cliente_path || os.assinatura_tecnico_path ? 'pend' : 'vazio';
       case 'financeiro': return itens.length || os.status === 'concluida' ? 'ok' : 'vazio';
+      case 'pagamento': return confirmadas.includes('pagamento') || os.status === 'concluida' ? 'ok' : 'vazio';
       default: return 'vazio';
     }
   };
@@ -435,13 +442,13 @@ export function FluxoAtendimento(p: Props) {
   const idxAtual = topicos.findIndex((x) => x.id === topico); const proximo = topicos[idxAtual + 1]; const anterior = topicos[idxAtual - 1];
   const rolarTopo = () => { try { if (typeof window !== 'undefined' && (window as any).scrollTo) (window as any).scrollTo(0, 0); } catch { /* rolagem é opcional */ } };
   const [avancando, setAvancando] = useState(false);
-  const salvarEAvancar = async () => { setAvancando(true); try { await p.salvarAgora?.(); } catch (e: any) { setAvancando(false); setAviso(e?.message ?? 'Não foi possível salvar esta etapa. Tente novamente.'); return; } try { confirmar(topico); if (proximo) ir(proximo.id); else setFinalizar(true); rolarTopo(); } finally { setAvancando(false); } };
+  const salvarEAvancar = async () => { if (topico === 'pagamento') { const e = validarPagamento(condPag); if (e) { setAviso(e); return; } } setAvancando(true); try { await p.salvarAgora?.(); } catch (e: any) { setAvancando(false); setAviso(e?.message ?? 'Não foi possível salvar esta etapa. Tente novamente.'); return; } try { confirmar(topico); if (proximo) ir(proximo.id); else setFinalizar(true); rolarTopo(); } finally { setAvancando(false); } };
   const continuarEtapa = () => { confirmar(topico); if (proximo) ir(proximo.id); else setFinalizar(true); rolarTopo(); };
   const proprioAvanco = topico === 'km_ini' || topico === 'km_fim'; const deslKey = data.deslocamentos.map((d) => `${d.id}:${d.km_ini}:${d.km_fim}:${d.foto_ini_path ? 1 : 0}${d.foto_fim_path ? 1 : 0}`).join('|');
   const navEtapas = !finalizar && os.status !== 'cancelada' ? (
     <View testID="nav-etapas" style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
       <Botao titulo="Voltar" variante="secundario" icone="arrow-back" onPress={() => { if (anterior) { ir(anterior.id); rolarTopo(); } }} desabilitado={!anterior} testID="etapa-voltar" style={{ flex: 1, minHeight: 52 }} />
-      {proprioAvanco ? null : <Botao titulo={proximo ? 'Salvar e avançar' : 'Salvar e revisar'} onPress={() => void salvarEAvancar()} carregando={avancando} testID="etapa-avancar" style={{ flex: 2, minHeight: 52 }} />}
+      {proprioAvanco ? null : <Botao titulo={topico === 'financeiro' || topico === 'pagamento' ? 'Salvar e continuar' : proximo ? 'Salvar e avançar' : 'Salvar e revisar'} onPress={() => void salvarEAvancar()} carregando={avancando} testID="etapa-avancar" style={{ flex: 2, minHeight: 52 }} />}
     </View>) : null;
   const L = useLayout(); const desk = L.desktop && Platform.OS === 'web';
   const botaoFinal = <Botao titulo={pend.length ? `Finalizar O.S. (${pend.length} pendência${pend.length > 1 ? 's' : ''})` : 'Finalizar O.S.'} onPress={() => setFinalizar(true)} testID="finalizar-os" style={{ minHeight: 56 }} />;
@@ -472,11 +479,9 @@ export function FluxoAtendimento(p: Props) {
     {!desk ? <ResumoFinanceiro resumo={resumoFin} estimativa={rodando && !!estSeg} /> : null}
     {pode('desconto.conceder') ? <Campo rotulo="Desconto (R$)" value={desconto} onChangeText={setDesconto} keyboardType="decimal-pad" /> : null}
     <Texto muted>Ao finalizar, a O.S. é concluída e a conta a receber é gerada (pendente: o recebimento só conta quando o pagamento for registrado).</Texto>
-    <Botao titulo="Visualizar prévia do PDF" variante="secundario" onPress={verPrevia} carregando={previa} testID="previa-pdf" icone="document-text-outline" />
-    {erroPrevia ? <Erro mensagem={erroPrevia} /> : null}
-    <CampoData rotulo="Primeiro vencimento (AAAA-MM-DD)" value={p.venc} onChangeText={p.setVenc} />
-    <Campo rotulo="Número de parcelas" value={p.parcelas} onChangeText={p.setParcelas} keyboardType="number-pad" />
-    <Seletor rotulo="Forma de pagamento" opcoes={formasAtivas(FORMAS, (emp as any)?.formas_pagamento, p.forma).map(([i, n]) => ({ id: i, rotulo: n }))} valor={p.forma} onChange={(v) => p.setForma(v ?? 'pix')} />
+    <Cartao testID="final-pagamento"><Texto style={{ fontWeight: '800' }}>Pagamento definido</Texto>
+      <Texto muted>{rotuloForma(p.forma)} · {rotuloCondicao(p.condicao)}{p.condicao === 'a_prazo' || p.condicao === 'parcelado' ? ` · vencimento ${p.venc}` : ''}{p.condicao === 'parcelado' ? ` · ${p.parcelas}x` : ''}</Texto>
+      <Pressable onPress={() => ir('pagamento')} testID="final-editar-pagamento"><Texto style={{ color: tema.primary, fontWeight: '700' }}>Alterar na etapa Pagamento ›</Texto></Pressable></Cartao>
     <Botao titulo="Confirmar e finalizar O.S." onPress={confirmarFinal} carregando={p.finalizando} desabilitado={pend.length > 0} testID="confirmar-finalizar" />
     <Botao titulo="Voltar ao atendimento" variante="secundario" onPress={() => setFinalizar(false)} />
   </>;

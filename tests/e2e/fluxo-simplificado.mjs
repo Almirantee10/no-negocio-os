@@ -42,7 +42,7 @@ try {
   await pub.close();
   await page.reload(); await page.getByTestId('topico-assinaturas').click(); await page.getByText(/Cliente assinou em/).waitFor({ timeout: 15000 }); check(true, 'assinatura remota aparece na O.S.');
   await assinarEm(page, 'Assinatura do técnico'); await page.getByText(/Técnico assinou em/).waitFor({ timeout: 15000 });
-  await page.getByTestId('finalizar-os').click(); await page.getByLabel('Número de parcelas').fill('1'); await page.getByTestId('confirmar-finalizar').click();
+  await page.getByTestId('finalizar-os').click(); await page.getByTestId('confirmar-finalizar').click();
   await page.getByText('O.S. finalizada').waitFor({ timeout: 20000 }); check(true, 'O.S. finalizada após assinatura remota');
 
   // 4. hora corrida: sem etapa de orçamento

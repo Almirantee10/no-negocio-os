@@ -18,7 +18,8 @@ import { Retirada } from '../../src/components/Retirada';
 import { FluxoAtendimento, type Campos } from '../../src/components/FluxoAtendimento';
 import { ROTULO_STATUS_FIN, statusFinDaConta } from '../../src/lib/kanban';
 import { formatDuracao, formatDuracaoCurta, horasEfetivasSeg, kmTotal } from '../../src/lib/fluxo';
-import { Recebimento, FORMAS } from '../../src/components/Recebimento';
+import { CartaoFinanceiroOs } from '../../src/components/CartaoFinanceiroOs';
+import { nParcelas, precisaVenc, validarPagamento } from '../../src/lib/pagamento';
 import { AcoesPdf } from '../../src/components/AcoesPdf';
 import { Recolhivel } from '../../src/components/Recolhivel';
 import { MenuAcoes } from '../../src/components/MenuAcoes';
@@ -34,22 +35,23 @@ export default function OsDetalhe() {
   const { data, isLoading, error, refetch } = useOs(id); const m = useOsMutations(); const excluirOs = useExcluirOs(); const { empresa, pode } = useSessao();
   const [campos, setCampos] = useState<Campos>({ diagnostico: '', servico: '', relatorio: '', recomendacoes: '', km: '', deslocamento_min: '', garantia_dias: '', condicoes_pagamento: '', defeito: '', pecas_trocadas: '', materiais_usados: '', obs_tecnicas: '', servicos_adicionais: '', obs_iniciais: '' });
   const [excluindo, setExcluindo] = useState(false); const [itens, setItensS] = useState<Item[]>([]); const [desconto, setDescontoS] = useState(''); const [negociado, setNegociadoS] = useState('');
-  const [venc, setVenc] = useState(hoje()); const [parcelas, setParcelas] = useState('1'); const [forma, setForma] = useState('pix');
+  const [venc, setVencS] = useState(hoje()); const [parcelas, setParcelasS] = useState('1'); const [forma, setFormaS] = useState('pix'); const [condicao, setCondicaoS] = useState('a_vista'); const [obsPag, setObsPagS] = useState('');
   const [msg, setMsg] = useState<string | null>(null); const [erro, setErro] = useState<string | null>(null);
   const [motivo, setMotivo] = useState(''); const [reabrindo, setReabrindo] = useState(false);
   const [sujo, setSujo] = useState(false); const [salvoEm, setSalvoEm] = useState<Date | null>(null); const [salvando, setSalvando] = useState(false);
   const editar = (p: Partial<Campos>) => { setCampos((c) => ({ ...c, ...p })); setSujo(true); };
   const setItens = (i: Item[]) => { setItensS(i); setSujo(true); };
   const setDesconto = (d: string) => { setDescontoS(d); setSujo(true); };
+  const setVenc = (v: string) => { setVencS(v); setSujo(true); }; const setParcelas = (v: string) => { setParcelasS(v); setSujo(true); }; const setForma = (v: string) => { setFormaS(v); setSujo(true); }; const setCondicao = (v: string) => { setCondicaoS(v); setSujo(true); }; const setObsPag = (v: string) => { setObsPagS(v); setSujo(true); };
   const txt = (v: string) => (v.trim() ? v : null);
   const num = (v: string) => (v.trim() === '' ? null : parseBRL(v));
-  const camposDb = () => ({ diagnostico: txt(campos.diagnostico), servico: txt(campos.servico), relatorio: txt(campos.relatorio), recomendacoes: txt(campos.recomendacoes), km: num(campos.km), deslocamento_min: campos.deslocamento_min.trim() ? Math.round(parseBRL(campos.deslocamento_min)) : null, garantia_dias: campos.garantia_dias.trim() ? Math.round(parseBRL(campos.garantia_dias)) : null, condicoes_pagamento: txt(campos.condicoes_pagamento), forma_pagamento: forma, defeito: txt(campos.defeito), pecas_trocadas: txt(campos.pecas_trocadas), materiais_usados: txt(campos.materiais_usados), obs_tecnicas: txt(campos.obs_tecnicas), servicos_adicionais: txt(campos.servicos_adicionais), obs_iniciais: txt(campos.obs_iniciais) });
+  const camposDb = () => ({ diagnostico: txt(campos.diagnostico), servico: txt(campos.servico), relatorio: txt(campos.relatorio), recomendacoes: txt(campos.recomendacoes), km: num(campos.km), deslocamento_min: campos.deslocamento_min.trim() ? Math.round(parseBRL(campos.deslocamento_min)) : null, garantia_dias: campos.garantia_dias.trim() ? Math.round(parseBRL(campos.garantia_dias)) : null, condicoes_pagamento: txt(campos.condicoes_pagamento), forma_pagamento: forma, condicao_pagamento: condicao, venc_pagamento: /^\d{4}-\d{2}-\d{2}$/.test(venc) ? venc : null, parcelas_pagamento: Math.min(24, Math.max(1, Math.round(Number(parcelas)) || 1)), obs_pagamento: txt(obsPag), defeito: txt(campos.defeito), pecas_trocadas: txt(campos.pecas_trocadas), materiais_usados: txt(campos.materiais_usados), obs_tecnicas: txt(campos.obs_tecnicas), servicos_adicionais: txt(campos.servicos_adicionais), obs_iniciais: txt(campos.obs_iniciais) });
 
   // Carrega os campos uma vez por O.S. (não sobrescreve o que o técnico está digitando).
   useEffect(() => {
     if (!data) return; const o = data.os;
     setCampos({ diagnostico: o.diagnostico ?? '', servico: o.servico ?? '', relatorio: o.relatorio ?? '', recomendacoes: o.recomendacoes ?? '', km: o.km != null ? String(o.km) : '', deslocamento_min: o.deslocamento_min != null ? String(o.deslocamento_min) : '', garantia_dias: o.garantia_dias != null ? String(o.garantia_dias) : '', condicoes_pagamento: o.condicoes_pagamento ?? '', defeito: o.defeito ?? '', pecas_trocadas: o.pecas_trocadas ?? '', materiais_usados: o.materiais_usados ?? '', obs_tecnicas: o.obs_tecnicas ?? '', servicos_adicionais: o.servicos_adicionais ?? '', obs_iniciais: o.obs_iniciais ?? '' });
-    setDescontoS(Number(o.desconto) ? String(o.desconto).replace('.', ',') : ''); setNegociadoS((o as any).valor_negociado != null ? String((o as any).valor_negociado).replace('.', ',') : ''); setForma(o.forma_pagamento ?? 'pix'); setSujo(false);
+    setDescontoS(Number(o.desconto) ? String(o.desconto).replace('.', ',') : ''); setNegociadoS((o as any).valor_negociado != null ? String((o as any).valor_negociado).replace('.', ',') : ''); setFormaS(o.forma_pagamento ?? 'pix'); setCondicaoS((o as any).condicao_pagamento ?? 'a_vista'); if ((o as any).venc_pagamento) setVencS((o as any).venc_pagamento); setParcelasS(String((o as any).parcelas_pagamento ?? 1)); setObsPagS((o as any).obs_pagamento ?? ''); setSujo(false);
     // Recupera rascunho local (falha de rede, app fechado antes de sincronizar).
     if (!['concluida', 'cancelada'].includes(o.status)) void lerRascunho(o.id).then((r) => { if (r?.campos) { setCampos((c) => ({ ...c, ...r.campos })); if (r.itens) setItensS(r.itens); if (r.desconto != null) setDescontoS(r.desconto); setSujo(true); } });
   }, [data?.os.id]);
@@ -72,7 +74,7 @@ export default function OsDetalhe() {
       } catch (e: any) { setErro(e.message); } finally { setSalvando(false); }
     }, 1200);
     return () => clearTimeout(h);
-  }, [campos, itens, desconto, negociado, forma, sujo]);
+  }, [campos, itens, desconto, negociado, forma, condicao, venc, parcelas, obsPag, sujo]);
 
   if (isLoading) return <Tela><Cabecalho titulo="O.S." /><Carregando /></Tela>;
   if (error || !data) return <Tela><Cabecalho titulo="O.S." /><Erro mensagem="Não foi possível carregar a O.S." onTentar={() => refetch()} /></Tela>;
@@ -89,13 +91,13 @@ export default function OsDetalhe() {
     const obrig = empresa?.campos_obrigatorios_conclusao ?? [];
     const falta = camposFaltantes({ ...os, ...{ diagnostico: campos.diagnostico, servico: campos.servico, relatorio: campos.relatorio, recomendacoes: campos.recomendacoes, garantia_dias: campos.garantia_dias } }, obrig);
     if (falta.length) return setErro(`Preencha antes de finalizar: ${falta.map((k) => ROTULO_CAMPO[k] ?? k).join(', ')}.`);
-    const n = Math.round(parseBRL(parcelas)); if (!(n >= 1 && n <= 24)) return setErro('Parcelas: informe de 1 a 24.');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(venc)) return setErro('Vencimento deve estar no formato AAAA-MM-DD.');
+    const ep = validarPagamento({ forma, condicao, venc, parcelas, obs: obsPag }); if (ep) return setErro(`${ep} (etapa Pagamento)`);
+    const n = nParcelas({ forma, condicao, venc, parcelas, obs: obsPag }); const vencFin = precisaVenc(condicao) ? venc : hoje();
     await run(async () => {
       await m.atualizar.mutateAsync({ id: os.id, campos: camposDb() });
       { const a = ajusteFinal(itens, parseBRL(desconto), negociado.trim() ? parseBRL(negociado) : null); await m.itens.mutateAsync({ id: os.id, itens, desconto: a.desconto, acrescimo: a.acrescimo, valor_negociado: a.negociado }); }
       if (!proximosStatus(os.status).includes('concluida') && os.status !== 'concluida') await m.status.mutateAsync({ id: os.id, para: 'em_atendimento', iniciar: true });
-      await m.finalizar.mutateAsync({ id: os.id, vencimento: venc, parcelas: n });
+      await m.finalizar.mutateAsync({ id: os.id, vencimento: vencFin, parcelas: n });
     }, 'O.S. finalizada e conta a receber gerada.');
   }
 
@@ -103,12 +105,13 @@ export default function OsDetalhe() {
     <Tela>
       <Cabecalho titulo={`O.S. #${os.numero}`} direita={<MenuAcoes itens={pode('os.ver_todas') && pode('os.editar') ? [{ rotulo: 'Excluir O.S.', perigo: true, onPress: () => setExcluindo(true) }] : []} />} />
       <CabecalhoOs os={os} conta={conta as any} tipo={(data as any).tipo} endereco={(data as any).endereco ? [(data as any).endereco.logradouro, (data as any).endereco.numero, (data as any).endereco.bairro, [(data as any).endereco.cidade, (data as any).endereco.uf].filter(Boolean).join('/')].filter(Boolean).join(', ') : null} />
+      {final && (os.status === 'concluida' || conta) ? <CartaoFinanceiroOs os={os} conta={conta} total={t.total} podeEditar={pode('financeiro.editar')} /> : null}
       {(os as any).tipo_negocio === 'interna' && os.status !== 'cancelada' ? <AcompanhamentoCliente os={os as any} /> : null}
       {!final ? <>
         <ContaDoDocumento tabela="ordens_servico" id={os.id} atual={(os as any).dados_pagamento_id ?? null} />
         {msg ? <Sucesso mensagem={msg} /> : null}{erro ? <Erro mensagem={erro} /> : null}
         <FluxoAtendimento data={data} campos={campos} editar={editar} itens={itens} setItens={setItens} desconto={desconto} setDesconto={setDesconto} negociado={negociado} setNegociado={(v: string) => { setNegociadoS(v); setSujo(true); }}
-          salvando={salvando} salvoEm={salvoEm} venc={venc} setVenc={setVenc} parcelas={parcelas} setParcelas={setParcelas} forma={forma} setForma={setForma}
+          salvando={salvando} salvoEm={salvoEm} venc={venc} setVenc={setVenc} parcelas={parcelas} setParcelas={setParcelas} forma={forma} setForma={setForma} condicao={condicao} setCondicao={setCondicao} obsPag={obsPag} setObsPag={setObsPag}
           onFinalizar={finalizar} salvarAgora={salvarAgora} finalizando={m.finalizar.isPending} run={run} />
       </> : <>
         <Cartao testID="os-final-documento"><Titulo>{os.status === 'cancelada' ? 'O.S. cancelada' : 'O.S. finalizada'}</Titulo><Texto muted>Visualize, baixe, reimprima ou envie a O.S. quando precisar.</Texto>
@@ -133,9 +136,7 @@ export default function OsDetalhe() {
 
       {os.status === 'concluida' && (os as any).tipo_negocio === 'interna' ? <Qualidade osId={os.id} /> : null}
       {os.status === 'concluida' && (os as any).tipo_negocio === 'interna' ? <Retirada os={os as any} saldo={conta ? (conta as any).parcelas.filter((x: any) => x.status !== 'cancelada').reduce((a: number, x: any) => a + Math.max(Number(x.valor) - Number(x.pago), 0), 0) : 0} /> : null}
-      {final && conta ? <><Titulo>Recebimento</Titulo><Recebimento conta={conta} pode={pode('financeiro.editar')} /></> : null}
       {final ? <Botao titulo="Voltar para ordens de serviço" variante="secundario" onPress={() => router.push('/os')} testID="voltar-os" /> : null}
-      {final && !conta && os.status === 'concluida' ? <Texto muted>Sem conta a receber (valor total zero).</Texto> : null}
 
       {pode('os.ver_todas') && pode('os.editar') && excluindo ? <BotaoExcluir inicial semBotao onCancelar={() => setExcluindo(false)} rotulo="Excluir O.S." aviso={`Excluir a O.S. #${os.numero}? Itens, fotos, assinaturas, agenda e conta a receber (sem recebimentos) serão apagados. Isso não pode ser desfeito.`} onExcluir={async () => { await excluirOs.mutateAsync(os.id); router.replace('/os'); }} /> : null}
 
