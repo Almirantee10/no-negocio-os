@@ -134,9 +134,10 @@ export default function PainelOs() {
       <Campo rotulo="Buscar: nº, cliente, equipamento, marca, modelo, série, técnico…" value={f.busca} onChangeText={(v) => set({ busca: v })} testID="os-busca" />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
         <Chip rotulo="Minhas O.S." ativo={f.minhas || meu} onPress={() => { if (!meu) set({ minhas: !f.minhas }); }} />
-        {podeFin ? <Pressable testID="filtro-nao-recebidas" accessibilityRole="button" accessibilityState={{ selected: nrOn }} accessibilityLabel={`Não recebidas, ${cntNr.todas}`} onPress={() => void setNrSel(nrOn ? 'off' : 'todas')} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: nrOn ? t.primary : t.border, backgroundColor: nrOn ? t.primary : t.card }}>
-          <Text style={{ color: nrOn ? t.onPrimary : t.fg, fontWeight: '700', fontSize: 14 }}>Não recebidas</Text>
-          <View style={{ minWidth: 24, paddingHorizontal: 6, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: nrOn ? 'rgba(255,255,255,0.25)' : t.border }}><Text style={{ color: nrOn ? t.onPrimary : t.fg, fontWeight: '800', fontSize: 12 }}>{cntNr.todas}</Text></View>
+        {podeFin ? <Pressable testID="filtro-nao-recebidas" accessibilityRole="button" accessibilityState={{ selected: nrOn }} accessibilityLabel={`Não recebidas, ${cntNr.todas}`} onPress={() => void setNrSel(nrOn ? 'off' : 'todas')} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: nrOn ? '#EF4444' : '#DC262655', backgroundColor: nrOn ? '#EF4444' : '#DC26261A' }}>
+          <Ionicons name="cash-outline" size={16} color={nrOn ? '#FFFFFF' : '#DC2626'} />
+          <Text style={{ color: nrOn ? '#FFFFFF' : t.fg, fontWeight: '700', fontSize: 14 }}>Não recebidas</Text>
+          <View style={{ minWidth: 24, paddingHorizontal: 6, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: nrOn ? 'rgba(255,255,255,0.28)' : '#DC262626' }}><Text style={{ color: nrOn ? '#FFFFFF' : t.fg, fontWeight: '800', fontSize: 12 }}>{cntNr.todas}</Text></View>
         </Pressable> : null}
         <Chip rotulo="Atrasadas" ativo={f.atrasadas} onPress={() => set({ atrasadas: !f.atrasadas })} />
         {mostraCobranca ? <Chip rotulo="Hora corrida" ativo={f.modalidade === 'hora_corrida'} onPress={() => set({ modalidade: f.modalidade === 'hora_corrida' ? null : 'hora_corrida' })} /> : null}
