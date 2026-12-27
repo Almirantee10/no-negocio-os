@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>No Negócio O.S.</title></head>
+<body style="margin:0;padding:0;background:#f4f4f5;font-family:Arial,Helvetica,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f5"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:16px;overflow:hidden">
+<tr><td style="padding:24px 28px 8px"><img src="https://nonegocioos.com.br/logo-horizontal.png" alt="No Negócio O.S." width="190" style="display:block;border:0;height:auto"></td></tr>
+{{ if .Data.plano }}
+<tr><td style="background:#166534;padding:22px 28px;color:#ffffff"><div style="font-size:24px;font-weight:800">Seu pagamento foi confirmado!</div><div style="font-size:15px;margin-top:4px">Seja bem-vindo ao No Negócio O.S.</div></td></tr>
+<tr><td style="padding:24px 28px 0;font-size:15px;line-height:22px;color:#0a0a0a">Olá, {{ .Data.nome }}!<br><br>Sua assinatura foi confirmada e você está a poucos passos de começar a organizar seus atendimentos e ter uma gestão mais eficiente.</td></tr>
+<tr><td style="padding:20px 28px 0"><div style="font-size:16px;font-weight:800;margin-bottom:6px">Informações da sua assinatura</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #e4e4e7;border-bottom:1px solid #e4e4e7">
+<tr><td style="padding:6px 0;color:#52525b;font-size:14px">Plano contratado</td><td style="padding:6px 0;text-align:right;font-weight:700;font-size:14px;color:#0a0a0a">{{ .Data.plano }}</td></tr>
+<tr><td style="padding:6px 0;color:#52525b;font-size:14px">Valor da assinatura</td><td style="padding:6px 0;text-align:right;font-weight:700;font-size:14px;color:#0a0a0a">{{ .Data.valor }} por mês</td></tr>
+<tr><td style="padding:6px 0;color:#52525b;font-size:14px">E-mail de acesso</td><td style="padding:6px 0;text-align:right;font-weight:700;font-size:14px;color:#0a0a0a">{{ .Email }}</td></tr>
+<tr><td style="padding:6px 0;color:#52525b;font-size:14px">Situação do pagamento</td><td style="padding:6px 0;text-align:right;font-weight:700;font-size:14px;color:#166534">Confirmado</td></tr>
+</table></td></tr>
+<tr><td style="padding:22px 28px 0"><div style="font-size:16px;font-weight:800;margin-bottom:6px">Como começar a utilizar o aplicativo?</div>
+<table role="presentation" cellpadding="0" cellspacing="0">
+<tr><td style="width:30px;vertical-align:top;padding:5px 0"><div style="width:24px;height:24px;border-radius:12px;background:#166534;color:#fff;font-weight:700;font-size:13px;line-height:24px;text-align:center">1</div></td><td style="padding:5px 0 5px 8px;font-size:15px;color:#0a0a0a">Clique no botão abaixo para ativar sua conta.</td></tr>
+<tr><td style="width:30px;vertical-align:top;padding:5px 0"><div style="width:24px;height:24px;border-radius:12px;background:#166534;color:#fff;font-weight:700;font-size:13px;line-height:24px;text-align:center">2</div></td><td style="padding:5px 0 5px 8px;font-size:15px;color:#0a0a0a">Crie sua senha de acesso.</td></tr>
+<tr><td style="width:30px;vertical-align:top;padding:5px 0"><div style="width:24px;height:24px;border-radius:12px;background:#166534;color:#fff;font-weight:700;font-size:13px;line-height:24px;text-align:center">3</div></td><td style="padding:5px 0 5px 8px;font-size:15px;color:#0a0a0a">Complete o cadastro da sua empresa.</td></tr>
+<tr><td style="width:30px;vertical-align:top;padding:5px 0"><div style="width:24px;height:24px;border-radius:12px;background:#166534;color:#fff;font-weight:700;font-size:13px;line-height:24px;text-align:center">4</div></td><td style="padding:5px 0 5px 8px;font-size:15px;color:#0a0a0a">Pronto! Comece a utilizar todas as funcionalidades do seu plano.</td></tr>
+</table></td></tr>
+{{ else }}
+<tr><td style="background:#166534;padding:22px 28px;color:#ffffff"><div style="font-size:24px;font-weight:800">Você foi convidado!</div><div style="font-size:15px;margin-top:4px">Acesse o No Negócio O.S.</div></td></tr>
+<tr><td style="padding:24px 28px 0;font-size:15px;line-height:22px;color:#0a0a0a">Você recebeu um convite para acessar o No Negócio O.S. com o e-mail <b>{{ .Email }}</b>. Clique no botão abaixo para ativar sua conta e criar sua senha.</td></tr>
+{{ end }}
+<tr><td align="center" style="padding:26px 28px 6px"><a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#166534;color:#ffffff;text-decoration:none;font-weight:800;font-size:16px;padding:15px 34px;border-radius:12px">ATIVAR MINHA CONTA</a></td></tr>
+<tr><td style="padding:10px 28px 0;font-size:13px;color:#52525b;text-align:center">Utilize o mesmo e-mail informado no momento da contratação. Este link é pessoal, tem prazo de validade e só pode ser usado uma vez.</td></tr>
+<tr><td style="padding:22px 28px 0;font-size:14px;line-height:21px;color:#0a0a0a">Caso tenha alguma dificuldade durante a ativação ou configuração inicial, nossa equipe está disponível para ajudar.</td></tr>
+<tr><td align="center" style="padding:14px 28px 4px"><a href="https://app.nonegocioos.com.br/suporte" style="display:inline-block;border:2px solid #166534;color:#166534;text-decoration:none;font-weight:800;font-size:14px;padding:11px 26px;border-radius:12px">FALAR COM O SUPORTE</a></td></tr>
+<tr><td style="padding:24px 28px 28px;font-size:14px;color:#0a0a0a;text-align:center;border-top:1px solid #e4e4e7"><div style="font-weight:800">Obrigado por escolher o No Negócio O.S.</div><div style="color:#52525b;margin-top:4px">Seu serviço organizado, seu negócio no controle.</div><div style="color:#a1a1aa;font-size:12px;margin-top:10px">No Negócio | Gestão mais eficiente</div></td></tr>
+</table></td></tr></table></body></html>
