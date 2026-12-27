@@ -1,12 +1,11 @@
-// Regras de senha em português (espelham as exigências do Supabase Auth: 8+ caracteres, maiúscula, minúscula e número).
-export const DICA_SENHA = 'Use no mínimo 8 caracteres, com letra maiúscula, letra minúscula e número.';
+// Regras de senha em português (espelham as exigências do Supabase Auth: 8+ caracteres, com letras e números).
+export const DICA_SENHA = 'Use no mínimo 8 caracteres, com letras e números.';
 
 export function validarSenha(s: string): string | null {
   const falta: string[] = [];
   if (s.length < 8) falta.push('pelo menos 8 caracteres');
-  if (!/[a-z]/.test(s)) falta.push('uma letra minúscula');
-  if (!/[A-Z]/.test(s)) falta.push('uma letra maiúscula');
-  if (!/\d/.test(s)) falta.push('um número');
+  if (!/[A-Za-z]/.test(s)) falta.push('letras');
+  if (!/\d/.test(s)) falta.push('números');
   if (!falta.length) return null;
   const lista = falta.length === 1 ? falta[0] : `${falta.slice(0, -1).join(', ')} e ${falta[falta.length - 1]}`;
   return `A senha precisa ter ${lista}.`;
