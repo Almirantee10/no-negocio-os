@@ -31,9 +31,14 @@ export function SessaoProvider({ children }: { children: React.ReactNode }) {
   const carregarEmpresa = useCallback(async (s: Session | null) => {
     if (!s) { setEmpresa(null); setPapel(null); setPermissoes(new Set()); definirMarca({}); return; }
     // Falha de rede/renovação de sessão NÃO pode zerar empresa e permissões (o menu sumiria até a próxima recarga).
-    const q1 = await supabase.from('membros').select('papel, permissoes_extra, empresas(*)').eq('user_id', s.user.id).eq('ativo', true).limit(1).maybeSingle();
+    const q1 = await supabase.from('membros').select('papel, permissoes_extra, empresas(*, assinaturas(status))').eq('user_id', s.user.id).eq('ativo', true);
     if (q1.error) { await usarPerfilSalvo(s.user.id); return; }
-    const m = q1.data;
+    // Com mais de uma empresa, abre a que tem assinatura em vigor (nunca uma pendente por engano); sem isso, a primeira.
+    const VIGENTE = ['ativa', 'cortesia', 'liberada_manual', 'em_teste'];
+    const stDe = (x: any) => { const a = x?.empresas?.assinaturas; return (Array.isArray(a) ? a[0] : a)?.status as string | undefined; };
+    const lista = (q1.data ?? []) as any[];
+    const m = lista.find((x) => VIGENTE.includes(stDe(x) ?? '')) ?? lista[0] ?? null;
+    if (m?.empresas) delete (m.empresas as any).assinaturas;
     if (!m || !m.empresas) { setEmpresa(null); setPapel(null); setPermissoes(new Set()); return; }
     const q2 = await supabase.from('permissoes_papel').select('chave').eq('papel', m.papel);
     if (q2.error) { await usarPerfilSalvo(s.user.id); return; }
