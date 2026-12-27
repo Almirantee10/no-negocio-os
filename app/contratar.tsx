@@ -35,7 +35,7 @@ export default function Contratar() {
   }
   const pl = PLANOS[plano];
   return (
-    <AuthTela titulo="Contratar agora" descricao="Pague e receba por e-mail o link para ativar sua conta. Sem cadastro antes do pagamento.">
+    <AuthTela titulo="Contratar agora" descricao="Pague e receba por e-mail o link para ativar sua conta.">
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
         <Chip rotulo="MASTER · R$ 189,99" ativo={plano === 'master'} onPress={() => setPlano('master')} testID="plano-master" />
         <Chip rotulo="PRO · R$ 99,99" ativo={plano === 'pro'} onPress={() => setPlano('pro')} testID="plano-pro" />
