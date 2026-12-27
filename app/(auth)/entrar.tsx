@@ -4,12 +4,15 @@ import { Link } from 'expo-router';
 import { supabase } from '../../src/lib/supabase';
 import { useTheme } from '../../src/lib/useTheme';
 import { reenviarAtivacaoPorEmail } from '../../src/lib/contratarApi';
+import { Captcha, useCaptcha } from '../../src/components/Captcha';
+import { erroCaptcha } from '../../src/lib/captcha';
 import { AuthBotao, AuthCampo, AuthLink, AuthMsg, AuthTela } from '../../src/components/AuthUi';
 
 export default function Entrar() {
   const t = useTheme();
   const [email, setEmail] = useState(''); const [senha, setSenha] = useState('');
   const [erro, setErro] = useState<string | null>(null); const [carregando, setCarregando] = useState(false);
+  const cap = useCaptcha();
   const [reenv, setReenv] = useState(false); const [emailR, setEmailR] = useState(''); const [msgR, setMsgR] = useState<string | null>(null); const [carR, setCarR] = useState(false);
   async function reenviar() {
     if (carR) return; setMsgR(null);
@@ -22,15 +25,17 @@ export default function Entrar() {
     if (carregando) return; setErro(null);
     if (!email.trim() || !senha) { setErro('Informe e-mail (ou login) e senha.'); return; }
     setCarregando(true);
-    const { error } = await supabase.auth.signInWithPassword({ email: email.includes('@') ? email.trim() : `${email.trim().toLowerCase()}@usuarios.nonegocio.app`, password: senha });
+    const { error } = await supabase.auth.signInWithPassword({ email: email.includes('@') ? email.trim() : `${email.trim().toLowerCase()}@usuarios.nonegocio.app`, password: senha, options: cap.token ? { captchaToken: cap.token } : undefined });
     setCarregando(false);
-    if (error) setErro(error.message === 'Invalid login credentials' ? 'Login/e-mail ou senha incorretos.' : error.message);
+    const semToken = cap.ativo && !cap.token; if (cap.ativo) cap.reiniciar();
+    if (error) setErro(erroCaptcha(error, semToken) ?? (error.message === 'Invalid login credentials' ? 'Login/e-mail ou senha incorretos.' : error.message));
   }
   return (
     <AuthTela titulo="Acesse sua conta" descricao="Bem-vindo ao NO NEGÓCIO O.S. Informe suas credenciais para acessar o sistema.">
       <AuthCampo rotulo="E-mail ou login" placeholder="Digite seu e-mail…" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="username" textContentType="username" returnKeyType="next" testID="email" />
       <AuthCampo rotulo="Senha" placeholder="Digite sua senha…" senha value={senha} onChangeText={setSenha} autoCapitalize="none" autoComplete="current-password" textContentType="password" returnKeyType="go" onSubmitEditing={entrar} testID="senha" />
       <View style={{ marginTop: -6, marginBottom: 16 }}><AuthLink href="/(auth)/recuperar" align="right">Esqueceu sua senha?</AuthLink></View>
+      {cap.ativo ? <Captcha {...cap.props} /> : null}
       {erro ? <AuthMsg tipo="erro" texto={erro} /> : null}
       <AuthBotao titulo="Entrar" onPress={entrar} carregando={carregando} testID="entrar" />
       <View style={{ height: 1, backgroundColor: t.border, marginTop: 22, marginBottom: 18 }} />
