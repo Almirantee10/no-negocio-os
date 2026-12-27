@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { DICA_SENHA, erroSenhaSupabase, validarSenha } from '../../src/lib/senha';
 import { View } from 'react-native';
 import { Logo } from '../../src/components/Logo';
 import { Link, useLocalSearchParams } from 'expo-router';
@@ -16,13 +17,14 @@ export default function Cadastro() {
     setErro(null);
     if (!cadastroAberto()) return setErro(MSG_CADASTRO_FECHADO);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setErro('Informe um e-mail válido.');
-    if (senha.length < 8) return setErro('A senha precisa ter pelo menos 8 caracteres.');
+    const inv = validarSenha(senha); if (inv) return setErro(inv);
     if (senha !== conf) return setErro('As senhas não conferem.');
     setCarregando(true);
     const { data, error } = await supabase.auth.signUp({ email: email.trim(), password: senha, options: seg ? { data: { tipo_negocio_inicial: seg } } : undefined });
     setCarregando(false);
     if (!error && data.user && (data.user.identities?.length ?? 1) === 0) return setErro('Este e-mail já está cadastrado. Entre na sua conta ou use "Esqueceu sua senha?" para recuperar o acesso.');
     if (error && /already registered|already been registered|user_already_exists/i.test(error.message)) return setErro('Este e-mail já está cadastrado. Entre na sua conta ou use "Esqueceu sua senha?" para recuperar o acesso.');
+    if (error && (error.code === 'weak_password' || /password/i.test(error.message))) return setErro(erroSenhaSupabase(error));
     if (error) return setErro(!cadastroAberto() || /database error|P0001|a partir de 15/i.test(error.message) ? MSG_CADASTRO_FECHADO : error.message);
     if (!data.session) setOk(true); // confirmacao de e-mail ativa
   }
@@ -33,7 +35,8 @@ export default function Cadastro() {
       {cadastroAberto() ? <Texto muted>Crie sua conta para organizar seus atendimentos, orçamentos e recebimentos.</Texto> : <Texto testID="cadastro-fechado" style={{ fontWeight: '700' }}>{MSG_CADASTRO_FECHADO}</Texto>}
       {seg ? <Texto testID="segmento-escolhido" style={{ fontWeight: '700' }}>Solução escolhida: {rotuloTipo(seg)}. Você poderá mudar na próxima etapa.</Texto> : null}
       <Campo rotulo="E-mail" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" testID="email" />
-      <Campo rotulo="Senha (mín. 8 caracteres)" value={senha} onChangeText={setSenha} secureTextEntry testID="senha" />
+      <Texto muted>{DICA_SENHA}</Texto>
+      <Campo rotulo="Senha" value={senha} onChangeText={setSenha} secureTextEntry testID="senha" />
       <Campo rotulo="Confirmar senha" value={conf} onChangeText={setConf} secureTextEntry testID="conf" />
       {erro ? <Erro mensagem={erro} /> : null}
       {ok ? <Sucesso mensagem="Enviamos um link de confirmação para o seu e-mail. Confirme e depois entre." /> : null}
