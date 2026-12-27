@@ -21,6 +21,7 @@ export const MENU_ADMIN: { id: string; rotulo: string; rota: string; icone: any;
   { id: 'atividades', rotulo: 'Monitoramento de atividades', rota: '/admin/atividades', icone: 'pulse', chave: 'historico.ver' },
   { id: 'funcs', rotulo: 'Funcionalidades', rota: '/admin/funcionalidades', icone: 'apps-outline', chave: 'empresas.ver' },
   { id: 'suporte', rotulo: 'Suporte', rota: '/admin/suporte', icone: 'help-buoy-outline', chave: 'empresas.ver' },
+  { id: 'emails', rotulo: 'Caixa de entrada', rota: '/admin/emails', icone: 'mail-unread-outline', chave: 'empresas.ver' },
   { id: 'sistema', rotulo: 'Saúde do sistema', rota: '/admin/sistema', icone: 'server-outline', chave: 'empresas.ver' },
   { id: 'testes', rotulo: 'Clientes em teste', rota: '/admin/testes', icone: 'timer-outline', chave: 'empresas.ver' },
   { id: 'assinantes', rotulo: 'Assinantes ativos', rota: '/admin/assinaturas?preset=ativos', icone: 'card-outline', chave: 'empresas.ver' },
