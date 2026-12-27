@@ -12,7 +12,7 @@ const fmt = (iso: string) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 
 
 export function useUrl(path: string) { const [u, setU] = useState<string | null>(null); useEffect(() => { void urlAssinada(path).then(setU); }, [path]); return u; }
 
-function Ampliar({ uri, onFechar }: { uri: string | null; onFechar: () => void }) {
+export function Ampliar({ uri, onFechar }: { uri: string | null; onFechar: () => void }) {
   return (
     <Modal visible={!!uri} transparent animationType="fade" onRequestClose={onFechar}>
       <Pressable onPress={onFechar} style={{ flex: 1, backgroundColor: '#000d', alignItems: 'center', justifyContent: 'center', padding: 12 }} testID="foto-ampliada">

@@ -32,6 +32,7 @@ import { AssinaturaRemota } from './AssinaturaRemota';
 import { OrcamentoOs } from './OrcamentoOs';
 import { AcoesPdf } from './AcoesPdf';
 import { AntesDepois, FotosFase } from './FotosFase';
+import { AbaFotosOs, BotaoFotoAtendimento } from './AbaFotosOs';
 import { Seletor } from './Seletor';
 import { permiteHoraCorrida } from '../lib/tiposNegocio';
 import { usaHorasKm } from '../lib/tiposNegocio';
@@ -356,6 +357,7 @@ export function FluxoAtendimento(p: Props) {
         <SeletorItens itens={itens} onChange={setItens} grupo="servicos" salvar={p.salvarAgora} />
         <Campo rotulo="Serviços adicionais identificados" value={campos.servicos_adicionais} onChangeText={(v) => editar({ servicos_adicionais: v })} multiline />
         <Cartao><Texto muted>Subtotal de serviços {formatBRL(sub(['servico'], true))}</Texto></Cartao>
+        <BotaoFotoAtendimento osId={os.id} finalidade="servico" editavel={editavelOs} />
       </>;
       case 'pecas': return <>
         <SeletorItens itens={itens} onChange={setItens} grupo="pecas" salvar={p.salvarAgora} />
@@ -370,14 +372,12 @@ export function FluxoAtendimento(p: Props) {
         <Campo rotulo="Recomendações ao cliente" value={campos.recomendacoes} onChangeText={(v) => editar({ recomendacoes: v })} multiline />
         <Campo rotulo="Observações adicionais" value={campos.obs_tecnicas} onChangeText={(v) => editar({ obs_tecnicas: v })} multiline />
         <Campo rotulo="Relatório técnico" value={campos.relatorio} onChangeText={(v) => editar({ relatorio: v })} multiline testID="os-relatorio" />
+        <BotaoFotoAtendimento osId={os.id} finalidade="diagnostico" editavel={editavelOs} />
         <Campo rotulo="Garantia (dias)" value={campos.garantia_dias} onChangeText={(v) => editar({ garantia_dias: v })} keyboardType="number-pad" />
       </>;
       case 'fotos': return <>
         {entrada.fotos_obrigatorias ? <Texto muted>Fotos antes e depois são obrigatórias nesta empresa.</Texto> : null}
-        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-          {([['antes', interna ? 'Recebimento' : 'Antes'], ['outro', 'Durante'], ['depois', 'Depois']] as const).map(([f, r]) => <Chip key={f} indicador={midias.some((x) => x.fase === f && x.tipo === 'foto') ? 'ok' : 'vazio'} rotulo={`${r} (${midias.filter((x) => x.fase === f && x.tipo === 'foto').length})`} ativo={faseFoto === f} onPress={() => setFaseFoto(f)} testID={`foto-aba-${f}`} />)}
-        </View>
-        <FotosFase osId={os.id} fase={faseFoto} midias={midias} editavel={editavelOs} />
+        <AbaFotosOs osId={os.id} midias={midias} deslocamentos={data.deslocamentos} editavel={editavelOs} />
       </>;
       case 'despesas': return <><SeletorItens itens={itens} onChange={setItens} grupo="despesas" salvar={p.salvarAgora} /><Cartao><Texto muted>Despesas adicionais {formatBRL(sub(['despesa']))}</Texto></Cartao></>;
       case 'pagamento': return <EtapaPagamento total={adjR.total} valor={condPag} onChange={mudarPag} onPrevia={() => void verPrevia()} carregandoPrevia={previa} erroPrevia={erroPrevia} />;
