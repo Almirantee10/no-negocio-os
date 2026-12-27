@@ -9,6 +9,8 @@ describe('senha', () => {
     expect(validarSenha('12345678')).toBe('A senha precisa ter letras.');
   });
   it('traduz erros do Supabase', () => {
+    expect(erroSenhaSupabase({ code: 'current_password_mismatch', message: 'x' })).toBe('A senha atual está incorreta.');
+    expect(erroSenhaSupabase({ code: 'current_password_required', message: 'x' })).toMatch(/senha atual/);
     expect(erroSenhaSupabase({ code: 'weak_password', message: 'Password should contain at least one character of each' })).toMatch(/letras e números/);
     expect(erroSenhaSupabase({ code: 'same_password', message: 'x' })).toMatch(/diferente/);
     expect(erroSenhaSupabase({ code: 'weak_password', message: 'x', reasons: ['pwned'] } as any)).toMatch(/vazamentos/);

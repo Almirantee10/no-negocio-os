@@ -15,6 +15,8 @@ export function validarSenha(s: string): string | null {
 export function erroSenhaSupabase(e: { message?: string; code?: string; reasons?: string[] } | null | undefined, padrao = 'Não foi possível salvar a senha. Tente novamente.'): string {
   if (!e) return padrao;
   const msg = String(e.message ?? ''); const razoes = (e as any).reasons as string[] | undefined;
+  if (e.code === 'current_password_mismatch' || /current password.*(incorrect|mismatch|invalid)|incorrect.*current/i.test(msg)) return 'A senha atual está incorreta.';
+  if (e.code === 'current_password_required' || /current password.*required|current_password/i.test(msg)) return 'Informe a sua senha atual para alterar a senha.';
   if (e.code === 'same_password' || /different from the old password|same_password/i.test(msg)) return 'A nova senha precisa ser diferente da senha atual.';
   if (e.code === 'weak_password' || /weak|password should|password is known|pwned|should contain/i.test(msg) || razoes?.length) {
     if (razoes?.includes('pwned') || /pwned|known/i.test(msg)) return 'Essa senha é muito comum e já apareceu em vazamentos. Escolha outra.';
