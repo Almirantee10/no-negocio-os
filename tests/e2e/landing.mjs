@@ -7,12 +7,17 @@ try {
     await page.goto(BASE); await page.getByTestId('solucao-agro').waitFor({ timeout: 20000 });
     check(/\/bem-vindo$/.test(page.url()), `${nome}: visitante na raiz vai para a página inicial`);
     for (const id of ['agro', 'urbano', 'interna', 'transporte']) check(await page.getByTestId(`solucao-${id}`).isVisible(), `${nome}: card ${id} visível`);
-    check((await page.getByTestId('em-breve').count()) === 1 && (await page.getByTestId('comecar-transporte').count()) === 0, `${nome}: transportadoras só "Em breve", sem botão de acesso`);
+    check((await page.getByTestId('em-breve').count()) === 1 && (await page.getByTestId('solucao-transporte').isDisabled()), `${nome}: transportadoras só "Em breve", não selecionável`);
     const sw = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth); check(sw <= 1, `${nome}: sem rolagem horizontal`);
     if (w === 1366) await page.screenshot({ path: '/tmp/landing-1366.png' }); else await page.screenshot({ path: '/tmp/landing-390.png' });
-    for (const [id, rotulo] of [['agro', 'Agronegócio'], ['urbano', 'Prestador de serviço urbano'], ['interna', 'Assistência técnica interna']]) {
-      await page.goto(BASE); await page.getByTestId(`comecar-${id}`).click(); await page.waitForURL(new RegExp(`/cadastro\\?segmento=${id}`));
-      check(await page.getByTestId('segmento-escolhido').innerText().then((t) => t.includes(rotulo)), `${nome}: "${id}" leva ao cadastro com o segmento preenchido`);
+    // planos lado a lado, mesma altura, e modalidade escolhida segue para a contratação
+    const bm = await page.getByTestId('plano-master').boundingBox(); const bp = await page.getByTestId('plano-pro').boundingBox();
+    check(!!bm && !!bp && Math.abs(bm.y - bp.y) < 2 && Math.abs(bm.height - bp.height) < 2, `${nome}: planos lado a lado com a mesma altura`);
+    for (const id of ['agro', 'urbano', 'interna']) {
+      await page.goto(BASE); await page.getByTestId(`solucao-${id}`).click();
+      check(await page.getByTestId(`solucao-${id}`).getAttribute('aria-selected') === 'true' || await page.getByTestId(`marca-${id}`).isVisible(), `${nome}: "${id}" selecionada (borda/ícone de confirmação)`);
+      await page.getByTestId('contratar-pro').click(); await page.waitForURL(new RegExp(`/contratar\\?plano=pro&segmento=${id}`));
+      check(true, `${nome}: "${id}" segue para a contratação com o plano PRO`);
     }
     await page.goto(BASE + '/cadastro?segmento=transporte'); await page.getByRole('button', { name: 'Criar conta' }).waitFor();
     check((await page.getByTestId('segmento-escolhido').count()) === 0, `${nome}: segmento inválido na URL é ignorado`);

@@ -4,6 +4,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useTheme } from '../src/lib/useTheme';
 import { AuthBotao, AuthCampo, AuthLink, AuthMsg, AuthTela } from '../src/components/AuthUi';
 import { Chip } from '../src/components/ui';
+import { segmentoInicial } from '../src/lib/solucoes';
 import { iniciarContratacao } from '../src/lib/contratarApi';
 import { cnpjValido, cpfValido, soDigitos } from '../src/lib/schemas/empresa';
 
@@ -11,12 +12,13 @@ const PLANOS: Record<string, { nome: string; preco: string }> = { pro: { nome: '
 
 // Contratação direta: sem conta, sem senha e sem cadastro da empresa antes do pagamento.
 export default function Contratar() {
-  const t = useTheme(); const { plano: p } = useLocalSearchParams<{ plano?: string }>();
+  const t = useTheme(); const { plano: p, segmento } = useLocalSearchParams<{ plano?: string; segmento?: string }>();
   const [plano, setPlano] = useState<'pro' | 'master'>(p === 'master' ? 'master' : 'pro');
   const [nome, setNome] = useState(''); const [email, setEmail] = useState(''); const [doc, setDoc] = useState('');
   const [forma, setForma] = useState<'PIX' | 'CREDIT_CARD'>('PIX');
   const [erro, setErro] = useState<string | null>(null); const [carregando, setCarregando] = useState(false);
   useEffect(() => { if (p === 'master' || p === 'pro') setPlano(p); }, [p]);
+  useEffect(() => { if (Platform.OS === 'web' && typeof window !== 'undefined' && segmentoInicial(segmento)) { try { window.localStorage.setItem('ctr_segmento', String(segmento)); } catch { /* sem storage */ } } }, [segmento]);
   async function pagar() {
     if (carregando) return; setErro(null);
     const d = soDigitos(doc);

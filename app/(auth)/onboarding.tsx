@@ -14,7 +14,7 @@ import { validaTipos, type TipoNegocio } from '../../src/lib/tiposNegocio';
 import { Botao, Campo, Chip, Erro, Texto, Tela, Titulo } from '../../src/components/ui';
 
 export default function Onboarding() {
-  const { recarregar, sair, session, empresa } = useSessao(); const pendente = (empresa as any)?.cadastro_pendente === true; const inicial = segmentoInicial(session?.user.user_metadata?.tipo_negocio_inicial);
+  const { recarregar, sair, session, empresa } = useSessao(); const pendente = (empresa as any)?.cadastro_pendente === true; const inicial = segmentoInicial(session?.user.user_metadata?.tipo_negocio_inicial) ?? (typeof window !== 'undefined' ? segmentoInicial((() => { try { return window.localStorage?.getItem('ctr_segmento'); } catch { return null; } })()) : null);
   const [f, setF] = useState<Record<string, string>>({ nome: '', responsavel: '', doc: '', whatsapp: '', email: '', segmento: '', qtd_funcionarios: '', chave_pix: '', garantia_padrao: '90 dias de garantia sobre o serviço executado, conforme o Código de Defesa do Consumidor.' });
   useEffect(() => { if (pendente && empresa) setF((x) => ({ ...x, responsavel: x.responsavel || empresa.responsavel || '', doc: x.doc || (empresa as any).doc || '', email: x.email || (empresa as any).email || session?.user.email || '' })); }, [pendente, empresa, session]);
   const [tipos, setTipos] = useState<TipoNegocio[]>(inicial ? [inicial] : []);
