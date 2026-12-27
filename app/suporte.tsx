@@ -21,6 +21,13 @@ export default function Suporte() {
     onSuccess: () => { setAssunto(''); setMsg(''); setOk('Pedido enviado. Vamos responder pelo e-mail da sua conta.'); void qc.invalidateQueries({ queryKey: ['suporte'] }); },
     onError: (e: any) => { setOk(null); setErro(e.message); },
   });
+  // Abre o WhatsApp já com o assunto (e a mensagem, se houver) que o cliente escreveu.
+  const abrirZap = () => {
+    if (assunto.trim().length < 3) { setOk(null); setErro('Informe o assunto (mínimo 3 letras) para falar no WhatsApp.'); return; }
+    setErro(null);
+    const texto = `Olá! Preciso de ajuda no No Negócio O.S.${empresa?.nome ? `\nEmpresa: ${empresa.nome}` : ''}\nAssunto: ${assunto.trim()}${msg.trim() ? `\n${msg.trim()}` : ''}`;
+    void Linking.openURL(`https://wa.me/5563992966374?text=${encodeURIComponent(texto)}`);
+  };
   if (!session) {   // visitante / conta ainda não ativada: atendimento direto pelo WhatsApp
     const zap = `https://wa.me/5563992966374?text=${encodeURIComponent('Olá! Preciso de ajuda com a ativação da minha conta no No Negócio O.S.')}`;
     return (
@@ -45,6 +52,7 @@ export default function Suporte() {
       <Campo rotulo="Mensagem *" value={msg} onChangeText={(v) => { setMsg(v); setErro(null); }} multiline testID="sup-msg" />
       {erro ? <Erro mensagem={erro} /> : null}{ok ? <Sucesso mensagem={ok} /> : null}
       <Botao titulo="Enviar pedido" onPress={() => { setErro(null); setOk(null); enviar.mutate(); }} carregando={enviar.isPending} testID="sup-enviar" />
+      <Botao titulo="Falar direto no WhatsApp" variante="secundario" onPress={abrirZap} testID="sup-whatsapp-app" />
       <Titulo>Meus pedidos</Titulo>
       {q.isLoading ? <Carregando /> : !(q.data ?? []).length ? <Texto muted>Você ainda não enviou nenhum pedido.</Texto> : (q.data ?? []).map((c) => (
         <Cartao key={c.id} testID="sup-item"><Texto style={{ fontWeight: '700' }}>{c.assunto}</Texto><Texto muted>{ST[c.status] ?? c.status} · {new Date(c.criado_em).toLocaleDateString('pt-BR')}</Texto><Texto>{c.mensagem}</Texto></Cartao>))}
