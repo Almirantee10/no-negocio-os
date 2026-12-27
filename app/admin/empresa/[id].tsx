@@ -27,8 +27,7 @@ export default function Ficha() {
   return (
     <Pagina titulo={l.nome} sub={`ID ${l.codigo} · ${l.proprietario ?? 'sem proprietário'} · cadastrada em ${fData(l.criado_em)}`}
       acoes={<><BotaoMini titulo="Voltar" icone="arrow-back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/admin/empresas'))} />
-        {wa && cont ? <BotaoMini titulo="WhatsApp" icone="logo-whatsapp" onPress={() => Linking.openURL(wa)} testID="btn-whatsapp" /> : null}
-        {l.email && cont ? <BotaoMini titulo="E-mail" icone="mail-outline" onPress={() => Linking.openURL(`mailto:${l.email}`)} /> : null}</>}>
+        {wa && cont ? <BotaoMini titulo="WhatsApp" icone="logo-whatsapp" onPress={() => Linking.openURL(wa)} testID="btn-whatsapp" /> : null}</>}>
       <Retorno msg={msg} />
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <Text style={{ color: t.muted }}>Acesso:</Text><Selo texto={statusAcesso(l)} tom={l.acesso === 'total' ? 'ok' : 'erro'} />

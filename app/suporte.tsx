@@ -18,7 +18,7 @@ export default function Suporte() {
       if (assunto.trim().length < 3) throw new Error('Informe o assunto (mínimo 3 letras).'); if (msg.trim().length < 5) throw new Error('Descreva o problema ou a dúvida.');
       const { error } = await supabase.from('suporte_chamados').insert({ empresa_id: empresa.id, assunto: assunto.trim(), mensagem: msg.trim() }); if (error) throw new Error('Não foi possível enviar. Tente novamente.');
     },
-    onSuccess: () => { setAssunto(''); setMsg(''); setOk('Pedido enviado. Vamos responder pelo e-mail da sua conta.'); void qc.invalidateQueries({ queryKey: ['suporte'] }); },
+    onSuccess: () => { setAssunto(''); setMsg(''); setOk('Pedido enviado. Vamos responder pelo WhatsApp. Se preferir, toque em “Falar direto no WhatsApp”.'); void qc.invalidateQueries({ queryKey: ['suporte'] }); },
     onError: (e: any) => { setOk(null); setErro(e.message); },
   });
   // Abre o WhatsApp já com o assunto (e a mensagem, se houver) que o cliente escreveu.

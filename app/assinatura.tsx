@@ -65,7 +65,7 @@ export default function Assinatura() {
         {e.forma_pagamento ? <Texto muted>Forma de pagamento: {ROTULO_FORMA[e.forma_pagamento] ?? e.forma_pagamento}</Texto> : null}
         {e.status === 'cancelada' ? <Texto muted>{e.acesso === 'total' ? `Acesso completo até ${dBR(e.periodo_fim)}; depois a conta fica somente para consulta.` : 'Conta em modo somente leitura.'}</Texto> : null}
         {['cortesia', 'liberada_manual'].includes(e.status) ? <Texto muted>{e.acesso_ate ? `Acesso liberado até ${dBR(e.acesso_ate)}.` : 'Acesso liberado sem data de término.'}</Texto> : null}
-        {e.status === 'suspensa' ? <Texto muted>Conta suspensa. Fale com o suporte.</Texto> : null}
+        {e.status === 'suspensa' ? <><Texto muted>Conta suspensa. Fale com o suporte.</Texto><Botao titulo="Falar com o suporte no WhatsApp" variante="secundario" onPress={() => { void Linking.openURL(`https://wa.me/5563992966374?text=${encodeURIComponent('Olá! Minha conta está suspensa e preciso de ajuda no No Negócio O.S.')}`); }} testID="assinatura-suporte-zap" /></> : null}
       </Cartao>
 
       {podeAssinar ? (

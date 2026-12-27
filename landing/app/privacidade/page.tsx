@@ -16,7 +16,7 @@ export default function Privacidade() {
     <h2>Quem acessa</h2>
     <p>Somente a equipe comercial autorizada, com acesso individual e registro das alterações. Os dados ficam em banco de dados protegido; o telefone e o nome nunca são enviados a ferramentas de anúncios ou análise.</p>
     <h2>Seus direitos</h2>
-    <p>Você pode pedir acesso, correção, descadastro das mensagens e exclusão dos seus dados. Neste aparelho, use os botões abaixo. Em outro aparelho, fale com a gente{w ? <> pelo <a href={w}>WhatsApp</a></> : ''}{SITE.contato.email ? <> ou pelo e-mail {SITE.contato.email}</> : ''}.</p>
+    <p>Você pode pedir acesso, correção, descadastro das mensagens e exclusão dos seus dados. Neste aparelho, use os botões abaixo. Em outro aparelho, fale com a gente{w ? <> pelo <a href={w}>WhatsApp</a></> : ''}.</p>
     <MeusDados />
   </div></main>);
 }
