@@ -6,7 +6,7 @@ import { useCatalogo, type Produto } from '../lib/queries/catalogo';
 import { formatBRL, parseBRL, type Item } from '../lib/money';
 import { ehLinhaAuto } from '../lib/fluxo';
 import { useTheme } from '../lib/useTheme';
-import { ICONE_TIPO, NOME_TIPO, ORDEM_TIPOS, PLURAL_TIPO, abertosAposRemover, contagens, indicesDoFiltro, primeiroIncompleto, subtotalItem, totais, type Filtro, type Tipo } from '../lib/itensLista';
+import { ICONE_TIPO, NOME_TIPO, ORDEM_TIPOS, PLURAL_TIPO, abertosAposRemover, contagens, indicesDoFiltro, posicaoNovoItem, primeiroIncompleto, subtotalItem, totais, type Filtro, type Tipo } from '../lib/itensLista';
 import { Botao, Campo, Cartao, Chip, Erro, Texto } from './ui';
 
 if (Platform.OS === 'android') UIManager.setLayoutAnimationEnabledExperimental?.(true);
@@ -37,7 +37,9 @@ export function SeletorItens({ itens, onChange, grupo, desconto, salvar }: { ite
     if (trava.current) return; trava.current = true; setTimeout(() => { trava.current = false; }, 500);
     const pend = primeiroIncompleto(itens, elegivel);
     if (pend >= 0) { setAviso('Preencha a descrição do item anterior antes de adicionar outro. Nada foi apagado.'); anima(); setAbertos([pend]); return; }
-    setAviso(null); anima(); onChange([...itens, item]); setAbertos([itens.length]); setNovo(itens.length); setNovos((n) => [...n, itens.length]); setEscolhendo(null); setCatTipo(null); setBusca('');
+    // O item novo entra ANTES das linhas automáticas (mão de obra e KM), que ficam sempre no fim: assim a posição dele não muda depois e ele aparece aberto.
+    const pos = posicaoNovoItem(itens, AUTO);
+    setAviso(null); anima(); onChange([...itens.slice(0, pos), item, ...itens.slice(pos)]); setAbertos([pos]); setNovo(pos); setNovos((n) => [...n, pos]); setEscolhendo(null); setCatTipo(null); setBusca('');
   };
   const avulso = (c: Tipo) => inserir({ tipo: c, descricao: '', qtd: 1, valor_unit: 0, custo_unit: 0 });
   const doCatalogo = (p: Produto, c: Tipo) => inserir({ tipo: c, descricao: p.descricao, qtd: 1, valor_unit: p.venda, custo_unit: p.custo, produto_id: p.id });
@@ -110,9 +112,16 @@ export function SeletorItens({ itens, onChange, grupo, desconto, salvar }: { ite
       {toast ? <View testID="itens-toast" accessibilityLiveRegion="polite" style={{ backgroundColor: '#16A34A', borderRadius: 12, padding: 12 }}><Text style={{ color: '#fff', fontWeight: '700' }}>{toast}</Text></View> : null}
       {aviso ? <Texto testID="itens-aviso" style={{ color: '#B45309' }}>{aviso}</Texto> : null}
       {escolhendo && !categoriaAtual() && !(escolhendo === 'catalogo' && catTipo) ? (
-        <Cartao><Texto style={{ fontWeight: '700' }}>Qual a categoria do novo item?</Texto>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{tipos.map((x) => <Chip key={x} testID={`nova-cat-${x}`} rotulo={NOME_TIPO[x]} onPress={() => (escolhendo === 'avulso' ? avulso(x) : setCatTipo(x))} />)}</View>
-        </Cartao>) : null}
+        <View testID="nova-categoria" style={{ borderWidth: 2, borderColor: t.primary, borderRadius: 16, padding: 14, gap: 10, backgroundColor: t.card }}>
+          <Texto style={{ fontWeight: '800', fontSize: 17 }}>Qual a categoria do novo item?</Texto>
+          <Texto muted>Toque em uma opção para continuar.</Texto>
+          <View style={{ flexDirection: 'row', gap: 10 }}>{tipos.map((x) => (
+            <Pressable key={x} testID={`nova-cat-${x}`} accessibilityRole="button" accessibilityLabel={NOME_TIPO[x]} onPress={() => (escolhendo === 'avulso' ? avulso(x) : setCatTipo(x))}
+              style={({ pressed }) => ({ flex: 1, minHeight: 68, borderRadius: 14, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center', gap: 4, padding: 10, opacity: pressed ? 0.85 : 1 })}>
+              <Ionicons name={ICONE_TIPO[x] as any} size={26} color="#fff" /><Text style={{ color: '#fff', fontWeight: '800', fontSize: 17 }}>{NOME_TIPO[x]}</Text>
+            </Pressable>))}</View>
+          <Pressable accessibilityRole="button" onPress={() => { setEscolhendo(null); setCatTipo(null); }} style={{ alignSelf: 'center', padding: 6 }}><Texto muted>Cancelar</Texto></Pressable>
+        </View>) : null}
       {escolhendo === 'catalogo' && catTipo ? (
         <Cartao>
           <Texto style={{ fontWeight: '700' }}>Catálogo · {PLURAL_TIPO[catTipo]}</Texto>

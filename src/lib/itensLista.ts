@@ -23,3 +23,6 @@ export const totais = (itens: Item[], filtro: Filtro, desconto = 0, elegivel: (i
 // Cartões abertos guardados por índice: ao remover um item, os índices seguintes recuam.
 export const abertosAposRemover = (abertos: number[], removido: number) => abertos.filter((k) => k !== removido).map((k) => (k > removido ? k - 1 : k));
 export const primeiroIncompleto = (itens: Item[], elegivel: (i: Item) => boolean = () => true) => itens.findIndex((i) => elegivel(i) && !i.descricao.trim());
+
+// Posição onde entra um item novo: antes das linhas automáticas (mão de obra e KM), que ficam sempre no fim da lista.
+export const posicaoNovoItem = <T extends { descricao: string }>(itens: T[], ehAuto: (i: T) => boolean): number => { const fa = itens.findIndex(ehAuto); return fa < 0 ? itens.length : fa; };

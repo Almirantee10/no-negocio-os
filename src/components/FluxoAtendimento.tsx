@@ -128,6 +128,7 @@ function BarraTempo({ os, onPausar, onRetomar, ocupado, valorHora }: { os: Dados
 function Chama({ f }: { f: () => React.ReactNode }) { return <>{f()}</>; }
 export function FluxoAtendimento(p: Props) {
   const { data, campos, editar, itens, setItens, desconto, setDesconto, negociado, setNegociado } = p; const { os, midias, pausas, ajustes } = data;
+  const [statusAberto, setStatusAberto] = useState(false);
   const m = useOsMutations(); const { empresa, pode, session } = useSessao(); const router = useRouter();
   const [topico, setTopico] = useState<TopicoId>('geral'); const [finalizar, setFinalizar] = useState(false); const [faseFoto, setFaseFoto] = useState<'antes' | 'outro' | 'depois'>('antes'); const kmAuto = React.useRef(false);
   const [aviso, setAviso] = useState<string | null>(null); const [usarLoc, setUsarLoc] = useState(true);
@@ -285,8 +286,13 @@ export function FluxoAtendimento(p: Props) {
         </Cartao> : null}
         {interna ? <RecebimentoInterno os={os as any} empresaNome={emp?.nome ?? ''} equipamento={eq ?? 'equipamento'} editavel={editavelOs} midias={midias} /> : null}
         <Campo rotulo="Observações iniciais" value={campos.obs_iniciais} onChangeText={(v) => editar({ obs_iniciais: v })} multiline testID="obs-iniciais" />
-        {!['aguardando_finalizacao'].includes(os.status) && proximosStatus(os.status).some((x) => !['concluida', 'aguardando_finalizacao', 'em_atendimento', 'pausada'].includes(x)) ? <View style={{ gap: 8 }} testID="status-rapido"><Texto style={{ fontWeight: '700' }}>Alterar situação</Texto>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{proximosStatus(os.status).filter((x) => !['concluida', 'aguardando_finalizacao', 'em_atendimento', 'pausada'].includes(x)).map((x) => <Botao key={x} icone="swap-horizontal-outline" titulo={ROTULO_STATUS[x]} variante="secundario" style={{ minHeight: 44, flexGrow: 1 }} testID={`status-${x}`} onPress={() => p.run(() => m.status.mutateAsync({ id: os.id, para: x as StatusOs }), `Status: ${ROTULO_STATUS[x as StatusOs]}`)} />)}</View></View> : null}
+        {!['aguardando_finalizacao'].includes(os.status) && proximosStatus(os.status).some((x) => !['concluida', 'aguardando_finalizacao', 'em_atendimento', 'pausada'].includes(x)) ? <View style={{ gap: 8 }} testID="status-rapido">
+          <Pressable testID="status-rapido-toggle" accessibilityRole="button" accessibilityState={{ expanded: statusAberto }} accessibilityLabel="Alterar situação" onPress={() => setStatusAberto((v) => !v)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderColor: tema.border, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 14 }}>
+            <Texto style={{ fontWeight: '700' }}>Alterar situação</Texto>
+            <Ionicons name={statusAberto ? 'chevron-up' : 'chevron-down'} size={18} color={tema.muted} />
+          </Pressable>
+          {statusAberto ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{proximosStatus(os.status).filter((x) => !['concluida', 'aguardando_finalizacao', 'em_atendimento', 'pausada'].includes(x)).map((x) => <Chip key={x} rotulo={ROTULO_STATUS[x]} testID={`status-${x}`} onPress={() => { setStatusAberto(false); void p.run(() => m.status.mutateAsync({ id: os.id, para: x as StatusOs }), `Status: ${ROTULO_STATUS[x as StatusOs]}`); }} />)}</View> : null}
+        </View> : null}
       </>;
       case 'km_ini': return <>
         <EtapaKmInicial key={`ki-${deslKey}`} os={os} deslocamentos={data.deslocamentos} empresaId={empresa!.id} valorPadrao={vKm != null ? Number(vKm) : null} travado={!editavelOs} onContinuar={continuarEtapa} />
