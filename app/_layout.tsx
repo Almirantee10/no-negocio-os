@@ -37,7 +37,7 @@ function Guarda() {
   if (carregando) return <TelaCarregando />;
   const noAuth = seg[0] === '(auth)';
   if (!session) {
-    if (seg[0] === 'bem-vindo') return <Slot />;
+    if (seg[0] === 'bem-vindo' || seg[0] === 'suporte') return <Slot />;   // suporte público: quem ainda não ativou a conta também precisa de ajuda
     const raiz = seg.length === 0 || (seg[0] === '(tabs)' && (seg.length === 1 || seg[1] === 'index'));
     if (raiz) return <Redirect href="/bem-vindo" />; // página inicial do site
     return noAuth && seg[1] !== 'onboarding' ? <Slot /> : <Redirect href="/(auth)/entrar" />;

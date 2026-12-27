@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { Linking } from 'react-native';
+import { router } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../src/lib/supabase';
 import { useSessao } from '../src/lib/queries/sessao';
@@ -19,6 +21,22 @@ export default function Suporte() {
     onSuccess: () => { setAssunto(''); setMsg(''); setOk('Pedido enviado. Vamos responder pelo e-mail da sua conta.'); void qc.invalidateQueries({ queryKey: ['suporte'] }); },
     onError: (e: any) => { setOk(null); setErro(e.message); },
   });
+  if (!session) {   // visitante / conta ainda não ativada: atendimento direto pelo WhatsApp
+    const zap = `https://wa.me/5563992966374?text=${encodeURIComponent('Olá! Preciso de ajuda com a ativação da minha conta no No Negócio O.S.')}`;
+    return (
+      <Tela>
+        <Titulo>Suporte</Titulo>
+        <Texto muted>Teve dificuldade para ativar sua conta, criar a senha ou acessar o aplicativo? Nossa equipe ajuda você.</Texto>
+        <Cartao testID="sup-publico">
+          <Texto style={{ fontWeight: '700' }}>Atendimento pelo WhatsApp</Texto>
+          <Texto muted>Informe o e-mail usado na contratação para agilizarmos o atendimento.</Texto>
+          <Botao titulo="FALAR COM O SUPORTE" onPress={() => { void Linking.openURL(zap); }} testID="sup-whatsapp" />
+        </Cartao>
+        <Texto muted>Já tem conta? Entre para abrir um pedido de suporte acompanhado pelo aplicativo.</Texto>
+        <Botao titulo="Entrar na minha conta" onPress={() => router.push('/(auth)/entrar')} testID="sup-entrar" />
+      </Tela>
+    );
+  }
   return (
     <Tela>
       <Cabecalho titulo="Suporte" />
