@@ -173,7 +173,7 @@ export class Doc {
   }
   // Destaque do valor total (orçamentos, recibos)
   destaque(rot: string, valor: number) { this.resumo([], [rot, valor]); }
-  async fotos(titulo: string, itens: { img: any | null; legenda: string }[]) {
+  async fotos(titulo: string, itens: { img: any | null; legenda: string; vazio?: string }[]) {
     if (!itens.length) return;
     this.secao(titulo, 230); const gap = 12; const cellW = (this.cw - gap) / 2; const maxH = 170;
     for (let i = 0; i < itens.length; i += 2) {
@@ -182,7 +182,7 @@ export class Doc {
       this.ensure(h);
       par.forEach((p, j) => { const x = this.M + j * (cellW + gap);
         if (p.it.img) this.page.drawImage(p.it.img, { x, y: this.y - p.h, width: p.w, height: p.h });
-        else { this.page.drawRectangle({ x, y: this.y - 60, width: cellW, height: 60, color: col([0.94, 0.95, 0.96]) }); this.txt('(imagem indisponível)', x + 10, this.y - 34, { s: 8.5, cor: CINZA }); }
+        else { this.page.drawRectangle({ x, y: this.y - 60, width: cellW, height: 60, color: col([0.94, 0.95, 0.96]) }); this.txt(p.it.vazio ?? '(imagem indisponível)', x + 10, this.y - 34, { s: 8.5, cor: CINZA }); }
         caps[j].forEach((l, k) => this.txt(l, x, this.y - p.h - 12 - k * 10, { s: 8, cor: [0.35, 0.37, 0.42] })); });
       this.y -= h;
     }

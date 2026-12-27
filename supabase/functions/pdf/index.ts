@@ -5,15 +5,9 @@ const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
 const TIPOS: Record<string, string> = { servico: 'Serviço', peca: 'Peça', material: 'Material', deslocamento: 'Deslocamento', despesa: 'Despesa' };
 const r2 = (n: number) => Math.round(n * 100) / 100;
-// Fotos do odômetro (aba KM): inicial = antes, final = depois; guardadas só em os_deslocamentos (uma cópia), sem repetir caminho.
-const juntaKm = (midias: any[], desl: any[], fase?: 'antes' | 'depois'): any[] => {
-  const usados = new Set(midias.map((m) => m.path)); const extra: any[] = [];
-  for (const d of desl) {
-    if (d.foto_ini_path && !usados.has(d.foto_ini_path) && (!fase || fase === 'antes')) extra.push({ path: d.foto_ini_path, fase: 'antes', tipo: 'foto', legenda: 'Odômetro inicial', criado_em: d.foto_ini_em ?? d.criado_em });
-    if (d.foto_fim_path && !usados.has(d.foto_fim_path) && (!fase || fase === 'depois')) extra.push({ path: d.foto_fim_path, fase: 'depois', tipo: 'foto', legenda: 'Odômetro final', criado_em: d.foto_fim_em ?? d.criado_em });
-  }
-  return [...midias, ...extra].sort((a, b) => new Date(a.criado_em).getTime() - new Date(b.criado_em).getTime());
-};
+// Fotos do odômetro (aba KM) têm seção própria no PDF e não se misturam com as fotos do atendimento.
+const MOMENTO: Record<string, string> = { antes: 'Antes', outro: 'Durante', depois: 'Depois' };
+const kmTxt = (n: any) => (n == null ? '-' : `${Number(n).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km`);
 const qtdF = (q: number) => Number(q).toLocaleString('pt-BR', { maximumFractionDigits: 4 });
 function totais(itens: any[], desc: number, acr = 0) { const sub = itens.reduce((a, i) => a + r2(Number(i.qtd) * Number(i.valor_unit)), 0); return { sub, total: Math.max(sub - Number(desc || 0) + Number(acr || 0), 0) }; }
 const linhasItens = (itens: any[]): Celula[][] => itens.map((i, k) => [String(k + 1), `${TIPOS[i.tipo] ?? i.tipo}: ${i.descricao}`, qtdF(i.qtd), brl(i.valor_unit), brl(r2(i.qtd * i.valor_unit))]);
@@ -63,8 +57,8 @@ Deno.serve(async (req) => {
     const { data: ta } = o.tipo_id ? await user.from('tipos_atendimento').select('nome').eq('id', o.tipo_id).maybeSingle() : { data: null };
     const { data: itens } = await user.from('os_itens').select('tipo,descricao,qtd,valor_unit').eq('os_id', o.id).order('criado_em');
     const { data: desl } = await user.from('os_deslocamentos').select('veiculo,km_ini,km_fim,km_total,criado_em,foto_ini_path,foto_ini_em,foto_fim_path,foto_fim_em').eq('os_id', o.id).order('criado_em');
-    const { data: midiasOs } = await user.from('os_midias').select('path,fase,tipo,legenda,criado_em').eq('os_id', o.id).eq('tipo', 'foto').order('criado_em');
-    const midias = juntaKm(midiasOs ?? [], desl ?? []);
+    const { data: midiasOs } = await user.from('os_midias').select('path,fase,tipo,legenda,criado_em,finalidade').eq('os_id', o.id).eq('tipo', 'foto').order('criado_em');
+    const midias = midiasOs ?? [];
     empresaId = o.empresa_id; nome = `OS-${pad(o.numero, 5)}-${slugNome(o.clientes?.nome)}`;
     doc = await novoDoc(emp, { titulo: 'ORDEM DE SERVIÇO', numero: pad(o.numero, 5) + (o.versao > 1 ? ` (v${o.versao})` : ''), status: ['concluida', 'cancelada'].includes(o.status) ? (STATUS_OS[o.status] ?? o.status) : 'PRÉVIA - ainda não finalizada nem assinada', idDoc: `O.S. ${pad(o.numero, 5)}` });
     previa = !['concluida', 'cancelada'].includes(o.status);
@@ -119,8 +113,29 @@ Deno.serve(async (req) => {
       }
     }
     if (o.garantia_dias) doc.bloco('Garantia', `${o.garantia_dias} dias. ${emp.garantia_padrao ?? ''}`);
-    for (const [fase, titulo, rot] of [['antes', 'Registro fotográfico - Antes', 'Antes'], ['outro', 'Registro fotográfico - Durante', 'Durante'], ['depois', 'Registro fotográfico - Depois', 'Depois']] as const) {
-      const fs = (midias ?? []).filter((m: any) => m.fase === fase); if (fs.length) await doc.fotos(titulo, await fotosDe(doc, empresaId, fs, rot));
+    {
+      // REGISTRO FOTOGRÁFICO DO DESLOCAMENTO: KM inicial e final lado a lado, sempre por deslocamento; total de km logo abaixo.
+      const comFoto = (desl ?? []).filter((d: any) => d.foto_ini_path || d.foto_fim_path);
+      if (comFoto.length) {
+        const itensKm: { img: any | null; legenda: string; vazio?: string }[] = []; let totalKm = 0;
+        for (const [k, d] of comFoto.entries()) {
+          const pref = comFoto.length > 1 ? `Deslocamento ${k + 1} · ` : ''; totalKm += Number(d.km_total) || 0;
+          for (const [rot, caminho, km, em] of [['KM inicial', d.foto_ini_path, d.km_ini, d.foto_ini_em], ['KM final', d.foto_fim_path, d.km_fim, d.foto_fim_em]] as const) {
+            if (!caminho) { itensKm.push({ img: null, legenda: `${pref}${rot} · ${kmTxt(km)}`, vazio: 'Sem foto do odômetro' }); continue; }
+            const by = await baixarDe(empresaId, caminho); const img = by ? await doc.embutir(by, caminho) : null;
+            itensKm.push({ img, legenda: `${pref}${rot} · ${kmTxt(km)} · ${dh(em ?? d.criado_em)}` });
+          }
+        }
+        await doc.fotos('Registro fotográfico do deslocamento', itensKm);
+        doc.bloco('Deslocamento total', kmTxt(Math.round(totalKm * 10) / 10));
+      }
+      // REGISTRO FOTOGRÁFICO DO ATENDIMENTO: diagnóstico e serviço realizado separados; fotos antigas sem finalidade ficam em "outras fotos".
+      for (const [fin, titulo] of [['diagnostico', 'Fotos do diagnóstico'], ['servico', 'Fotos do serviço realizado'], [null, 'Outras fotos do atendimento']] as const) {
+        const fs = midias.filter((m: any) => (m.finalidade ?? null) === fin); if (!fs.length) continue;
+        const itens: { img: any | null; legenda: string }[] = [];
+        for (const m of fs.slice(0, 20)) { const by = await baixarDe(empresaId, m.path); const img = by ? await doc.embutir(by, m.path) : null; itens.push({ img, legenda: `${MOMENTO[m.fase] ?? 'Antes'} · ${dh(m.criado_em)}${m.legenda ? ' · ' + m.legenda : ''}` }); }
+        await doc.fotos(`Registro fotográfico do atendimento - ${titulo}`, itens);
+      }
     }
     const assin: any[] = []; const sc = await svgTxt(empresaId, o.assinatura_cliente_path); const st = await svgTxt(empresaId, o.assinatura_tecnico_path);
     if (sc) assin.push({ svg: sc, titulo: `Cliente: ${o.clientes?.nome ?? ''}`, quando: dh(o.assinatura_cliente_em) });
