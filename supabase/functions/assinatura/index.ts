@@ -37,6 +37,7 @@ Deno.serve(async (req) => {
   let b: { acao?: string; forma?: string; cupom?: string; plano?: string; doc?: string };
   try { b = await req.json(); } catch { return json({ erro: 'requisição inválida' }, 400); }
   const db = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+  { const lim = await db.rpc('limite_pub', { p_chave: `assin-u:${u.user.id}`, p_max: 30, p_janela_seg: 600 }); if (!lim.error && lim.data === false) return json({ erro: 'Muitas solicitações em pouco tempo. Aguarde alguns minutos e tente novamente.' }, 429); }   // limite por usuário (se o banco falhar, não bloqueia)
 
   // Só o proprietário contrata, altera ou cancela.
   const { data: m } = await db.from('membros').select('empresa_id, papel').eq('user_id', u.user.id).eq('ativo', true).eq('papel', 'proprietario').limit(1).maybeSingle();

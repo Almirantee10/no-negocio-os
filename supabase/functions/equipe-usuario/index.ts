@@ -17,6 +17,7 @@ Deno.serve(async (req) => {
   let b: any; try { b = await req.json(); } catch { return json({ erro: 'Requisição inválida.' }, 400); }
   const empresa = String(b.empresa_id ?? ''); const acao = String(b.acao ?? '');
   const adm = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+  { const lim = await adm.rpc('limite_pub', { p_chave: `equipe-u:${u.user.id}`, p_max: 60, p_janela_seg: 3600 }); if (!lim.error && lim.data === false) return json({ erro: 'Muitas solicitações em pouco tempo. Aguarde alguns minutos e tente novamente.' }, 429); }   // limite por usuário (se o banco falhar, não bloqueia)
 
   const { data: eu } = await adm.from('membros').select('papel,ativo,permissoes_extra').eq('empresa_id', empresa).eq('user_id', u.user.id).maybeSingle();
   if (!eu || !eu.ativo) return json({ erro: 'Sem acesso a esta empresa.' }, 403);

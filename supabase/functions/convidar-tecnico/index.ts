@@ -19,6 +19,7 @@ Deno.serve(async (req) => {
   if (nome.length < 2) return json({ erro: 'Informe o nome completo.' }, 400);
 
   const adm = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+  { const lim = await adm.rpc('limite_pub', { p_chave: `convite-u:${u.user.id}`, p_max: 20, p_janela_seg: 3600 }); if (!lim.error && lim.data === false) return json({ erro: 'Muitas solicitações em pouco tempo. Aguarde alguns minutos e tente novamente.' }, 429); }   // limite por usuário (se o banco falhar, não bloqueia)
   const { data: m } = await adm.from('membros').select('papel,ativo').eq('empresa_id', empresa).eq('user_id', u.user.id).maybeSingle();
   if (!m || !m.ativo || m.papel !== 'proprietario') return json({ erro: 'Somente o proprietário pode convidar técnicos.' }, 403);
 

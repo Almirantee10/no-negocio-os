@@ -28,13 +28,17 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ erro: 'método não permitido' }, 405);
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0] ?? 'x';
   if (limitado(ip)) return json({ erro: 'muitas tentativas' }, 429);
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+  // Limite compartilhado entre instâncias (banco): por IP e por token. Se o banco falhar, o limite em memória acima continua valendo.
+  const livre = async (chave: string, max: number, seg: number) => { const r = await db.rpc('limite_pub', { p_chave: chave, p_max: max, p_janela_seg: seg }); return r.error ? true : r.data === true; };
+  if (!(await livre(`portal-ip:${ip}`, 120, 600))) return json({ erro: 'muitas tentativas' }, 429);
 
   let body: { token?: string; acao?: string; nome?: string; svg?: string };
   try { body = await req.json(); } catch { return json({ erro: 'requisição inválida' }, 400); }
   const token = typeof body.token === 'string' ? body.token : '';
   if (token.length < 32 || token.length > 128) return json({ erro: 'não encontrado' }, 404);
+  if (!(await livre(`portal-tk:${token.slice(0, 40)}`, 200, 600))) return json({ erro: 'muitas tentativas' }, 429);
 
-  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
   let res;
   if (body.acao === 'ver') res = await db.rpc('portal_orcamento', { p_token: token });
   else if (body.acao === 'acompanhar') res = await db.rpc('portal_acompanhar', { p_token: token });

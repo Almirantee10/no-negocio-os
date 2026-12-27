@@ -53,6 +53,7 @@ Deno.serve(async (req) => {
   const bytes = await pdf.save();
 
   const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+  { const lim = await admin.rpc('limite_pub', { p_chave: `etq-u:${u.user.id}`, p_max: 60, p_janela_seg: 600 }); if (!lim.error && lim.data === false) return json({ erro: 'Muitas solicitações em pouco tempo. Aguarde alguns minutos e tente novamente.' }, 429); }   // limite por usuário (se o banco falhar, não bloqueia)
   const path = `${o.empresa_id}/pdf/etiqueta-${r.protocolo}-${Date.now()}.pdf`;
   const up = await admin.storage.from('midias').upload(path, bytes, { contentType: 'application/pdf' }); if (up.error) return json({ erro: 'falha ao gerar o arquivo' }, 500);
   const { data: s } = await admin.storage.from('midias').createSignedUrl(path, 600);
