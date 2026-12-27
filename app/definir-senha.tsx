@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { DICA_SENHA, erroSenhaSupabase, validarSenha } from '../src/lib/senha';
+import { MSG_SENHAS_DIFERENTES, DICA_SENHA, erroSenhaSupabase, validarSenha } from '../src/lib/senha';
 import { router } from 'expo-router';
 import { supabase } from '../src/lib/supabase';
 import { useSessao } from '../src/lib/queries/sessao';
@@ -15,7 +15,7 @@ export default function DefinirSenha() {
   async function salvar() {
     setErro(null);
     const inv = validarSenha(s1); if (inv) return setErro(inv);
-    if (s1 !== s2) return setErro('As senhas não conferem.');
+    if (s1 !== s2) return setErro(MSG_SENHAS_DIFERENTES);
     if (pedeAtual && !atual) return setErro('Informe a senha atual (a provisória que você recebeu).');
     setCarregando(true);
     const { error } = await supabase.auth.updateUser({ password: s1, data: { precisa_senha: false }, ...(pedeAtual ? { current_password: atual } : {}) });
@@ -35,7 +35,7 @@ export default function DefinirSenha() {
       <Texto muted testID="dica-senha">{DICA_SENHA}</Texto>
       {pedeAtual ? <Campo rotulo="Senha atual (provisória)" value={atual} onChangeText={setAtual} secureTextEntry={!ver} testID="senha-atual" /> : null}
       <Campo rotulo="Nova senha" value={s1} onChangeText={setS1} secureTextEntry={!ver} testID="nova-senha" />
-      <Campo rotulo="Confirmar senha" value={s2} onChangeText={setS2} secureTextEntry={!ver} testID="confirmar-senha" />
+      <Campo rotulo="Confirmar senha" value={s2} onChangeText={setS2} secureTextEntry={!ver} erro={s2 && s1 !== s2 ? MSG_SENHAS_DIFERENTES : undefined} testID="confirmar-senha" />
       <Pressable onPress={() => setVer((v) => !v)} accessibilityRole="button" testID="ver-senha"><Texto muted>{ver ? 'Ocultar senha' : 'Mostrar senha'}</Texto></Pressable>
       {erro ? <Erro mensagem={erro} /> : null}
       <Botao titulo={ctr ? 'CRIAR SENHA E ACESSAR' : 'Salvar senha e entrar'} onPress={salvar} carregando={carregando} testID="salvar-senha" />

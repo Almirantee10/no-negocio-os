@@ -1,6 +1,8 @@
 // Regras de senha em português (espelham as exigências do Supabase Auth: 8+ caracteres, com letras e números).
 export const DICA_SENHA = 'Use no mínimo 8 caracteres, com letras e números.';
 
+export const MSG_SENHAS_DIFERENTES = 'As senhas devem ser iguais.';
+
 export function validarSenha(s: string): string | null {
   const falta: string[] = [];
   if (s.length < 8) falta.push('pelo menos 8 caracteres');

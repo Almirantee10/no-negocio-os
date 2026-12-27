@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { DICA_SENHA, erroSenhaSupabase, validarSenha } from '../../src/lib/senha';
+import { MSG_SENHAS_DIFERENTES, DICA_SENHA, erroSenhaSupabase, validarSenha } from '../../src/lib/senha';
 import { View } from 'react-native';
 import { Logo } from '../../src/components/Logo';
 import { Link, useLocalSearchParams } from 'expo-router';
@@ -18,7 +18,7 @@ export default function Cadastro() {
     if (!cadastroAberto()) return setErro(MSG_CADASTRO_FECHADO);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setErro('Informe um e-mail válido.');
     const inv = validarSenha(senha); if (inv) return setErro(inv);
-    if (senha !== conf) return setErro('As senhas não conferem.');
+    if (senha !== conf) return setErro(MSG_SENHAS_DIFERENTES);
     setCarregando(true);
     const { data, error } = await supabase.auth.signUp({ email: email.trim(), password: senha, options: seg ? { data: { tipo_negocio_inicial: seg } } : undefined });
     setCarregando(false);
@@ -37,7 +37,7 @@ export default function Cadastro() {
       <Campo rotulo="E-mail" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" testID="email" />
       <Texto muted>{DICA_SENHA}</Texto>
       <Campo rotulo="Senha" value={senha} onChangeText={setSenha} secureTextEntry testID="senha" />
-      <Campo rotulo="Confirmar senha" value={conf} onChangeText={setConf} secureTextEntry testID="conf" />
+      <Campo rotulo="Confirmar senha" value={conf} onChangeText={setConf} secureTextEntry erro={conf && senha !== conf ? MSG_SENHAS_DIFERENTES : undefined} testID="conf" />
       {erro ? <Erro mensagem={erro} /> : null}
       {ok ? <Sucesso mensagem="Enviamos um link de confirmação para o seu e-mail. Confirme e depois entre." /> : null}
       <Botao titulo="Criar conta" onPress={criar} carregando={carregando} desabilitado={!cadastroAberto()} />
