@@ -1,4 +1,5 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { enviarAtivacao } from './ativacao.ts';
 
 // Contratação "pagar primeiro": a pessoa escolhe o plano e paga sem criar conta. A conta só nasce depois da
 // confirmação REAL do pagamento (webhook do Asaas). Esta função é pública; por isso valida tudo e limita tentativas.
@@ -59,14 +60,11 @@ Deno.serve(async (req) => {
     if (b.acao === 'reenviar' && !(await livre(`ctr-rs:${c.email}`, 3, 3600))) return json({ erro: 'Muitas tentativas. Tente novamente em alguns minutos.' }, 429);
     if (c.status_pagamento !== 'confirmado' || !c.user_id || !['email_enviado', 'pago_provisionando'].includes(c.status_ativacao)) return generico;
     try {
-      const { data: u } = await db.auth.admin.getUserById(c.user_id);
-      if (u?.user && !u.user.email_confirmed_at) await db.auth.admin.inviteUserByEmail(c.email, { redirectTo: APP(), data: { precisa_senha: true, nome: c.nome } });
-      else {
-        const anon = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, { auth: { persistSession: false } });
-        await anon.auth.resetPasswordForEmail(c.email, { redirectTo: APP() });
+      const env = await enviarAtivacao(db, c);   // e-mail em português; registra status e histórico
+      if (env.ok) {
+        await db.from('contratacoes').update({ reenvios: (c.reenvios ?? 0) + 1, ultimo_reenvio_em: new Date().toISOString() }).eq('id', c.id);
+        await db.rpc('crm_jornada_pub', { p_email: c.email, p_nome: c.nome, p_marca: `ctr-${c.id}-reenvio-${(c.reenvios ?? 0) + 1}`, p_texto: 'E-mail de ativação reenviado.' });
       }
-      await db.from('contratacoes').update({ reenvios: (c.reenvios ?? 0) + 1, ultimo_reenvio_em: new Date().toISOString(), email_enviado_em: new Date().toISOString() }).eq('id', c.id);
-      await db.rpc('crm_jornada_pub', { p_email: c.email, p_nome: c.nome, p_marca: `ctr-${c.id}-reenvio-${(c.reenvios ?? 0) + 1}`, p_texto: 'E-mail de ativação reenviado.' });
     } catch (x) { console.error('reenvio', (x as Error).message); }
     return generico;
   }
@@ -89,8 +87,8 @@ Deno.serve(async (req) => {
 
     const { data: uid } = await db.rpc('usuario_por_email', { p_email: email });
     if (uid) return json({ erro: 'Este e-mail já está cadastrado. Entre na sua conta ou use "Esqueceu sua senha?".', codigo: 'email_existente' }, 409);
-    const { data: docUso } = await db.from('empresas').select('id').eq('doc', doc).limit(1);
-    if (docUso && docUso.length) return json({ erro: 'Este CPF ou CNPJ já está cadastrado em outra conta.', codigo: 'doc_existente' }, 409);
+    const { data: docUso } = await db.rpc('doc_em_uso', { p_doc: doc });   // compara só os dígitos (o cadastro pode estar formatado)
+    if (docUso) return json({ erro: 'Este CPF ou CNPJ já está cadastrado em outra conta.', codigo: 'doc_existente' }, 409);
     const { data: pago } = await db.from('contratacoes').select('id').eq('doc', doc).eq('status_pagamento', 'confirmado').limit(1);
     if (pago && pago.length) return json({ erro: 'Este CPF ou CNPJ já possui uma contratação paga. Confira seu e-mail de ativação.', codigo: 'doc_existente' }, 409);
 

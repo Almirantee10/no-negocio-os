@@ -17,7 +17,7 @@ export default function BemVindo() {
   const [sel, setSel] = useState<string>(SOLUCOES.find((s) => s.disponivel)?.id ?? 'agro');
   const larga = width >= 900; const estreita = width < 340; const segmento = SOLUCOES.find((s) => s.id === sel)?.tipo ?? null;
   const contratar = (plano: string) => router.push(`/contratar?plano=${plano}${segmento ? `&segmento=${segmento}` : ''}` as any);
-  const planos = [...(q.data ?? [])].sort((x, y) => (y.codigo === 'master' ? 1 : 0) - (x.codigo === 'master' ? 1 : 0));
+  const planos = [...(q.data ?? [])].sort((x, y) => (x.codigo === 'master' ? 1 : 0) - (y.codigo === 'master' ? 1 : 0)); // PRO à esquerda, MASTER à direita
   return (
     <Tela>
       <View style={{ width: '100%', maxWidth: 980, alignSelf: 'center', gap: 12 }}>

@@ -5,6 +5,7 @@ import { useTheme } from '../../../src/lib/useTheme';
 import { PERIODOS_RAPIDOS, TOM_STATUS, dataParaFim, diasDesde, etapaDe, ETAPAS, linkWhatsapp, relativo, rotuloStatus, statusAcesso, statusCobranca, validadeEm, type Linha } from '../../../src/lib/admin';
 import { funcaoAdmin, pode, useAdminAcao, useAdminLinhas, useAdminPerm, useAdminRpc } from '../../../src/lib/queries/admin';
 import { formatBRL } from '../../../src/lib/money';
+import { PainelIntegracao } from '../../../src/components/admin/PainelIntegracao';
 import { BotaoMini, Caixa, Estado, Janela, Opcoes, Pagina, Painel, Par, Retorno, Selo, GradeAuto, fData, fDataHora } from '../../../src/components/admin/ui';
 
 type Acao = 'liberar' | 'cortesia' | 'prorrogar' | 'dias_extras' | 'bloquear' | 'reativar' | 'cancelar' | 'desconto' | 'editar' | 'contato' | 'observacao' | 'comercial';
@@ -75,6 +76,7 @@ export default function Ficha() {
       {fin && (ficha.data?.pagamentos ?? []).length ? <Painel titulo="Pagamentos">
         {(ficha.data.pagamentos as any[]).map((pg) => <View key={pg.id} style={{ flexDirection: 'row', gap: 10, paddingVertical: 6, borderTopWidth: 1, borderTopColor: t.border, flexWrap: 'wrap' }}><Text style={{ color: t.fg, width: 100 }}>{fData(pg.vencimento)}</Text><Text style={{ color: t.fg, width: 100, fontWeight: '700' }}>{formatBRL(Number(pg.valor))}</Text><Text style={{ color: t.muted }}>{pg.forma ?? ''} · {pg.status}</Text></View>)}</Painel> : null}
 
+      {fin ? <PainelIntegracao empresaId={String(id)} podeAgir={ver('cobranca')} /> : null}
       <Painel titulo="Histórico administrativo">
         <Estado carregando={ficha.isLoading} erro={ficha.error}>
           {(ficha.data?.historico ?? []).length === 0 ? <Text style={{ color: t.muted }}>Nenhum registro administrativo ainda.</Text> : (ficha.data.historico as any[]).map((h) => (

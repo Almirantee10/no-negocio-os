@@ -1,4 +1,5 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { enviarAtivacao, garantirUsuario } from './ativacao.ts';
 
 // Ações do painel da plataforma que precisam de segredo no servidor: cobrança no Asaas, cancelamento da recorrência
 // e link de redefinição de senha. Só administradores da plataforma com a permissão certa; tudo vai para o histórico.
@@ -39,6 +40,58 @@ Deno.serve(async (req) => {
     if (error || !l?.properties?.action_link) return json({ erro: 'Não foi possível gerar o link agora.' }, 502);
     await log('senha', 'Link de redefinição de senha gerado para o proprietário (a senha não é visível à administração).');
     return json({ link: l.properties.action_link });
+  }
+
+  // Sincronização com o Asaas (fonte oficial) e reenvio do e-mail de ativação — só para contratações "pagar primeiro".
+  if (b.acao === 'sincronizar_asaas' || b.acao === 'reenviar_ativacao') {
+    const { data: ct0 } = await db.from('contratacoes').select('*').eq('empresa_id', b.empresa_id).order('criado_em', { ascending: false }).limit(1).maybeSingle();
+    if (!ct0) return json({ erro: 'Esta empresa não tem contratação pelo fluxo de pagamento. Use a ficha da assinatura.' }, 404);
+    let ct: any = ct0;
+    const reg = (ok: boolean, evento: string, detalhe: string, meta: Record<string, unknown> = {}) => db.rpc('integ_log', { p_origem: 'admin', p_evento: evento, p_ok: ok, p_detalhe: detalhe, p_contratacao: ct.id, p_empresa: b.empresa_id, p_ator: u.user.id, p_meta: meta });
+    if (b.acao === 'reenviar_ativacao') {
+      if (ct.status_pagamento !== 'confirmado') return json({ erro: 'O pagamento ainda não foi confirmado: o e-mail de ativação só é enviado após a confirmação.' }, 409);
+      if (!ct.user_id) return json({ erro: 'A conta ainda não foi criada. Use "Sincronizar assinatura com Asaas" primeiro.' }, 409);
+      const r = await enviarAtivacao(db, ct);
+      if (r.ok) await db.from('contratacoes').update({ reenvios: (ct.reenvios ?? 0) + 1, ultimo_reenvio_em: new Date().toISOString() }).eq('id', ct.id);
+      await log('ativacao', r.ok ? 'E-mail de ativação reenviado pela administração.' : 'Falha ao reenviar o e-mail de ativação.');
+      return r.ok ? json({ ok: true }) : json({ erro: 'Não foi possível enviar o e-mail agora. Tente novamente em instantes.' }, 502);
+    }
+    if (!Deno.env.get('ASAAS_API_KEY')) return json({ erro: 'O Asaas ainda não está configurado (chave da API pendente).' }, 503);
+    if (!ct.asaas_subscription_id) return json({ erro: 'A contratação não tem assinatura vinculada no Asaas.' }, 409);
+    const antes = { pagamento: ct.status_pagamento, assinatura_app: (await db.from('assinaturas').select('status').eq('empresa_id', b.empresa_id).maybeSingle()).data?.status ?? null };
+    try {
+      const sub = await asaas(`/subscriptions/${ct.asaas_subscription_id}`);
+      const lista = await asaas(`/subscriptions/${ct.asaas_subscription_id}/payments`);
+      const pags: any[] = lista?.data ?? [];
+      const agora = new Date().toISOString();
+      await db.from('contratacoes').update({ asaas_status: sub?.status ?? null, ultima_sync_em: agora, ultimo_erro: null }).eq('id', ct.id);
+      for (const p of pags) {
+        const st = ['CONFIRMED', 'RECEIVED', 'RECEIVED_IN_CASH'].includes(p.status) ? 'confirmado' : p.status === 'OVERDUE' ? 'vencido' : ['REFUNDED', 'REFUND_REQUESTED'].includes(p.status) ? 'estornado' : p.deleted ? 'cancelado' : 'pendente';
+        await db.from('assinatura_pagamentos').upsert({ empresa_id: b.empresa_id, asaas_payment_id: p.id, asaas_subscription_id: ct.asaas_subscription_id, valor: p.value, forma: p.billingType, status: st, vencimento: p.dueDate, pago_em: st === 'confirmado' ? new Date((p.paymentDate ?? p.confirmedDate ?? hojeISO()) + 'T12:00:00-03:00').toISOString() : null, fatura_url: p.invoiceUrl ?? p.bankSlipUrl ?? null, comprovante_url: p.transactionReceiptUrl ?? null }, { onConflict: 'asaas_payment_id' });
+      }
+      const paga = pags.find((p) => ['CONFIRMED', 'RECEIVED', 'RECEIVED_IN_CASH'].includes(p.status));
+      if (paga) {   // confirmação oficial vinda do Asaas (nunca de dados do navegador)
+        if (ct.status_pagamento !== 'confirmado') await db.from('contratacoes').update({ status_pagamento: 'confirmado', pago_em: new Date((paga.paymentDate ?? paga.confirmedDate ?? hojeISO()) + 'T12:00:00-03:00').toISOString(), asaas_payment_id: paga.id, atualizado_em: agora }).eq('id', ct.id);
+        ct = (await db.from('contratacoes').select('*').eq('id', ct.id).single()).data;
+        const { uid } = await garantirUsuario(db, ct);
+        if (!ct.user_id) await db.from('contratacoes').update({ user_id: uid }).eq('id', ct.id);
+        const e1 = await db.rpc('provisionar_contratacao', { p_id: ct.id, p_user: uid }); if (e1.error) throw new Error(e1.error.message);
+        const e2 = await db.rpc('ativar_assinatura_contratacao', { p_id: ct.id }); if (e2.error) throw new Error(e2.error.message);
+        ct = (await db.from('contratacoes').select('*').eq('id', ct.id).single()).data;
+        if (ct.email_status !== 'enviado') await enviarAtivacao(db, { ...ct, user_id: uid });
+      } else if (['INACTIVE', 'EXPIRED'].includes(sub?.status)) {
+        await db.from('contratacoes').update({ status_pagamento: ct.status_pagamento === 'confirmado' ? ct.status_pagamento : 'cancelado', atualizado_em: agora }).eq('id', ct.id);
+      }
+      const dep = { pagamento: (await db.from('contratacoes').select('status_pagamento').eq('id', ct.id).single()).data?.status_pagamento, assinatura_app: (await db.from('assinaturas').select('status').eq('empresa_id', b.empresa_id).maybeSingle()).data?.status ?? null, asaas: sub?.status ?? null };
+      await reg(true, 'sincronizacao_manual', `Sincronizado com o Asaas (assinatura ${sub?.status ?? '?'}, ${pags.length} cobrança(s)).`, { status_anterior: antes, status_novo: dep, cobranca: paga?.id ?? null, assinatura: ct.asaas_subscription_id });
+      await log('sincronizacao', `Assinatura sincronizada com o Asaas: pagamento ${dep.pagamento}, assinatura no app ${dep.assinatura_app}.`);
+      return json({ ok: true, antes, depois: dep });
+    } catch (x) {
+      await db.from('contratacoes').update({ ultimo_erro: String((x as Error).message).slice(0, 300) }).eq('id', ct.id);
+      await reg(false, 'sincronizacao_manual', String((x as Error).message), { status_anterior: antes });
+      await falha('asaas:sincronizar', String((x as Error).message));
+      return json({ erro: 'Não foi possível sincronizar agora: ' + String((x as Error).message).slice(0, 120) }, 502);
+    }
   }
 
   const { data: a } = await db.from('assinaturas').select('*, planos(preco_mensal)').eq('empresa_id', b.empresa_id).maybeSingle();
