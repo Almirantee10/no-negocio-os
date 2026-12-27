@@ -59,7 +59,7 @@ export async function enviarAtivacao(db: SupabaseClient, ct: Ct): Promise<{ ok: 
       if (!confirmado) { const r = await db.auth.admin.generateLink({ type: 'invite', email: ct.email, options: { redirectTo: APP(), data: dadosConvite } }); link = r.data?.properties?.action_link; }
       if (!link) { const r = await db.auth.admin.generateLink({ type: 'recovery', email: ct.email, options: { redirectTo: APP() } }); link = r.data?.properties?.action_link; }
       if (!link) throw new Error('não foi possível gerar o link de ativação');
-      const html = emailAtivacaoHtml({ nome: ct.nome, plano, valor, email: ct.email, link, suporte: Deno.env.get('SUPORTE_URL') ?? `${APP()}/suporte` });
+      const html = emailAtivacaoHtml({ nome: ct.nome, plano, valor, email: ct.email, link, suporte: Deno.env.get('SUPORTE_URL') ?? 'https://wa.me/5563992966374?text=Ol%C3%A1%21%20Preciso%20de%20ajuda%20com%20a%20ativa%C3%A7%C3%A3o%20da%20minha%20conta%20no%20No%20Neg%C3%B3cio%20O.S.' });
       const res = await fetch(RESEND, { method: 'POST', headers: { Authorization: `Bearer ${chave}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ from: Deno.env.get('EMAIL_REMETENTE') ?? 'No Negócio O.S. <ativacao@nonegocioos.com.br>', to: [ct.email], subject: ASSUNTO, html }) });
       if (!res.ok) throw new Error(`envio ${res.status}: ${(await res.text()).slice(0, 160)}`);
       via = 'resend';
