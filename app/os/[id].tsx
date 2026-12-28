@@ -7,6 +7,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Linking, View } from 'react-native';
 import { useOs, useExcluirOs, useOsMutations } from '../../src/lib/queries/os';
 import { useSessao } from '../../src/lib/queries/sessao';
+import { supabase } from '../../src/lib/supabase';
+import { useQueryClient } from '@tanstack/react-query';
 import { camposFaltantes, proximosStatus, ROTULO_CAMPO, ROTULO_STATUS, type StatusOs } from '../../src/lib/os';
 import { formatBRL, parseBRL, totalItens, ajusteFinal, type Item } from '../../src/lib/money';
 import { whatsappLink } from '../../src/lib/schemas/cliente';
@@ -87,7 +89,8 @@ export default function OsDetalhe() {
     setSujo(false); void apagarRascunho(os.id);
   }
 
-  async function finalizar() {
+  const qc = useQueryClient();
+  async function finalizar(ret?: { conferido: boolean }) {
     const obrig = empresa?.campos_obrigatorios_conclusao ?? [];
     const falta = camposFaltantes({ ...os, ...{ diagnostico: campos.diagnostico, servico: campos.servico, relatorio: campos.relatorio, recomendacoes: campos.recomendacoes, garantia_dias: campos.garantia_dias } }, obrig);
     if (falta.length) return setErro(`Preencha antes de finalizar: ${falta.map((k) => ROTULO_CAMPO[k] ?? k).join(', ')}.`);
@@ -98,7 +101,14 @@ export default function OsDetalhe() {
       { const a = ajusteFinal(itens, parseBRL(desconto), negociado.trim() ? parseBRL(negociado) : null); await m.itens.mutateAsync({ id: os.id, itens, desconto: a.desconto, acrescimo: a.acrescimo, valor_negociado: a.negociado }); }
       if (!proximosStatus(os.status).includes('concluida') && os.status !== 'concluida') await m.status.mutateAsync({ id: os.id, para: 'em_atendimento', iniciar: true });
       await m.finalizar.mutateAsync({ id: os.id, vencimento: vencFin, parcelas: n });
-    }, 'O.S. finalizada e conta a receber gerada.');
+      // Assistência interna: finalizar já confirma a retirada, com o nome, CPF e assinatura da etapa Assinaturas (nada é pedido de novo).
+      if (ret && (os as any).tipo_negocio === 'interna') {
+        const o: any = os; const nomeResp = String(o.assinatura_cliente_nome ?? '').trim();
+        const { error } = await supabase.from('os_retirada').update({ retirado_em: new Date().toISOString(), retirado_por_nome: nomeResp.length >= 2 ? nomeResp : 'Não informado', retirado_documento: o.assinatura_cliente_doc || null, estado_conferido: ret.conferido, assinatura_path: o.assinatura_cliente_path ?? null }).eq('os_id', os.id);
+        if (error) throw new Error(/pronto/i.test(error.message) ? 'Marque o equipamento como pronto para retirada antes de finalizar.' : 'A O.S. foi finalizada, mas a retirada não foi registrada. Use "Confirmar retirada" abaixo.');
+        void qc.invalidateQueries({ queryKey: ['retirada', os.id] }); void qc.invalidateQueries({ queryKey: ['os'] });
+      }
+    }, ret ? 'Retirada confirmada e O.S. finalizada.' : 'O.S. finalizada e conta a receber gerada.');
   }
 
   return (

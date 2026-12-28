@@ -11,7 +11,7 @@ describe('tópicos da O.S.', () => {
     expect(ids({ tipoNegocio: 'urbano', modalidade: 'valor_fechado', temHoras: true })).toContain('horas');
   });
   it('interna: Pagamento vem antes do Resumo financeiro e das Assinaturas; outros segmentos mantêm a ordem anterior', () => {
-    const i = ids({ tipoNegocio: 'interna' }); expect(i.slice(-3)).toEqual(['pagamento', 'financeiro', 'assinaturas']);
+    const i = ids({ tipoNegocio: 'interna' }); expect(i.slice(-4)).toEqual(['pagamento', 'financeiro', 'pronta', 'assinaturas']);
     expect(ids({ tipoNegocio: 'urbano' }).slice(-3)).toEqual(['financeiro', 'pagamento', 'assinaturas']);
   });
   it('interna nunca tem horas/km e tem testes e mão de obra', () => {
@@ -138,6 +138,16 @@ describe('etapas KM inicial e final', () => {
     expect(deslocamentoDeTrabalho([{ km_ini: 1, km_fim: 2 }, { km_ini: 5, km_fim: null }] as any)).toMatchObject({ km_ini: 5 });
     expect(deslocamentoDeTrabalho([{ km_ini: 1, km_fim: 2 }, { km_ini: null, km_fim: null }] as any)).toMatchObject({ km_ini: 1 });
     expect(deslocamentoDeTrabalho([])).toBeNull();
+  });
+  it('assistência interna: pagamento, resumo, pronta para retirada e assinaturas no final', () => {
+    const ids = topicosDisponiveis({ tipoNegocio: 'interna' }).map((x) => x.id);
+    expect(ids.slice(-4)).toEqual(['pagamento', 'financeiro', 'pronta', 'assinaturas']);
+    expect(topicosDisponiveis({ tipoNegocio: 'agro' }).map((x) => x.id)).not.toContain('pronta');
+  });
+  it('finalizar a interna exige marcar como pronta para retirada', () => {
+    const base: any = { tipoNegocio: 'interna', usaHoras: false, usaKm: false, iniciado: false, encerrado: false, deslocamentos: [], diagnostico: 'x', servico: 'y', fotosObrigatorias: false, fotosAntes: 0, fotosDepois: 0, assinCliente: true, assinTecnico: true };
+    expect(pendenciasFinalizacao({ ...base, exigeProntoRetirada: true, prontoRetirada: false }).map((p) => p.topico)).toEqual(['pronta']);
+    expect(pendenciasFinalizacao({ ...base, exigeProntoRetirada: true, prontoRetirada: true })).toEqual([]);
   });
   it('CA-09/10/11/21/22: ordem das etapas e modalidades', () => {
     const ids = (c: any) => topicosDisponiveis(c).map((x) => x.id);

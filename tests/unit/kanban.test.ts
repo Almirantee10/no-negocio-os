@@ -52,6 +52,8 @@ describe('colunas da assistência técnica (derivadas do andamento)', () => {
     expect(colunaDaOs(o('concluida', { testes: 'aprovado' }))).toBe('em_testes');
     expect(colunaDaOs(o('concluida', { testes: 'aprovado', pronto: true }))).toBe('pronto_retirada');
     expect(colunaDaOs(o('concluida', { testes: 'aprovado', pronto: true, retirado: true }))).toBe('finalizadas');
+    expect(colunaDaOs(o('em_atendimento', { testes: 'aprovado', pronto: true }))).toBe('pronto_retirada'); // pronta antes de finalizar
+    expect(colunaDaOs(o('em_atendimento', { testes: 'aprovado', pronto: false }))).not.toBe('pronto_retirada');
   });
   it('sem reparo vai para Devolvido sem reparo; O.S. antiga concluída continua entregue; cancelada fica cancelada', () => {
     expect(colunaDaOs(o('concluida', { resultado: 'sem_reparo', pronto: true }))).toBe('devolvido_sem_reparo');

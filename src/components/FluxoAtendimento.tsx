@@ -46,12 +46,14 @@ import { Diagnostico } from './Diagnostico';
 import { Qualidade } from './Qualidade';
 import { PainelKm, PainelHoras, PontoPendente, Folha } from './Apontar';
 import { CampoUnitario, DeslocamentoKm, EditorHoras, EditorPausa, OPCOES_HORAS, fmtHoras } from './HorasKm';
+import { ProntaRetirada } from './ProntaRetirada';
+import { useRetiradaOs } from '../lib/queries/retiradaOs';
 import { topicosDisponiveis, usaHoras as ctxHoras, usaKm as ctxKm, pendenciasFinalizacao, kmPendente, type TopicoId } from '../lib/topicos';
 import { useLayout } from '../lib/useLayout';
 import { corSobre } from '../lib/cores';
 import { ehLinhaAuto } from '../lib/fluxo';
 import { Ionicons } from '@expo/vector-icons';
-import { Platform, Pressable, ScrollView } from 'react-native';
+import { Platform, Pressable, ScrollView, Text } from 'react-native';
 import { estaOnline } from '../lib/outbox';
 import { PendentesDaOs } from './PendentesEnvio';
 import { Botao, Campo, Cartao, Chip, Erro, Sucesso, Texto, Titulo } from './ui';
@@ -61,7 +63,7 @@ type Dados = NonNullable<ReturnType<typeof useOs>['data']>;
 type Props = {
   salvarAgora?: () => Promise<void>; data: Dados; campos: Campos; editar: (p: Partial<Campos>) => void; itens: Item[]; setItens: (i: Item[]) => void; desconto: string; setDesconto: (s: string) => void; negociado: string; setNegociado: (s: string) => void;
   salvando: boolean; salvoEm: Date | null; venc: string; setVenc: (s: string) => void; parcelas: string; setParcelas: (s: string) => void; forma: string; setForma: (s: string) => void; condicao: string; setCondicao: (s: string) => void; obsPag: string; setObsPag: (s: string) => void;
-  onFinalizar: () => void; finalizando: boolean; run: (fn: () => Promise<unknown>, ok?: string) => Promise<void>;
+  onFinalizar: (ret?: { conferido: boolean }) => void; finalizando: boolean; run: (fn: () => Promise<unknown>, ok?: string) => Promise<void>;
 };
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'medium' }) : '—');
 const hora = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '—');
@@ -184,11 +186,12 @@ export function FluxoAtendimento(p: Props) {
   const tecnico = os.tecnico_id === session?.user.id ? 'Você' : (nomeTec(os.tecnico_id) ?? empresa?.responsavel ?? '—');
   const end = data.endereco ? [data.endereco.logradouro, data.endereco.numero, data.endereco.complemento, data.endereco.bairro, [data.endereco.cidade, data.endereco.uf].filter(Boolean).join('/')].filter(Boolean).join(', ') : null;
   const eq = os.equipamentos ? `${os.equipamentos.nome} ${os.equipamentos.marca ?? ''} ${os.equipamentos.modelo ?? ''}`.trim() : null;
-  const pend = pendenciasFinalizacao({ tipoNegocio: os.tipo_negocio, usaHoras: usaH, usaKm: usaK, modoHoras: os.modo_horas, iniciado: !!os.iniciado_em, encerrado: !!os.encerrado_em, deslocamentos: data.deslocamentos, diagnostico: campos.diagnostico, servico: campos.servico,
+  const retQ = useRetiradaOs(os.id); const [conferiu, setConferiu] = useState(false);
+  const pend = pendenciasFinalizacao({ exigeProntoRetirada: os.tipo_negocio === 'interna', prontoRetirada: !!retQ.data?.pronto_em, tipoNegocio: os.tipo_negocio, usaHoras: usaH, usaKm: usaK, modoHoras: os.modo_horas, iniciado: !!os.iniciado_em, encerrado: !!os.encerrado_em, deslocamentos: data.deslocamentos, diagnostico: campos.diagnostico, servico: campos.servico,
     fotosObrigatorias: entrada.fotos_obrigatorias, fotosAntes: entrada.fotos_antes, fotosDepois: entrada.fotos_depois, assinCliente: assinClienteOk, assinTecnico: !!os.assinatura_tecnico_path });
   const kmPend = usaK && kmPendente(data.deslocamentos);
   useEffect(() => { if (topico === 'km' && !kmAuto.current && os.modo_km === 'sem' && !data.deslocamentos.length && os.status !== 'concluida') { kmAuto.current = true; m.configKm.mutate({ id: os.id, modo_km: 'inicial_final' }); } }, [topico, os.modo_km]);
-  async function confirmarFinal() { if (!os.usa_fluxo) { try { await m.definirHoras.mutateAsync({ id: os.id, modo: 'sem' }); } catch (e: any) { return setAviso(e.message); } } p.onFinalizar(); }
+  async function confirmarFinal() { if (!os.usa_fluxo) { try { await m.definirHoras.mutateAsync({ id: os.id, modo: 'sem' }); } catch (e: any) { return setAviso(e.message); } } p.onFinalizar(os.tipo_negocio === 'interna' ? { conferido: conferiu } : undefined); }
 
   const [outroAtivo, setOutroAtivo] = useState<{ id: string; numero: number; pausado: boolean } | null>(null);
   async function iniciar() {
@@ -415,6 +418,7 @@ export function FluxoAtendimento(p: Props) {
         <Texto muted>Os valores são atualizados na hora. Você pode consultar sem finalizar a O.S.</Texto>
       </>;
       case 'qualidade': return <Qualidade osId={os.id} />;
+      case 'pronta': return <ProntaRetirada osId={os.id} nomeUsuario={(id) => nomeTec(id) ?? undefined} />;
       case 'assinaturas': return <>
         <PendentesDaOs osId={os.id} />
         {interna ? <>
@@ -477,6 +481,7 @@ export function FluxoAtendimento(p: Props) {
       case 'orcamento': return (os as any).orcamento_dispensado_em || orcAprovado ? 'ok' : orcAguardando ? 'pend' : 'vazio';
       case 'diagnostico': return campos.diagnostico.trim() && campos.servico.trim() ? 'ok' : campos.diagnostico.trim() || campos.servico.trim() ? 'pend' : 'vazio';
       case 'fotos': { const a = midias.some((x) => x.tipo === 'foto' && x.fase === 'antes'); const d = midias.some((x) => x.tipo === 'foto' && x.fase === 'depois'); if (os.tipo_negocio === 'interna') return a && d ? 'ok' : a || d ? 'pend' : 'vazio'; return midias.some((x) => x.tipo === 'foto') ? 'ok' : 'vazio'; }
+      case 'pronta': return retQ.data?.pronto_em ? 'ok' : 'vazio';
       case 'assinaturas': return os.assinatura_cliente_path && os.assinatura_tecnico_path ? 'ok' : os.assinatura_cliente_path || os.assinatura_tecnico_path ? 'pend' : 'vazio';
       case 'financeiro': return itens.length || os.status === 'concluida' ? 'ok' : 'vazio';
       case 'pagamento': return confirmadas.includes('pagamento') || os.status === 'concluida' ? 'ok' : 'vazio';
@@ -518,7 +523,7 @@ export function FluxoAtendimento(p: Props) {
     {kmPend && topico !== 'km' && topico !== 'km_fim' ? <Pressable onPress={() => ir(topicos.some((x) => x.id === 'km_fim') ? 'km_fim' : 'km')} testID="km-pendente"><Texto style={{ color: desk ? '#FBBF24' : '#b45309', fontWeight: '700', fontSize: 13 }}>● KM pendente: informe o KM final</Texto></Pressable> : null}
   </>;
   const painelFinal = <>
-    <Titulo>Finalizar O.S.</Titulo>
+    <Titulo>{os.tipo_negocio === 'interna' ? 'Confirmar retirada e finalizar O.S.' : 'Finalizar O.S.'}</Titulo>
     {pend.length ? <Cartao testID="pendencias"><Texto style={{ fontWeight: '800', color: tema.danger }}>Pendências para finalizar (toque para resolver)</Texto>
       {pend.map((x) => <Pressable key={x.texto} onPress={() => ir(x.topico)} testID={`pend-${x.topico}`}><Texto style={{ color: tema.danger, paddingVertical: 4 }}>• {x.texto} ›</Texto></Pressable>)}</Cartao> : <Sucesso mensagem="Tudo certo para finalizar." />}
     {!desk ? <ResumoFinanceiro resumo={resumoFin} estimativa={rodando && !!estSeg} /> : null}
@@ -527,7 +532,15 @@ export function FluxoAtendimento(p: Props) {
     <Cartao testID="final-pagamento"><Texto style={{ fontWeight: '800' }}>Pagamento definido</Texto>
       <Texto muted>{rotuloForma(p.forma)} · {rotuloCondicao(p.condicao)}{p.condicao === 'a_prazo' || p.condicao === 'parcelado' ? ` · vencimento ${p.venc}` : ''}{p.condicao === 'parcelado' ? ` · ${p.parcelas}x` : ''}</Texto>
       <Pressable onPress={() => ir('pagamento')} testID="final-editar-pagamento"><Texto style={{ color: tema.primary, fontWeight: '700' }}>Alterar na etapa Pagamento ›</Texto></Pressable></Cartao>
-    <Botao titulo="Confirmar e finalizar O.S." onPress={confirmarFinal} carregando={p.finalizando} desabilitado={pend.length > 0} testID="confirmar-finalizar" />
+    {os.tipo_negocio === 'interna' ? <>
+      <Texto muted>Usa o nome, o CPF e a assinatura do responsável já coletados na etapa Assinaturas: nada é pedido de novo.</Texto>
+      <Pressable testID="final-conferiu" accessibilityRole="checkbox" accessibilityState={{ checked: conferiu }} onPress={() => setConferiu(!conferiu)}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, borderRadius: 14, borderWidth: 2, padding: 14, borderColor: conferiu ? '#16A34A' : '#F59E0B', backgroundColor: conferiu ? '#16A34A1A' : '#F59E0B1A' }}>
+        <Ionicons name={conferiu ? 'checkbox' : 'square-outline'} size={32} color={conferiu ? '#16A34A' : '#F59E0B'} />
+        <View style={{ flex: 1 }}><Text style={{ color: tema.fg, fontWeight: '800', fontSize: 16 }}>O cliente conferiu o aparelho e recebeu tudo</Text>
+          <Text style={{ color: conferiu ? '#16A34A' : '#B45309', fontSize: 13, marginTop: 2 }}>{conferiu ? 'Conferência marcada' : 'Obrigatório: toque para marcar antes de confirmar a retirada'}</Text></View>
+      </Pressable></> : null}
+    <Botao titulo={os.tipo_negocio === 'interna' ? 'Confirmar retirada e finalizar O.S.' : 'Confirmar e finalizar O.S.'} onPress={confirmarFinal} carregando={p.finalizando} desabilitado={pend.length > 0 || (os.tipo_negocio === 'interna' && !conferiu)} testID="confirmar-finalizar" />
     <Botao titulo="Voltar ao atendimento" variante="secundario" onPress={() => setFinalizar(false)} />
   </>;
 

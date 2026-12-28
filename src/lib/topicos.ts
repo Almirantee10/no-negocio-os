@@ -1,5 +1,5 @@
 // Tópicos da O.S. aberta (central de atendimento com navegação livre). Funções puras, testadas em tests/unit/topicos.test.ts.
-export type TopicoId = 'geral' | 'km' | 'km_ini' | 'km_fim' | 'horas' | 'servicos' | 'pecas' | 'diagnostico' | 'orcamento' | 'fotos' | 'despesas' | 'financeiro' | 'pagamento' | 'qualidade' | 'assinaturas';
+export type TopicoId = 'geral' | 'km' | 'km_ini' | 'km_fim' | 'horas' | 'servicos' | 'pecas' | 'diagnostico' | 'orcamento' | 'fotos' | 'despesas' | 'financeiro' | 'pagamento' | 'qualidade' | 'pronta' | 'assinaturas';
 export type Topico = { id: TopicoId; rotulo: string; icone: string };
 export type CtxTopicos = { tipoNegocio?: string | null; modalidade?: string | null; temHoras?: boolean; temKm?: boolean; temServicos?: boolean; modoKm?: string | null };
 
@@ -18,6 +18,7 @@ const T: Record<TopicoId, Topico> = {
   financeiro: { id: 'financeiro', rotulo: 'Resumo', icone: 'cash-outline' },
   pagamento: { id: 'pagamento', rotulo: 'Pagamento', icone: 'card-outline' },
   qualidade: { id: 'qualidade', rotulo: 'Testes', icone: 'shield-checkmark-outline' },
+  pronta: { id: 'pronta', rotulo: 'Pronta p/ retirada', icone: 'cube-outline' },
   assinaturas: { id: 'assinaturas', rotulo: 'Assinaturas', icone: 'create-outline' },
 };
 
@@ -43,7 +44,7 @@ export function topicosDisponiveis(c: CtxTopicos): Topico[] {
   if (!interna) l.push(T.despesas);
   if (interna) l.push(T.qualidade);
   // Assistência interna: Pagamento antes do Resumo financeiro (o resumo já mostra as condições definidas e a prévia do PDF). Demais segmentos: ordem anterior.
-  if (interna) l.push(T.pagamento, T.financeiro, T.assinaturas); else l.push(T.financeiro, T.pagamento, T.assinaturas);
+  if (interna) l.push(T.pagamento, T.financeiro, T.pronta, T.assinaturas); else l.push(T.financeiro, T.pagamento, T.assinaturas);
   return l;
 }
 
@@ -51,7 +52,7 @@ export type Pendencia = { texto: string; topico: TopicoId };
 export type EntradaPend = {
   tipoNegocio?: string | null; usaHoras: boolean; usaKm: boolean; modoHoras?: string; iniciado: boolean; encerrado: boolean; pausado?: boolean;
   deslocamentos: { km_ini: number | null; km_fim: number | null }[]; diagnostico: string; servico: string;
-  fotosObrigatorias: boolean; fotosAntes: number; fotosDepois: number; assinCliente: boolean; assinTecnico: boolean;
+  fotosObrigatorias: boolean; fotosAntes: number; fotosDepois: number; assinCliente: boolean; assinTecnico: boolean; exigeProntoRetirada?: boolean; prontoRetirada?: boolean;
 };
 // Só na finalização: lista objetiva do que falta, cada item leva ao tópico correspondente.
 export function pendenciasFinalizacao(e: EntradaPend): Pendencia[] {
@@ -62,6 +63,7 @@ export function pendenciasFinalizacao(e: EntradaPend): Pendencia[] {
   if (!e.servico.trim()) p.push({ texto: 'Serviço realizado não informado', topico: 'diagnostico' });
   if (e.fotosObrigatorias && !e.fotosAntes) p.push({ texto: 'Fotos antes do atendimento', topico: 'fotos' });
   if (e.fotosObrigatorias && !e.fotosDepois) p.push({ texto: 'Fotos depois do atendimento', topico: 'fotos' });
+  if (e.exigeProntoRetirada && !e.prontoRetirada) p.push({ texto: 'Marcar o equipamento como pronto para retirada', topico: 'pronta' });
   if (!e.assinCliente) p.push({ texto: 'Assinatura do cliente pendente', topico: 'assinaturas' });
   if (!e.assinTecnico) p.push({ texto: 'Assinatura do técnico pendente', topico: 'assinaturas' });
   return p;

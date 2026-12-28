@@ -29,6 +29,7 @@ export function colunaDaOs(o: { status: string; tipo_negocio?: string | null; an
   if (st === 'concluida') {
     if (a.resultado === 'sem_reparo') return 'devolvido_sem_reparo'; if (a.retirado) return 'finalizadas'; if (a.pronto) return 'pronto_retirada'; return a.testes === 'nenhum' ? 'finalizadas' : 'em_testes'; // sem checklist nem retirada = O.S. antiga, já entregue
   }
+  if (a.pronto && !a.retirado) return 'pronto_retirada'; // marcado como pronto antes de finalizar a O.S.
   if (st === 'aguardando_pecas') return 'aguardando_pecas';
   if (st === 'aguardando_aprovacao') return 'aguardando_aprovacao';
   if (st === 'aguardando_finalizacao' || st === 'aguardando_pagamento' || a.testes === 'andamento') return 'em_testes';
