@@ -6,15 +6,20 @@ import { BotaoMini } from '../../src/components/admin/ui';
 import { formatBRL } from '../../src/lib/money';
 import { ROTULO_REEMBOLSO } from '../../src/lib/garantia';
 import { Text } from 'react-native';
+import { supabase } from '../../src/lib/supabase';
+import { useQueryClient } from '@tanstack/react-query';
 
 const TOM: Record<string, any> = { recebida: 'neutro', assinatura_cancelada: 'neutro', reembolso_solicitado: 'aviso', reembolso_processando: 'aviso', reembolso_concluido: 'ok', falha: 'erro' };
 // Acompanhamento de cancelamentos e reembolsos. Não há opção de negar um reembolso garantido: falhas são corrigidas e reprocessadas.
 export default function Reembolsos() {
   const perm = useAdminPerm(); const q = useAdminRpc<any>('reembolsos', 'admin_reembolsos', {}, pode(perm.data, 'financeiro.ver'));
+  const qc = useQueryClient(); const [msg, setMsg] = React.useState<string | null>(null);
+  const reprocessar = async (id: string) => { setMsg(null); const { data, error } = await supabase.functions.invoke('cancelamento', { body: { acao: 'reprocessar', id } }); if (error) { let m = 'Não foi possível reprocessar.'; try { const j = await (error as any).context?.json?.(); if (j?.erro) m = j.erro; } catch { /* sem corpo */ } setMsg(m); } else { setMsg('Reembolso reenviado ao Asaas. O status muda quando o Asaas confirmar.'); } void data; void qc.invalidateQueries({ queryKey: ['admin-reembolsos'] }); };
   const k = q.data?.kpis; const taxa = q.data?.clientes_pagos ? Math.round(((k?.recebidas ?? 0) / q.data.clientes_pagos) * 1000) / 10 : 0;
   return (
     <Pagina titulo="Cancelamentos e reembolsos" sub="Garantia de 7 dias. O reembolso só é marcado como concluído quando o Asaas confirma.">
       <Estado carregando={q.isLoading} erro={q.error} onTentar={() => q.refetch()}>
+        {msg ? <Text style={{ fontWeight: '700' }}>{msg}</Text> : null}
         <GradeAuto min={160}>
           <Kpi rotulo="Solicitações recebidas" valor={String(k?.recebidas ?? 0)} />
           <Kpi rotulo="Dentro da garantia" valor={String(k?.dentro_garantia ?? 0)} />
@@ -37,6 +42,7 @@ export default function Reembolsos() {
           { id: 'quando', titulo: 'Solicitado em', largura: 110, render: (r: any) => fData(r.solicitado_em), valor: (r: any) => r.solicitado_em },
           { id: 'asaas', titulo: 'Transação Asaas', largura: 150, render: (r: any) => r.asaas_payment_id ?? '—', valor: (r: any) => r.asaas_payment_id ?? '' },
           { id: 'hist', titulo: 'Histórico', largura: 320, render: (r: any) => (r.historico ?? []).map((h: any) => `${fData(h.em)}: ${h.texto}`).join(' · ') + (r.erro ? ` · Erro: ${r.erro}` : '') },
+          { id: 'acao', titulo: 'Ação', largura: 140, render: (r: any) => (r.status === 'falha' && r.tipo === 'reembolso_garantia' ? <BotaoMini titulo="Reprocessar" onPress={() => void reprocessar(r.id)} /> : '—') },
           { id: 'comp', titulo: 'Comprovante', largura: 120, render: (r: any) => (r.comprovante_url ? <BotaoMini titulo="Abrir" onPress={() => void Linking.openURL(r.comprovante_url)} /> : '—') },
         ]} />
       </Estado>

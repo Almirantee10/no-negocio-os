@@ -1,4 +1,5 @@
 'use client';
+import { lerPrefs } from './consent';
 // Cliente do CRM da página de vendas. Só chave pública; toda validação e permissão ficam na Edge Function `crm`.
 const BASE = process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'https://znbaxawfobfeufioknau.supabase.co';
 const KEY = process.env.NEXT_PUBLIC_SUPABASE_KEY ?? 'sb_publishable_GCGvV2NCxMYzLgXngHFx0Q_VTanhsoT';
@@ -64,5 +65,6 @@ export function origemAtual(): string {
 // Eventos do CRM (silenciosos: nunca quebram a página).
 export function crmEvento(tipo: string, detalhes: Record<string, string> = {}) {
   if (typeof window === 'undefined') return;
+  if (!lerPrefs()?.analise) return; // registro de visitas do CRM só depois do consentimento de análise
   crm('evento', { vid: visitanteId(), token: tokenSalvo(), tipo, detalhes }).catch(() => {});
 }

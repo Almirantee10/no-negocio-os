@@ -119,6 +119,28 @@ Deno.serve(async (req) => {
     return json(r, r.status && r.erro ? r.status : 200);
   }
 
+  // ───── Administração: reprocessa um reembolso que falhou (nunca nega: só tenta de novo) ─────
+  if (acao === 'reprocessar') {
+    const quem = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } }, auth: { persistSession: false } });
+    const { data: u } = await quem.auth.getUser(); if (!u?.user) return json({ erro: 'não autenticado' }, 401);
+    const { data: adm } = await quem.rpc('sou_admin'); if (adm !== true) return json({ erro: 'acesso negado' }, 403);
+    const { data: r } = await db.from('reembolsos').select('*').eq('id', String((b as any).id ?? '')).maybeSingle();
+    if (!r || r.tipo !== 'reembolso_garantia' || r.status !== 'falha' || !r.asaas_payment_id) return json({ erro: 'Este pedido não está com falha ou não pode ser reprocessado.' }, 409);
+    const hist = (tx: string, st?: string) => db.rpc('reembolso_historico', { p_id: r.id, p_texto: tx, p_status: st ?? null });
+    if (r.asaas_subscription_id) { try { await asaas(`/subscriptions/${r.asaas_subscription_id}`, 'DELETE'); } catch (x) { if ((x as any).status !== 404) { await hist('Reprocessamento: falha ao cancelar a renovação: ' + (x as Error).message.slice(0, 160), 'falha'); return json({ erro: 'O Asaas não cancelou a renovação: ' + (x as Error).message }, 502); } } }
+    try {
+      await hist('Reprocessamento pela administração: reembolso solicitado ao Asaas.', 'reembolso_solicitado');
+      const rr = await asaas(`/payments/${r.asaas_payment_id}/refund`, 'POST', { description: `Garantia de 7 dias - protocolo ${r.protocolo}` });
+      await db.from('reembolsos').update({ erro: null, comprovante_url: rr?.transactionReceiptUrl ?? null }).eq('id', r.id);
+      await hist('Reembolso em processamento pelo Asaas.', 'reembolso_processando');
+      return json({ ok: true, status: 'reembolso_processando' });
+    } catch (x) {
+      const msg = (x as Error).message.slice(0, 300);
+      await hist('Falha no reprocessamento: ' + msg, 'falha'); await db.from('reembolsos').update({ erro: msg }).eq('id', r.id);
+      return json({ erro: 'O Asaas recusou novamente: ' + msg }, 502);
+    }
+  }
+
   // ───── Público (sem conta): confirmação por e-mail ─────
   if (acao === 'publico_pedir') {
     const em = String(b.email ?? '').trim().toLowerCase();
