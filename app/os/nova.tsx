@@ -5,6 +5,7 @@ import { useOsMutations, useTiposECategorias } from '../../src/lib/queries/os';
 import { estaOnline } from '../../src/lib/outbox';
 import { CampoCliente } from '../../src/components/CampoCliente';
 import { Botao, Cabecalho, Campo, Cartao, Chip, Erro, Secao, Tela, Texto } from '../../src/components/ui';
+import { SeletorMultiplo } from '../../src/components/SeletorMultiplo';
 import { Seletor } from '../../src/components/Seletor';
 import { useEquipe } from '../../src/lib/queries/equipe';
 import { useSessao } from '../../src/lib/queries/sessao';
@@ -194,9 +195,7 @@ export default function NovaOs() {
           {pode('config.editar') ? <Botao titulo="Vincular em Cadastros" variante="secundario" testID="os-ir-cadastros" onPress={() => router.push({ pathname: '/cadastros/equipamentos' as any, params: eqCat ? { cat: eqCat } : {} })} /> : null}</View>) : null}
       {(tc.data?.servicos.length ?? 0) > 0 && servVis.length > 0 ? <Seletor rotulo="Serviço específico (opcional)" opcoes={servVis.map((x) => ({ id: x.id, rotulo: x.nome, sub: x.garantia_dias ? `Garantia de ${x.garantia_dias} dias` : undefined }))} valor={servicoAtual?.id ?? null} onChange={escolherServico} placeholder="Buscar serviço" testID="sel-servico" onNovo={() => router.push('/cadastros/servicos')} rotuloNovo="Cadastrar novo serviço" /> : null}
       {servicoAtual && servVis.length > 1 ? (
-        <View style={{ gap: 6 }} testID="os-serv-extras"><Texto muted>Outros serviços desta O.S. (opcional)</Texto>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{servVis.filter((x) => x.id !== servicoAtual.id).map((x) => <Chip key={x.id} testID={`os-serv-extra-${x.nome}`} rotulo={x.nome} ativo={servExtras.includes(x.id)} onPress={() => setServExtras((a) => a.includes(x.id) ? a.filter((i) => i !== x.id) : [...a, x.id])} />)}</View>
-        </View>
+        <SeletorMultiplo rotulo="Outros serviços desta O.S. (opcional)" titulo="Outros serviços desta O.S." opcoes={servVis.filter((x) => x.id !== servicoAtual.id).map((x) => ({ id: x.id, rotulo: x.nome, sub: x.garantia_dias ? `Garantia de ${x.garantia_dias} dias` : undefined }))} valor={servExtras} onChange={setServExtras} testID="os-serv-extras" />
       ) : null}
       <Secao titulo="Responsável e prazo" />
       {podeEscolher ? <>

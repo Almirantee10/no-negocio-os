@@ -1,4 +1,4 @@
-import { RegistrarFotos } from './RegistrarFotos';
+import { CampoFotos } from './AbaFotosOs';
 import React, { useEffect, useState } from 'react';
 import { Linking, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { useTheme } from '../lib/useTheme';
@@ -114,7 +114,7 @@ export function RecebimentoInterno({ os, empresaNome, equipamento, editavel, mid
             {it.estado === 'avaria' ? <Campo rotulo="Descreva a avaria *" value={it.obs ?? ''} onChangeText={(v) => mudaItem(i, { obs: v })} testID={`rec-avaria-${i}`} /> : null}
           </Cartao>))}
         <Campo rotulo="Estado geral / observações do recebimento" value={geral} onChangeText={setGeral} multiline />
-        <RegistrarFotos osId={os.id} midias={midias ?? []} editavel={editavel} />
+        <CampoFotos osId={os.id} midias={midias ?? []} editavel={editavel} momento="antes" titulo="Fotos de antes" />
         {erro ? <Erro mensagem={erro} /> : null}{ok ? <Sucesso mensagem={ok} /> : null}
         {editavel ? <Botao titulo={rec.data ? 'Atualizar recebimento' : 'Salvar recebimento e gerar protocolo'} onPress={gravar} carregando={salvar.isPending} testID="rec-salvar" /> : null}
         {rec.data ? <Botao titulo="Enviar comprovante por WhatsApp" variante="secundario" testID="rec-whats" onPress={() => Linking.openURL(whatsappLink(os.clientes.whatsapp ?? '', mensagemRecebimento({ cliente: os.clientes.nome, empresa: empresaNome, protocolo: rec.data!.protocolo, equipamento, avarias, acessorios: acess })))} /> : null}

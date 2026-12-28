@@ -32,12 +32,11 @@ import { AssinaturaRemota } from './AssinaturaRemota';
 import { OrcamentoOs } from './OrcamentoOs';
 import { AcoesPdf } from './AcoesPdf';
 import { AntesDepois, FotosFase } from './FotosFase';
-import { AbaFotosOs, BotaoFotoAtendimento } from './AbaFotosOs';
+import { AbaFotosOs, BotaoFotoAtendimento, CampoFotos } from './AbaFotosOs';
 import { Seletor } from './Seletor';
 import { permiteHoraCorrida } from '../lib/tiposNegocio';
 import { usaHorasKm } from '../lib/tiposNegocio';
 import { RecebimentoInterno } from './RecebimentoInterno';
-import { RegistrarFotos } from './RegistrarFotos';
 import { ErroEtapa } from './ErroEtapa';
 import { Diagnostico } from './Diagnostico';
 import { Qualidade } from './Qualidade';
@@ -357,7 +356,7 @@ export function FluxoAtendimento(p: Props) {
         <SeletorItens itens={itens} onChange={setItens} grupo="servicos" salvar={p.salvarAgora} />
         <Campo rotulo="Serviços adicionais identificados" value={campos.servicos_adicionais} onChangeText={(v) => editar({ servicos_adicionais: v })} multiline />
         <Cartao><Texto muted>Subtotal de serviços {formatBRL(sub(['servico'], true))}</Texto></Cartao>
-        <BotaoFotoAtendimento osId={os.id} editavel={editavelOs} momento="depois" />
+        <CampoFotos osId={os.id} midias={midias} editavel={editavelOs} momento="outro" titulo="Fotos durante o serviço" />
       </>;
       case 'pecas': return <>
         <SeletorItens itens={itens} onChange={setItens} grupo="pecas" salvar={p.salvarAgora} />
@@ -382,7 +381,7 @@ export function FluxoAtendimento(p: Props) {
       case 'despesas': return <><SeletorItens itens={itens} onChange={setItens} grupo="despesas" salvar={p.salvarAgora} /><Cartao><Texto muted>Despesas adicionais {formatBRL(sub(['despesa']))}</Texto></Cartao></>;
       case 'pagamento': return <EtapaPagamento total={adjR.total} valor={condPag} onChange={mudarPag} onPrevia={() => void verPrevia()} carregandoPrevia={previa} erroPrevia={erroPrevia} />;
       case 'financeiro': return <>
-        {interna && os.status !== 'cancelada' ? <RegistrarFotos osId={os.id} midias={midias} editavel={editavelOs} /> : null}
+        {interna && os.status !== 'cancelada' ? <CampoFotos osId={os.id} midias={midias} editavel={editavelOs} momento="depois" titulo="Fotos de depois" /> : null}
         <ResumoFinanceiro resumo={resumoFin} estimativa={rodando && !!estSeg} />
         {pode('desconto.conceder') || pode('os.editar') ? <View style={{ gap: 8 }} testID="valor-negociado-bloco">
           <Campo rotulo="Valor final negociado (R$)" value={negociado} onChangeText={setNegociado} keyboardType="decimal-pad" placeholder={`Total calculado: ${formatBRL(adjR.subtotal)}`} testID="valor-negociado" />

@@ -23,7 +23,7 @@ try {
   }
   // serviços adicionais + confirmação de troca de categoria
   await novaOs(); await escolher('os-eq-categoria', 'Celulares'); await escolher('os-eq-tipo', 'Smartphone'); await escolher('sel-tipo', 'Substituição de componentes'); await escolher('sel-servico', 'Troca de tela');
-  await page.getByTestId('os-serv-extras').waitFor(); await page.getByTestId('os-serv-extra-Troca de bateria').click(); check(true, 'serviços adicionais escolhidos na abertura');
+  await page.getByTestId('os-serv-extras').waitFor(); await page.getByTestId('os-serv-extras-abrir').click(); await page.getByTestId('os-serv-extras-op-Troca de bateria').click(); await page.getByTestId('os-serv-extras-confirmar').click(); check(true, 'serviços adicionais escolhidos na abertura');
   await page.getByTestId('os-eq-categoria').click(); await page.getByTestId('seletor-painel').getByRole('button', { name: 'Agrícola', exact: true }).click();
   await page.getByTestId('os-eq-confirma').waitFor({ timeout: 5000 }); check(true, 'trocar categoria com serviço escolhido pede confirmação');
   await page.getByRole('button', { name: 'Cancelar' }).first().click(); check(await page.getByTestId('sel-servico').innerText().then((t) => t.includes('Troca de tela')), 'cancelar mantém o que foi escolhido');

@@ -57,10 +57,11 @@ function Mini({ f, onAbrir, onExcluir, onSelo, testID }: { f: FotoItem; onAbrir:
     </View>);
 }
 
+const TITULO_MOMENTO: Record<Momento, string> = { antes: 'de antes', outro: 'durante o serviço', depois: 'de depois' };
 type Rascunho = FotoItem & { uri: string; mime: string };
 
 // Janela de anexos: tira/seleciona várias fotos sem fechar, classifica todas de uma vez, confere o limite do plano e salva tudo com um botão.
-export function JanelaFotos({ osId, momentoInicial = 'antes', onFechar, onSalvo }: { osId: string; momentoInicial?: Momento; onFechar: () => void; onSalvo: (n: number) => void }) {
+export function JanelaFotos({ osId, momentoInicial = 'antes', momentoFixo, onFechar, onSalvo }: { osId: string; momentoInicial?: Momento; momentoFixo?: Momento; onFechar: () => void; onSalvo: (n: number) => void }) {
   const t = useTheme(); const { midia } = useOsMutations(); const router = useRouter(); const uso = useFotosUso(osId).data;
   const [fotos, setFotos] = useState<Rascunho[]>([]); const [momento, setMomento] = useState<Momento | null>(null); const [escolhendo, setEscolhendo] = useState(true);
   const [preparando, setPreparando] = useState(false); const [enviando, setEnviando] = useState<{ n: number; total: number } | null>(null);
@@ -73,7 +74,7 @@ export function JanelaFotos({ osId, momentoInicial = 'antes', onFechar, onSalvo 
     try {
       const usar = assets.slice(0, sobra); if (usar.length < assets.length && uso) setAviso(`Só cabem mais ${usar.length} foto(s): ${msgLimiteFotos(uso.limite, uso.plano)}`);
       const novas: Rascunho[] = [];
-      for (const a of usar) { const p = await prepararFoto(a); novas.push({ key: uid(), uri: p.uri, mime: p.mime, fase: momento ?? momentoInicial, legenda: null, estado: 'pendente' }); }
+      for (const a of usar) { const p = await prepararFoto(a); novas.push({ key: uid(), uri: p.uri, mime: p.mime, fase: momentoFixo ?? momento ?? momentoInicial, legenda: null, estado: 'pendente' }); }
       if (novas.length) { setFotos((l) => [...l, ...novas]); setEscolhendo(false); }
     } catch (e: any) { setErro(e.message ?? 'Não foi possível preparar as fotos.'); } finally { setPreparando(false); }
   }
@@ -110,11 +111,11 @@ export function JanelaFotos({ osId, momentoInicial = 'antes', onFechar, onSalvo 
     else onFechar();
   }
   const fechar = () => { if (enviando) return; if (fotos.length) setDescartar(true); else onFechar(); };
-  const salvarEdicao = async (f: FotoItem, patch: { fase: Momento; legenda: string }) => setFotos((l) => l.map((x) => (x.key === f.key ? { ...x, fase: patch.fase, legenda: patch.legenda.trim() || null } : x)));
+  const salvarEdicao = async (f: FotoItem, patch: { fase: Momento; legenda: string }) => setFotos((l) => l.map((x) => (x.key === f.key ? { ...x, fase: momentoFixo ?? patch.fase, legenda: patch.legenda.trim() || null } : x)));
   const excluirRasc = async (f: FotoItem) => setFotos((l) => l.filter((x) => x.key !== f.key));
 
   return (
-    <Folha titulo="Adicionar fotos do serviço" onFechar={fechar} testID="janela-fotos">
+    <Folha titulo={momentoFixo ? `Fotos ${TITULO_MOMENTO[momentoFixo]}` : 'Adicionar fotos do serviço'} onFechar={fechar} testID="janela-fotos">
       {uso ? <Texto muted testID="fotos-contador">{textoUso(uso, fotos.length)}</Texto> : null}
       {cheio && !fotos.length ? <View style={{ gap: 6 }}><Erro mensagem={uso ? msgLimiteFotos(uso.limite, uso.plano) : ''} />{uso?.plano === 'pro' ? <Botao titulo="Conhecer o plano MASTER" variante="secundario" onPress={() => router.push('/assinatura')} style={{ minHeight: 44 }} /> : null}</View> : null}
       {escolhendo && !cheio ? <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -123,14 +124,14 @@ export function JanelaFotos({ osId, momentoInicial = 'antes', onFechar, onSalvo 
       </View> : null}
       {fotos.length ? <>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Text style={{ color: t.fg, fontWeight: '800', fontSize: 16 }}>Fotos selecionadas</Text><Text style={{ color: t.muted }}>{fotos.length} foto{fotos.length > 1 ? 's' : ''}</Text></View>
-        <View style={{ gap: 6 }}>
+        {momentoFixo ? null : <View style={{ gap: 6 }}>
           <Texto muted style={{ fontSize: 13 }}>Classificar todas como:</Texto>
           <View style={{ flexDirection: 'row', gap: 8 }}>{MOMENTOS.map((m) => { const c = COR_MOMENTO[m.id]; const at = fotos.every((f) => f.fase === m.id);
             return <Pressable key={m.id} onPress={() => todas(m.id)} accessibilityRole="button" accessibilityState={{ selected: at }} testID={`todas-${m.id}`} style={{ flex: 1, minHeight: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: at ? c.fundo : 'transparent', borderWidth: 2, borderColor: at ? c.texto : t.border }}><Text style={{ color: at ? c.texto : t.fg, fontWeight: '800' }}>{m.rotulo}</Text></Pressable>; })}</View>
           <Texto muted style={{ fontSize: 12 }}>Para mudar uma foto só, toque no selo dela (Antes, Durante, Depois).</Texto>
-        </View>
+        </View>}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {fotos.map((f, k) => <Mini key={f.key} f={f} testID={`rasc-${k}`} onAbrir={() => setGaleria(k)} onSelo={f.estado === 'enviando' ? undefined : () => setFotos((l) => l.map((x) => (x.key === f.key ? { ...x, fase: proximoMomento(x.fase) } : x)))} onExcluir={f.estado === 'enviando' ? undefined : () => setFotos((l) => l.filter((x) => x.key !== f.key))} />)}
+          {fotos.map((f, k) => <Mini key={f.key} f={f} testID={`rasc-${k}`} onAbrir={() => setGaleria(k)} onSelo={f.estado === 'enviando' || momentoFixo ? undefined : () => setFotos((l) => l.map((x) => (x.key === f.key ? { ...x, fase: proximoMomento(x.fase) } : x)))} onExcluir={f.estado === 'enviando' ? undefined : () => setFotos((l) => l.filter((x) => x.key !== f.key))} />)}
         </View>
         {escolhendo
           ? <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -221,4 +222,33 @@ export function BotaoFotoAtendimento({ osId, editavel, momento = 'antes' }: { os
     {ok ? <Texto muted>{ok}</Texto> : null}
     {aberto ? <JanelaFotos osId={osId} momentoInicial={momento} onFechar={() => setAberto(false)} onSalvo={(n) => setOk(`${n} foto${n > 1 ? 's' : ''} adicionada${n > 1 ? 's' : ''} com sucesso.`)} /> : null}
   </>);
+}
+
+// Campo independente de fotos de um momento (antes / durante / depois): a classificação é automática pelo campo usado.
+export function CampoFotos({ osId, midias, editavel, momento, titulo }: { osId: string; midias: Midia[]; editavel: boolean; momento: Momento; titulo?: string }) {
+  const t = useTheme(); const { classificarMidia, excluirMidia } = useOsMutations(); const c = COR_MOMENTO[momento];
+  const [janela, setJanela] = useState(false); const [galeria, setGaleria] = useState<number | null>(null); const [ok, setOk] = useState<string | null>(null);
+  const l = fotosDoServico(midias).filter((m) => m.fase === momento);
+  const itens: FotoItem[] = l.map((m) => ({ key: m.id, path: m.path, fase: m.fase, legenda: m.legenda, em: m.criado_em }));
+  const nome = titulo ?? `Fotos ${TITULO_MOMENTO[momento]}`; const ultima = l[l.length - 1];
+  useEffect(() => { if (!ok) return; const h = setTimeout(() => setOk(null), 4000); return () => clearTimeout(h); }, [ok]);
+  const pendente = momento !== 'outro' && !l.length;
+  return (
+    <View testID={`campo-fotos-${momento}`} style={{ borderWidth: 1, borderColor: c.texto + '55', borderRadius: 14, padding: 12, gap: 10, backgroundColor: c.fundo.slice(0, 7) + '12' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: c.fundo, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="camera-outline" size={24} color={c.texto} /></View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: t.fg, fontWeight: '800', fontSize: 16 }}>{nome}</Text>
+          <Text testID={`campo-fotos-qtd-${momento}`} style={{ color: t.muted, fontSize: 13 }}>{l.length ? `${l.length} foto${l.length > 1 ? 's' : ''} registrada${l.length > 1 ? 's' : ''}${ultima?.criado_em ? ` · ${fmt(ultima.criado_em)}` : ''}` : momento === 'outro' ? 'Opcional: registre reparos, trocas e testes' : 'Nenhuma foto registrada'}</Text>
+        </View>
+        <View testID={`campo-fotos-status-${momento}`} accessibilityLabel={l.length ? 'registradas' : 'pendente'} style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: l.length ? '#16A34A' : pendente ? '#F59E0B' : t.border, alignItems: 'center', justifyContent: 'center' }}>{l.length ? <Ionicons name="checkmark" size={16} color="#fff" /> : null}</View>
+      </View>
+      {ok ? <Text testID={`campo-fotos-ok-${momento}`} style={{ color: '#16A34A', fontWeight: '700' }}>{ok}</Text> : null}
+      <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+        {editavel ? <Botao titulo="Adicionar fotos" icone="camera-outline" variante="secundario" onPress={() => setJanela(true)} style={{ flex: 1, minWidth: 140 }} testID={`campo-fotos-add-${momento}`} /> : null}
+        {l.length ? <Botao titulo="Ver fotos detalhadas" icone="expand-outline" variante="secundario" onPress={() => setGaleria(0)} style={{ flex: 1, minWidth: 140 }} testID={`campo-fotos-ver-${momento}`} /> : null}
+      </View>
+      {janela ? <JanelaFotos osId={osId} momentoFixo={momento} onFechar={() => setJanela(false)} onSalvo={(n) => setOk(`${n} foto${n > 1 ? 's' : ''} salva${n > 1 ? 's' : ''} com sucesso.`)} /> : null}
+      {galeria !== null ? <GaleriaFotos fotos={itens} inicio={galeria} onFechar={() => setGaleria(null)} editavel={editavel} onSalvarEdicao={async (f, p) => { await classificarMidia.mutateAsync({ id: f.key, fase: momento, legenda: p.legenda }); }} onExcluir={async (f) => { await excluirMidia.mutateAsync({ id: f.key, path: f.path! }); }} /> : null}
+    </View>);
 }

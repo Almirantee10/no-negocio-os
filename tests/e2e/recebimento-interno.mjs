@@ -27,11 +27,11 @@ try {
   await page.getByTestId('rec-acessorios').fill('carregador e capa');
   await page.getByTestId('rec-salvar').click(); await page.getByTestId('protocolo').waitFor({ timeout: 10000 });
   const proto = await page.getByTestId('protocolo').innerText(); check(/REC-\d{4}-\d{5}/.test(proto), 'protocolo gerado: ' + proto.match(/REC-\S+/)?.[0]);
-  await page.getByTestId('registrar-fotos-abrir').click(); await page.getByTestId('folha-fotos').waitFor({ timeout: 8000 });
-  check(await page.getByTestId('fotos-opcao-antes').isVisible() && await page.getByTestId('fotos-opcao-depois').isVisible(), 'mini janela com Fotos de antes e Fotos de depois');
-  check((await page.getByTestId('fotos-status-antes').getAttribute('aria-label')) === 'pendente' && (await page.getByTestId('fotos-status-depois').getAttribute('aria-label')) === 'pendente', 'indicadores pendentes sem fotos');
+  check(await page.getByTestId('campo-fotos-antes').isVisible() && !(await page.getByTestId('registrar-fotos-abrir').count()), 'campo Fotos de antes direto, sem janela intermediária');
+  check((await page.getByTestId('campo-fotos-status-antes').getAttribute('aria-label')) === 'pendente', 'indicador pendente sem fotos');
+  await page.getByTestId('campo-fotos-add-antes').click(); await page.getByTestId('janela-fotos').waitFor({ timeout: 8000 });
   check(/de \d+/.test(await page.getByTestId('fotos-contador').innerText()), 'contador de fotos da O.S. na janela');
-  await page.getByTestId('fotos-opcao-antes').click(); check(await page.getByTestId('foto-camera-antes').isVisible() && await page.getByTestId('foto-galeria-antes').isVisible(), 'fotos de antes: câmera e galeria'); await page.getByTestId('fotos-concluir').click(); await page.getByTestId('folha-fechar').click();
+  check(await page.getByTestId('foto-tirar').isVisible() && await page.getByTestId('foto-selecionar').isVisible(), 'fotos de antes: câmera e galeria'); await page.getByTestId('foto-cancelar').click();
   await page.reload(); await page.getByTestId('protocolo').waitFor({ timeout: 15000 });
   check(await page.getByTestId('rec-avaria-0').inputValue() === 'trincada no canto', 'recebimento persistido após recarregar');
   check(await page.getByTestId('rec-whats').isVisible(), 'comprovante por WhatsApp disponível');
