@@ -68,18 +68,20 @@ export default function NovaOs() {
     if (e && e.tipo_equipamento_id) aplicarEquip(e);
   }
   function aplicarEquip(e: any) {
-    setEqTipo(e.tipo_equipamento_id); setEqCat(catDoEquip(e) ?? e.categoria_equipamento_id ?? null); setEqMarca(e.marca ?? null); setEqModelo(e.modelo ?? null); setEqAc([]);
+    setEqTipo(e.tipo_equipamento_id); setEqCat(e.categoria_equipamento_id ?? null); setEqMarca(e.marca ?? null); setEqModelo(e.modelo ?? null); setEqAc([]);
   }
   React.useEffect(() => { if (equipSel?.tipo_equipamento_id && eqTipo !== equipSel.tipo_equipamento_id) aplicarEquip(equipSel); }, [equipSel?.id, equipSel?.tipo_equipamento_id]);
   useSemearCadastros(); const modChk = useModelos(); const [extras, setExtras] = useState<{ cat: string | null; tipo: string | null }[]>([]);
   const catsEq = useCadastro('categorias_equipamento'); const tiposEq = useCadastro('tipos_equipamento'); const marcasEq = useCadastro('marcas_equipamento'); const modelosEq = useCadastro('modelos_equipamento'); const acCad = useCadastro('acessorios'); const vinc = useVinculos(); const { tipos: tiposAtivos } = useTiposAtivos();
   const [eqCat, setEqCat] = useState<string | null>(null); const [eqTipo, setEqTipo] = useState<string | null>(null); const [eqMarca, setEqMarca] = useState<string | null>(null); const [eqModelo, setEqModelo] = useState<string | null>(null); const [eqAc, setEqAc] = useState<string[]>([]); const [eqConf, setEqConf] = useState<null | { cat?: string | null; tipo?: string | null }>(null);
   const catsUnicas = (catsEq.data ?? []).filter((c) => c.ativo && (tiposEq.data ?? []).some((x) => x.ativo && x.categoria_id === c.id));
-  React.useEffect(() => { if (catsUnicas.length === 1 && !eqCat && !equip) setEqCat(catsUnicas[0].id); }, [catsUnicas.map((c) => c.id).join(','), equip]);
   const [orcVinc, setOrcVinc] = useState<string | null>(null);
   const livres = useQuery({ queryKey: ['orcs-livres', clienteAtual?.id], enabled: !!clienteAtual, queryFn: async () => {
     const { data, error } = await supabase.from('orcamentos').select('id,numero,status').eq('cliente_id', clienteAtual!.id).eq('tipo', 'inicial').is('os_id', null).in('status', ['rascunho', 'enviado', 'visualizado', 'aprovado']).order('numero', { ascending: false }); if (error) throw error; return data ?? []; } });
   const tiposEmp = tiposDaEmpresa(empresa as any); const [tipoNeg, setTipoNeg] = useState<string | null>(r0?.tipoNeg ?? null); const tipoNegocio = tipoNeg && tiposEmp.includes(tipoNeg as any) ? tipoNeg : tiposEmp[0];
+  // Categoria principal vem do cadastro da empresa: se só há uma ativa, ela é fixa e não é perguntada.
+  const catUnica = tipoNegocio === 'interna' && catsUnicas.length === 1 ? catsUnicas[0].id : null;
+  React.useEffect(() => { if (catUnica && eqCat !== catUnica) setEqCat(catUnica); }, [catUnica, eqCat]);
 
   // tipo -> categoria -> serviço, filtrados pelo tipo de negócio da O.S.; troca de tipo de negócio limpa o que deixou de valer
   const estrito = tipoNegocio === 'interna';
@@ -150,7 +152,7 @@ export default function NovaOs() {
       <Secao titulo="Atendimento" />
       <CampoCliente valor={clienteAtual} onChange={(c) => { setCliente(c); setEquip(null); setEnd(null); setErroCliente(null); setEqCat(null); setEqTipo(null); setEqMarca(null); setEqModelo(null); setEqAc([]); setHistEq(false); }} />
       {erroCliente ? <Erro mensagem={erroCliente} /> : null}
-      {tipoNegocio === 'interna' && clienteAtual && catsOk.length >= 1 ? <Seletor rotulo="Categoria principal" titulo="Categoria principal" opcoes={catsOk.map((c) => ({ id: c.id, rotulo: c.nome }))} valor={eqCat} onChange={(v) => { if (v !== eqCat) trocar(v, null); }} placeholder="Selecionar categoria" testID="os-eq-categoria" travado={!!equipSel && !!catDoEquip(equipSel) && eqCat === catDoEquip(equipSel)} dica={!!equipSel && !!catDoEquip(equipSel) ? "Definida no cadastro do equipamento do cliente. Para mudar, escolha outro equipamento." : undefined} /> : null}
+      {tipoNegocio === 'interna' && clienteAtual && catsOk.length >= 1 ? <Seletor rotulo="Categoria principal" titulo="Categoria principal" opcoes={catsOk.map((c) => ({ id: c.id, rotulo: c.nome }))} valor={eqCat} onChange={(v) => { if (v !== eqCat) trocar(v, null); }} placeholder="Selecionar categoria" testID="os-eq-categoria" travado={!!catUnica} dica={catUnica ? "Definida no cadastro da sua empresa (Cadastros > Categoria principal)." : undefined} /> : null}
       {clienteAtual && (tipoNegocio !== 'interna' || !catsOk.length || eqCat) ? <>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
           <View style={{ flex: 1 }}><Seletor rotulo="Equipamento do cliente" opcoes={equipsDoCliente.map((e: any) => ({ id: e.id, rotulo: e.nome, sub: [e.marca, e.modelo, e.serie].filter(Boolean).join(' · ') }))} valor={equip} onChange={escolherEquip} placeholder={equipsDoCliente.length ? 'Selecionar equipamento' : 'Nenhum equipamento cadastrado'} testID="sel-equip" /></View>

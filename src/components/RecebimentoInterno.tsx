@@ -14,7 +14,6 @@ import { EtiquetaAparelho } from './EtiquetaAparelho';
 import { AcoesPdf } from './AcoesPdf';
 import { EquipamentosAdicionais } from './EquipamentosAdicionais';
 import { consumirPreRec } from '../lib/preRecebimento';
-import { categoriaTravada } from '../lib/categoriaTravada';
 
 type OsRec = { id: string; status: string; clientes: { nome: string; whatsapp: string | null } };
 // Recebimento do equipamento (assistência interna): protocolo, acessórios, checklist de entrada. Nunca guarda senha de aparelho.
@@ -52,13 +51,13 @@ export function RecebimentoInterno({ os, empresaNome, equipamento, editavel, mid
       <Titulo>Recebimento do equipamento</Titulo>
       {rec.data ? <Cartao testID="protocolo"><Texto muted>Protocolo de recebimento</Texto><Text style={{ color: t.fg, fontSize: 22, fontWeight: '800' }}>{rec.data.protocolo}</Text><Texto muted>Recebido em {new Date(rec.data.recebido_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</Texto></Cartao> : <Texto muted>O protocolo é gerado quando você salvar o recebimento.</Texto>}
       {(() => {
-        const tc = tiposTodos.data ?? []; const catDoTipo = tc.find((x) => x.nome === tipo)?.categoria_id ?? null; const cat = catSel ?? catDoTipo;
-        const catsComTipos = (catsQ.data ?? []).filter((c) => c.ativo && tiposCad.some((x) => x.categoria_id === c.id));
+        const tc = tiposTodos.data ?? []; const catDoTipo = tc.find((x) => x.nome === tipo)?.categoria_id ?? null; const catsComTipos = (catsQ.data ?? []).filter((c) => c.ativo && tiposCad.some((x) => x.categoria_id === c.id));
+        const catUnica = catsComTipos.length === 1 ? catsComTipos[0].id : null; const cat = catUnica ?? catSel ?? catDoTipo;
         const tipoIdSel = tc.find((x) => x.nome === tipo)?.id ?? null;
         const marcasDaCat = (marcasQ.data ?? []).filter((x) => x.ativo && x.categoria_id === cat && (x.nome === marca || (!!tipoIdSel && ((x as any).tipos_ids ?? []).includes(tipoIdSel)))); const marcaId = marcasDaCat.find((x) => x.nome === marca)?.id ?? null;
         const modelosDaMarca = (modelosQ.data ?? []).filter((x) => x.ativo && x.marca_id === marcaId);
         return (<>
-          {catsComTipos.length ? <Seletor rotulo="Categoria" titulo="Categoria" opcoes={catsComTipos.map((c) => ({ id: c.id, rotulo: c.nome }))} valor={cat} onChange={(v) => { if (v === cat) return; pedir(() => { setCatSel(v); if (v !== catDoTipo && !rec.data) { setTipo(null); setItens([]); setAcSel([]); } setMarca(null); setModelo(null); }); }} testID="rec-categoria" travado={categoriaTravada((os as any).criado_em) && !!cat && pronto} dica={categoriaTravada((os as any).criado_em) && !!cat && pronto ? "Definida na abertura da O.S." : undefined} /> : null}
+          {catsComTipos.length ? <Seletor rotulo="Categoria" titulo="Categoria" opcoes={catsComTipos.map((c) => ({ id: c.id, rotulo: c.nome }))} valor={cat} onChange={(v) => { if (v === cat) return; pedir(() => { setCatSel(v); if (v !== catDoTipo && !rec.data) { setTipo(null); setItens([]); setAcSel([]); } setMarca(null); setModelo(null); }); }} testID="rec-categoria" travado={!!catUnica} dica={catUnica ? "Definida no cadastro da sua empresa." : undefined} /> : null}
           {conf ? <Cartao testID="rec-confirma-troca"><Texto>Trocar a seleção vai substituir acessórios e checklist já preenchidos. Continuar?</Texto><View style={{ flexDirection: 'row', gap: 8 }}><Botao titulo="Cancelar" variante="secundario" onPress={() => setConf(null)} style={{ flex: 1 }} /><Botao titulo="Trocar" onPress={() => { conf(); setConf(null); }} testID="rec-confirma-ok" style={{ flex: 1 }} /></View></Cartao> : null}
           <Seletor rotulo="Tipo de equipamento *" titulo="Tipo de equipamento" opcoes={tiposCad.filter((x) => !catsComTipos.length || x.categoria_id === cat).map((x) => ({ id: x.nome, rotulo: x.nome }))} valor={tipo} onChange={escolherTipo} testID="rec-tipo" />
           {tipo && marcasDaCat.length ? <Seletor rotulo="Marca (opcional)" titulo="Marca" opcoes={marcasDaCat.map((x) => ({ id: x.nome, rotulo: x.nome }))} valor={marca} onChange={(v) => { setMarca(v); setModelo(null); }} placeholder="Não informar" testID="rec-marca" /> : null}
