@@ -107,12 +107,12 @@ function BarraTempo({ os, onPausar, onRetomar, ocupado, valorHora }: { os: Dados
   const pausaSeg = (os.pausa_total_seg ?? 0) + (pausado ? Math.max(0, Math.floor((agora - new Date(os.pausado_em!).getTime()) / 1000)) : 0);
   const [motivando, setMotivando] = useState(false); const [motivo, setMotivo] = useState('');
   return (
-    <Cartao testID="barra-tempo">
+    <Cartao testID="barra-tempo" style={{ backgroundColor: (pausado ? '#D97706' : '#16A34A') + '12', borderColor: (pausado ? '#D97706' : '#16A34A') + '55' }}>
       <View style={{ alignItems: 'center', gap: 10 }}>
-        <RelogioCircular seg={seg} estado={pausado ? 'pausado' : 'andamento'} tamanho={160} />
+        <RelogioCircular seg={seg} estado={pausado ? 'pausado' : 'andamento'} tamanho={160} colorido />
         <View style={{ alignItems: 'center', gap: 2 }}>
           {valorHora ? <Texto muted style={{ fontSize: 13 }}>Hora técnica: {formatBRL(valorHora)}</Texto> : null}
-          {valorHora ? <Texto style={{ fontWeight: '700' }} testID="valor-acumulado">Acumulado: {formatBRL(valorMaoObra(seg, valorHora))}</Texto> : null}
+          {valorHora ? <Texto style={{ fontWeight: '800', color: pausado ? '#D97706' : '#16A34A' }} testID="valor-acumulado">Acumulado: {formatBRL(valorMaoObra(seg, valorHora))}</Texto> : null}
           <Texto muted style={{ fontSize: 13 }}>Pausas: {formatDuracao(pausaSeg)}</Texto>
         </View>
         {pausado ? <Botao titulo="Retomar" onPress={onRetomar} carregando={ocupado} testID="retomar" />
