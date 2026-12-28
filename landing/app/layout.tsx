@@ -6,6 +6,7 @@ import { Tracking } from '@/components/Tracking';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
+  other: { 'facebook-domain-verification': 'ozu6i2k7xen7em6iis84faajrkx6sb' }, // verificação do domínio na Meta (código público)
   title: 'No Negócio O.S. | Gestão mais eficiente. Sistema de ordens de serviço para quem presta serviços',
   description: 'Organize atendimentos, orçamentos, fotos, assinatura e recebimentos em um só lugar. Menos papel, menos cobranças esquecidas, mais controle do seu negócio.',
   openGraph: { title: 'NO NEGÓCIO O.S.', description: 'Seu serviço organizado, seu negócio no controle.', type: 'website', locale: 'pt_BR' },
