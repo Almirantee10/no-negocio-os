@@ -1,5 +1,6 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { enviarAtivacao, garantirUsuario } from './ativacao.ts';
+import { enviarCompra } from './capi.ts';
 
 // Recebe os avisos do Asaas. O acesso só é liberado aqui, após a confirmação REAL do pagamento — nunca ao gerar boleto ou Pix.
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
@@ -59,6 +60,8 @@ Deno.serve(async (req) => {
             if (env.ok) { await db.from('contratacoes').update({ status_ativacao: 'email_enviado', atualizado_em: agoraCt }).eq('id', ct.id).eq('status_ativacao', 'pago_provisionando'); await jorn('email', 'E-mail de ativação enviado ao cliente.'); }
             else await jorn('email-falhou', 'Falha no envio do e-mail de ativação. Reenviar pela Central Administrativa.');
           }
+          // Compra para a Meta (API de Conversões): só aqui, após o pagamento confirmado e a conta liberada. Falha não afeta o cliente. A Meta descarta repetições pelo event_id.
+          { const cv = await enviarCompra(ct, p); if (!cv.ok && cv.detalhe !== 'não configurado') await db.from('integracao_falhas').insert({ origem: 'meta:capi', mensagem: cv.detalhe.slice(0, 300) }); }
         } catch (x) {
           console.error('contratacao', (x as Error).message);
           await db.from('contratacoes').update({ ultimo_erro: (x as Error).message.slice(0, 300), atualizado_em: agoraCt }).eq('id', ct.id);
