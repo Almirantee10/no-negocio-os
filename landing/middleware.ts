@@ -14,4 +14,4 @@ export function middleware(req: NextRequest) {
   if (host === 'nonegocioos.com.br' && pathname.startsWith('/admin')) return NextResponse.redirect(`https://${CRM_HOST}/`);
   return NextResponse.next();
 }
-export const config = { matcher: ['/((?!_next/|icon.png|apple-icon.png|logo-|produto/|robots.txt|favicon).*)'] };
+export const config = { matcher: ['/((?!_next/|icon.png|apple-icon.png|logo-|produto/|robots.txt|sitemap.xml|favicon).*)'] };
