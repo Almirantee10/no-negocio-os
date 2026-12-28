@@ -68,7 +68,7 @@ export default function NovaOs() {
     if (e && e.tipo_equipamento_id) aplicarEquip(e);
   }
   function aplicarEquip(e: any) {
-    setEqTipo(e.tipo_equipamento_id); setEqCat(e.categoria_equipamento_id ?? null); setEqMarca(e.marca ?? null); setEqModelo(e.modelo ?? null); setEqAc([]);
+    setEqTipo(e.tipo_equipamento_id); setEqCat(catDoEquip(e) ?? e.categoria_equipamento_id ?? null); setEqMarca(e.marca ?? null); setEqModelo(e.modelo ?? null); setEqAc([]);
   }
   React.useEffect(() => { if (equipSel?.tipo_equipamento_id && eqTipo !== equipSel.tipo_equipamento_id) aplicarEquip(equipSel); }, [equipSel?.id, equipSel?.tipo_equipamento_id]);
   useSemearCadastros(); const modChk = useModelos(); const [extras, setExtras] = useState<{ cat: string | null; tipo: string | null }[]>([]);
@@ -150,7 +150,7 @@ export default function NovaOs() {
       <Secao titulo="Atendimento" />
       <CampoCliente valor={clienteAtual} onChange={(c) => { setCliente(c); setEquip(null); setEnd(null); setErroCliente(null); setEqCat(null); setEqTipo(null); setEqMarca(null); setEqModelo(null); setEqAc([]); setHistEq(false); }} />
       {erroCliente ? <Erro mensagem={erroCliente} /> : null}
-      {tipoNegocio === 'interna' && clienteAtual && catsOk.length >= 1 ? <Seletor rotulo="Categoria principal" titulo="Categoria principal" opcoes={catsOk.map((c) => ({ id: c.id, rotulo: c.nome }))} valor={eqCat} onChange={(v) => { if (v !== eqCat) trocar(v, null); }} placeholder="Selecionar categoria" testID="os-eq-categoria" /> : null}
+      {tipoNegocio === 'interna' && clienteAtual && catsOk.length >= 1 ? <Seletor rotulo="Categoria principal" titulo="Categoria principal" opcoes={catsOk.map((c) => ({ id: c.id, rotulo: c.nome }))} valor={eqCat} onChange={(v) => { if (v !== eqCat) trocar(v, null); }} placeholder="Selecionar categoria" testID="os-eq-categoria" travado={!!equipSel && !!catDoEquip(equipSel) && eqCat === catDoEquip(equipSel)} dica={!!equipSel && !!catDoEquip(equipSel) ? "Definida no cadastro do equipamento do cliente. Para mudar, escolha outro equipamento." : undefined} /> : null}
       {clienteAtual && (tipoNegocio !== 'interna' || !catsOk.length || eqCat) ? <>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
           <View style={{ flex: 1 }}><Seletor rotulo="Equipamento do cliente" opcoes={equipsDoCliente.map((e: any) => ({ id: e.id, rotulo: e.nome, sub: [e.marca, e.modelo, e.serie].filter(Boolean).join(' · ') }))} valor={equip} onChange={escolherEquip} placeholder={equipsDoCliente.length ? 'Selecionar equipamento' : 'Nenhum equipamento cadastrado'} testID="sel-equip" /></View>

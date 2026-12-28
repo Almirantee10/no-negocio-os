@@ -7,7 +7,7 @@ import { Texto } from './ui';
 
 export type Opcao = { id: string; rotulo: string; sub?: string };
 
-type Base = { rotulo: string; titulo?: string; opcoes: Opcao[]; obrigatorio?: boolean; placeholder?: string; erro?: string; testID?: string; onNovo?: () => void; rotuloNovo?: string; carregando?: boolean };
+type Base = { rotulo: string; titulo?: string; opcoes: Opcao[]; obrigatorio?: boolean; placeholder?: string; erro?: string; testID?: string; onNovo?: () => void; rotuloNovo?: string; carregando?: boolean; travado?: boolean; dica?: string };
 type Props = Base & ({ multiplo?: false; valor: string | null; onChange: (id: string | null) => void } | { multiplo: true; valor: string[]; onChange: (ids: string[]) => void });
 
 // Campo compacto que abre um painel deslizante (bottom sheet) com busca, itens, marca de selecionado e "novo".
@@ -28,11 +28,12 @@ export function Seletor(p: Props) {
   return (
     <View style={{ gap: 6 }}>
       <Text style={{ color: t.fg, fontWeight: '600', fontSize: 14 }}>{p.rotulo}{p.obrigatorio ? ' *' : ''}</Text>
-      <Pressable testID={p.testID} accessibilityRole="button" accessibilityLabel={p.rotulo} onPress={abrir}
+      <Pressable testID={p.testID} accessibilityRole="button" accessibilityLabel={p.rotulo} onPress={p.travado ? undefined : abrir} disabled={p.travado}
         style={{ minHeight: 48, borderRadius: 12, borderWidth: 1.5, borderColor: p.erro ? t.danger : t.border, backgroundColor: t.card, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Text style={{ flex: 1, color: nomes.length ? t.fg : t.muted, fontSize: 16 }} numberOfLines={1}>{nomes.length ? nomes.join(', ') : (p.placeholder ?? 'Selecionar')}</Text>
-        <Ionicons name="chevron-down" size={20} color={t.muted} />
+        <Ionicons name={p.travado ? 'lock-closed' : 'chevron-down'} size={p.travado ? 18 : 20} color={t.muted} />
       </Pressable>
+      {p.dica ? <Text style={{ color: t.muted, fontSize: 12 }}>{p.dica}</Text> : null}
       {p.erro ? <Text style={{ color: t.danger, fontSize: 13 }}>{p.erro}</Text> : null}
       <Modal visible={aberto} transparent animationType={desk ? 'fade' : 'slide'} onRequestClose={fechar} supportedOrientations={['portrait', 'landscape']}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: desk ? 'center' : 'flex-end', alignItems: desk ? 'center' : undefined }}>
