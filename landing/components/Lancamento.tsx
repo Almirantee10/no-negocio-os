@@ -30,7 +30,16 @@ export function BotaoGrupo({ children, local, variante = 'primario' }: { childre
 export function BotaoSistema({ children, local, variante = 'secundario', caminho = '' }: { children: ReactNode; local: string; variante?: 'primario' | 'secundario'; caminho?: string }) {
   const [href, setHref] = useState(SITE.sistemaUrl + caminho);
   useEffect(() => setHref(comUtm(SITE.sistemaUrl + caminho)), [caminho]);
-  return <a className={`btn btn-${variante}`} href={href} onClick={() => track('clique_conhecer_sistema', { local })}>{children}</a>;
+  // Botão de plano (caminho /contratar): além do clique de sempre, envia o InitiateCheckout à Meta e espera ~250 ms antes de trocar de página (o sistema é outro domínio e a troca imediata cancela o envio do pixel).
+  const compra = caminho.includes('/contratar');
+  const ir = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    track('clique_conhecer_sistema', { local });
+    if (!compra) return;
+    window.fbq?.('track', 'InitiateCheckout', { local });
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault(); const destino = href; setTimeout(() => window.location.assign(destino), 250);
+  };
+  return <a className={`btn btn-${variante}`} href={href} onClick={ir}>{children}</a>;
 }
 
 const dois = (n: number) => String(n).padStart(2, '0');
