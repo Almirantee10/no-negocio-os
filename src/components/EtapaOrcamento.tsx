@@ -163,6 +163,7 @@ export function EtapaOrcamento({ os, itens, setItens, desconto, editavel, empres
         {o.aprovacao_obs ? <Texto muted>Observações: {o.aprovacao_obs}</Texto> : null}
         <Texto muted>Os serviços e peças previstos já estão na O.S.: registre nas abas de execução o que foi realmente usado. O aprovado não gera cobrança por si só.</Texto>
       </>, 'orc-aprovado') : null}
+      {o && sit === 'aprovado' && pode('orcamento.aprovar') ? <AprovacaoOrcamento orcId={o.id} cliente={os.clientes.nome} onFeito={(m) => { setErro(null); setOk(m); inval(); }} /> : null}
       {o && sit === 'reprovado' ? cartao(<>
         <Texto style={{ fontWeight: '800' }}>Reprovação registrada</Texto>
         {o.motivo_recusa ? <Texto muted>Motivo: {o.motivo_recusa}</Texto> : null}

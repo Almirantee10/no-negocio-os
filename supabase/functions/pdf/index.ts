@@ -20,12 +20,14 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
   if (req.method !== 'POST') return json({ erro: 'método não permitido' }, 405);
   const auth = req.headers.get('Authorization'); if (!auth) return json({ erro: 'não autenticado' }, 401);
-  let b: { tipo?: string; id?: string }; try { b = await req.json(); } catch { return json({ erro: 'requisição inválida' }, 400); }
+  let b: { tipo?: string; id?: string; modo?: string }; try { b = await req.json(); } catch { return json({ erro: 'requisição inválida' }, 400); }
   if (!['os', 'orcamento', 'recibo', 'retirada', 'entrada'].includes(b.tipo ?? '') || !/^[0-9a-f-]{36}$/i.test(b.id ?? '')) return json({ erro: 'requisição inválida' }, 400);
 
   const url = Deno.env.get('SUPABASE_URL')!;
-  const user = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
-  const { data: u } = await user.auth.getUser(auth.replace(/^Bearer\s+/i, '')); if (!u?.user) return json({ erro: 'não autenticado' }, 401);
+  // Chamada interna da página pública do orçamento (função "portal"): só com a chave de serviço e só para orçamento, depois de o portal validar o link.
+  const servico = auth.replace(/^Bearer\s+/i, '') === Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') && b.tipo === 'orcamento';
+  const user = servico ? createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } }) : createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
+  if (!servico) { const { data: u } = await user.auth.getUser(auth.replace(/^Bearer\s+/i, '')); if (!u?.user) return json({ erro: 'não autenticado' }, 401); }
 
   // Toda leitura passa pela RLS do usuário: outra empresa / sem permissão => não encontrado (403)
   const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
@@ -175,11 +177,25 @@ Deno.serve(async (req) => {
     const t = totais(itensL, o.desconto, o.acrescimo); const lin: [string, number, boolean?][] = [['Subtotal', t.sub]]; if (Number(o.desconto) > 0) lin.push(['Descontos', Number(o.desconto), true]); if (Number(o.acrescimo) > 0) lin.push(['Acréscimos', Number(o.acrescimo)]);
     doc.resumo(lin.length > 1 ? lin : [], ['TOTAL DO ORÇAMENTO', t.total]);
     doc.bloco('Garantia', o.garantia); doc.bloco('Observações', o.obs);
-    if (o.aprovado_em) {
+    if (o.aprovado_em && o.status !== 'recusado' && !(b.modo === 'manual' && !o.assinatura_forma)) {
       const FORMA: Record<string, string> = { presencial: 'presencial, com assinatura', whatsapp: 'por WhatsApp', telefone: 'por telefone', portal: 'pelo link enviado ao cliente' };
+      const CANAL: Record<string, string> = { presencial: 'Presencial', whatsapp: 'WhatsApp', telefone: 'Telefone' };
+      const ASSIN: Record<string, string> = { eletronica: 'Assinatura eletrônica por link', presencial: 'Assinatura presencial no dispositivo', manual: 'Assinatura manual em documento impresso (comprovante anexado)' };
       doc.secao('Aprovação do cliente', 90);
       doc.bloco('', `Aprovado${o.decidido_por_nome ? ` por ${o.decidido_por_nome}` : ''} em ${dh(o.aprovado_em)}${o.aprovacao_forma ? ` (${FORMA[o.aprovacao_forma] ?? o.aprovacao_forma})` : ''}, versão ${o.aprovado_versao ?? o.versao}.${o.aprovacao_obs ? ` Registro: ${o.aprovacao_obs}` : ''}`);
-      const sa = await svgTxt(o.empresa_id, o.aprovacao_assinatura_path); if (sa) doc.assinaturas([{ svg: sa, titulo: `Cliente: ${o.decidido_por_nome ?? o.clientes?.nome ?? ''}`, quando: dh(o.aprovado_em) }], 'Assinatura da aprovação');
+      if (o.assinatura_forma) {
+        doc.campos([['Responsável', o.assinatura_nome], ['CPF', o.assinatura_doc ? String(o.assinatura_doc).replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : null], ['Data e horário', o.assinatura_em ? dh(o.assinatura_em) : null], ['Forma de assinatura', ASSIN[o.assinatura_forma] ?? o.assinatura_forma], ['Canal da autorização', o.aprovacao_canal ? CANAL[o.aprovacao_canal] : null], ['Identificador do registro', o.assinatura_ref], ['Versão aprovada', String(o.assinatura_versao ?? o.versao)], ['Verificação (SHA-256)', o.assinatura_hash ? String(o.assinatura_hash).slice(0, 16) + '…' : null]], 2);
+        if (o.assinatura_consentimento) doc.bloco('Declaração', o.assinatura_consentimento);
+        if (o.assinatura_forma === 'eletronica') doc.aviso('Assinatura eletrônica simples coletada pelo aplicativo NO NEGÓCIO O.S.; não é assinatura digital certificada ICP-Brasil.');
+      }
+      const sa = await svgTxt(o.empresa_id, o.assinatura_path ?? o.aprovacao_assinatura_path); if (sa) doc.assinaturas([{ svg: sa, titulo: `Cliente: ${o.assinatura_nome ?? o.decidido_por_nome ?? o.clientes?.nome ?? ''}`, quando: dh(o.assinatura_em ?? o.aprovado_em) }], 'Assinatura da aprovação');
+    } else if (b.modo === 'manual') {
+      // Área de aprovação para assinatura em papel: em branco, sem nenhuma assinatura fictícia.
+      doc.secao('Aprovação do cliente', 150);
+      doc.bloco('Declaração', 'Declaro que li e aprovo os serviços e valores apresentados neste orçamento.');
+      doc.bloco('', 'Nome do responsável: ______________________________________________________________');
+      doc.bloco('', 'CPF (opcional): ______________________________      Data da aprovação: ____ / ____ / ________');
+      doc.assinaturas([{ svg: null, titulo: 'Assinatura do responsável pela aprovação' }], 'Assinatura');
     }
     doc.aviso('Valores sujeitos a alteração mediante nova avaliação técnica. Este orçamento não substitui nota fiscal.');
     rod = { emp, pag, total: t.total, cond: o.condicoes_pagamento, txid: `ORC${o.numero}` };
