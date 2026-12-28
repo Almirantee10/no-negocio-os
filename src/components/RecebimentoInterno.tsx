@@ -13,6 +13,7 @@ import { AssinaturaCanvas } from './AssinaturaCanvas';
 import { EtiquetaAparelho } from './EtiquetaAparelho';
 import { AcoesPdf } from './AcoesPdf';
 import { EquipamentosAdicionais } from './EquipamentosAdicionais';
+import { categoriaVale } from '../lib/tiposNegocio';
 import { consumirPreRec } from '../lib/preRecebimento';
 
 type OsRec = { id: string; status: string; clientes: { nome: string; whatsapp: string | null } };
@@ -51,7 +52,7 @@ export function RecebimentoInterno({ os, empresaNome, equipamento, editavel, mid
       <Titulo>Recebimento do equipamento</Titulo>
       {rec.data ? <Cartao testID="protocolo"><Texto muted>Protocolo de recebimento</Texto><Text style={{ color: t.fg, fontSize: 22, fontWeight: '800' }}>{rec.data.protocolo}</Text><Texto muted>Recebido em {new Date(rec.data.recebido_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</Texto></Cartao> : <Texto muted>O protocolo é gerado quando você salvar o recebimento.</Texto>}
       {(() => {
-        const tc = tiposTodos.data ?? []; const catDoTipo = tc.find((x) => x.nome === tipo)?.categoria_id ?? null; const catsComTipos = (catsQ.data ?? []).filter((c) => c.ativo && tiposCad.some((x) => x.categoria_id === c.id));
+        const tc = tiposTodos.data ?? []; const catDoTipo = tc.find((x) => x.nome === tipo)?.categoria_id ?? null; const catsComTipos = (catsQ.data ?? []).filter((c) => c.ativo && categoriaVale(c.nome, 'interna') && tiposCad.some((x) => x.categoria_id === c.id));
         const catUnica = catsComTipos.length === 1 ? catsComTipos[0].id : null; const cat = catUnica ?? catSel ?? catDoTipo;
         const tipoIdSel = tc.find((x) => x.nome === tipo)?.id ?? null;
         const marcasDaCat = (marcasQ.data ?? []).filter((x) => x.ativo && x.categoria_id === cat && (x.nome === marca || (!!tipoIdSel && ((x as any).tipos_ids ?? []).includes(tipoIdSel)))); const marcaId = marcasDaCat.find((x) => x.nome === marca)?.id ?? null;

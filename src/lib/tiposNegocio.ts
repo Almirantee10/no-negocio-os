@@ -16,3 +16,6 @@ export function validaTipos(sel: unknown): string | null { return Array.isArray(
 export function tiposDaEmpresa(e?: { tipos_negocio?: string[] | null } | null): TipoNegocio[] { const l = (e?.tipos_negocio ?? []).filter(tipoValido); return l.length ? l : ['urbano']; }
 // Uma empresa só de assistência interna não vê hora corrida/valor fechado.
 export const empresaUsaHoraCorrida = (tipos: TipoNegocio[]) => tipos.some(permiteHoraCorrida);
+
+// Categoria principal ofertada por tipo de negócio da O.S.: agro = Agrícola; assistência interna = as demais (Celulares, Eletrodomésticos...).
+export const categoriaVale = (nome: string, tipo?: string | null) => (tipo === 'agro' ? nome === 'Agrícola' : tipo === 'interna' ? nome !== 'Agrícola' : true);

@@ -20,6 +20,7 @@ import { useModelos } from '../../src/lib/queries/recebimento';
 import { itensDoModelo } from '../../src/lib/recebimento';
 import { guardarPreRec } from '../../src/lib/preRecebimento';
 import { TIPOS_NEGOCIO, permiteHoraCorrida, tiposDaEmpresa } from '../../src/lib/tiposNegocio';
+import { categoriaVale } from '../../src/lib/tiposNegocio';
 
 // Rascunho em memória: ao sair para cadastrar algo (ex.: novo serviço) e voltar, o que já foi preenchido não se perde.
 type Rasc = { cliente: { id: string; nome: string } | null; equip: string | null; end: string | null; tipo: string | null; cat: string | null; prio: string; modalidade: string; servicoId: string | null; tipoNeg: string | null; descricao: string; defeito: string };
@@ -74,7 +75,7 @@ export default function NovaOs() {
   useSemearCadastros(); const modChk = useModelos(); const [extras, setExtras] = useState<{ cat: string | null; tipo: string | null }[]>([]);
   const catsEq = useCadastro('categorias_equipamento'); const tiposEq = useCadastro('tipos_equipamento'); const marcasEq = useCadastro('marcas_equipamento'); const modelosEq = useCadastro('modelos_equipamento'); const acCad = useCadastro('acessorios'); const vinc = useVinculos(); const { tipos: tiposAtivos } = useTiposAtivos();
   const [eqCat, setEqCat] = useState<string | null>(null); const [eqTipo, setEqTipo] = useState<string | null>(null); const [eqMarca, setEqMarca] = useState<string | null>(null); const [eqModelo, setEqModelo] = useState<string | null>(null); const [eqAc, setEqAc] = useState<string[]>([]); const [eqConf, setEqConf] = useState<null | { cat?: string | null; tipo?: string | null }>(null);
-  const catsUnicas = (catsEq.data ?? []).filter((c) => c.ativo && (tiposEq.data ?? []).some((x) => x.ativo && x.categoria_id === c.id));
+  const catsUnicas = (catsEq.data ?? []).filter((c) => c.ativo && categoriaVale(c.nome, 'interna') && (tiposEq.data ?? []).some((x) => x.ativo && x.categoria_id === c.id));
   const [orcVinc, setOrcVinc] = useState<string | null>(null);
   const livres = useQuery({ queryKey: ['orcs-livres', clienteAtual?.id], enabled: !!clienteAtual, queryFn: async () => {
     const { data, error } = await supabase.from('orcamentos').select('id,numero,status').eq('cliente_id', clienteAtual!.id).eq('tipo', 'inicial').is('os_id', null).in('status', ['rascunho', 'enviado', 'visualizado', 'aprovado']).order('numero', { ascending: false }); if (error) throw error; return data ?? []; } });
@@ -134,7 +135,7 @@ export default function NovaOs() {
   const catDoEquip = (e: any) => e.categoria_equipamento_id ?? (tiposEq.data ?? []).find((x) => x.id === e.tipo_equipamento_id)?.categoria_id ?? (catsEq.data ?? []).find((c) => c.nome === e.categoria)?.id ?? null;
   const equipsDoCliente = (cd.data?.equipamentos ?? []).filter((e: any) => tipoNegocio !== 'interna' || !eqCat || catDoEquip(e) === eqCat);
   // Categoria principal → tipo → marca → modelo → atendimento → serviço: cada nível só oferece o que está vinculado ao anterior.
-  const catsOk = (catsEq.data ?? []).filter((c) => c.ativo && tiposAtivos.some((x) => x.categoria_id === c.id));
+  const catsOk = (catsEq.data ?? []).filter((c) => c.ativo && categoriaVale(c.nome, 'interna') && tiposAtivos.some((x) => x.categoria_id === c.id));
   const tiposDaCat = tiposAtivos.filter((x) => !catsOk.length || x.categoria_id === eqCat);
   const marcasDaCat = (marcasEq.data ?? []).filter((x) => x.ativo && x.categoria_id === eqCat && !!eqTipo && ((x as any).tipos_ids ?? []).includes(eqTipo)); const marcaId = marcasDaCat.find((x) => x.nome === eqMarca)?.id ?? null;
   const modelosDaMarca = (modelosEq.data ?? []).filter((x) => x.ativo && x.marca_id === marcaId);
