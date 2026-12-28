@@ -9,6 +9,8 @@ import Image from 'next/image';
 import { Efeitos } from '@/components/Efeitos';
 import { Captacao } from '@/components/Captacao';
 import { Topo } from '@/components/Topo';
+import { Cookies, PreferenciasCookies } from '@/components/Cookies';
+import { legalEmpresa } from '@/lib/legal';
 import { PlanoCartao, CompararPlanos } from '@/components/Planos';
 import { LancamentoProvider, Cronometro, TopoAcao, HeroAcoes, SecaoGrupo, PlanosTitulo, PlanoBotoes, PlanosNota, Final, WhatsFlutuante } from '@/components/Lancamento';
 
@@ -27,7 +29,8 @@ const RECURSOS = ['Ordens de serviço completas', 'Orçamentos com aprovação d
 const SEGMENTOS = ['Assistência técnica', 'Manutenção agrícola e de máquinas', 'Ar-condicionado e refrigeração', 'Instalações elétricas e hidráulicas', 'Informática e celulares', 'Profissionais autônomos e pequenas empresas de serviço'];
 const BENEF5 = (p: (typeof PLANOS)[number]) => [`Até ${p.usuarios} usuários`, `Até ${p.fotos} fotos por ordem de serviço`, 'Ordens de serviço ilimitadas', 'Orçamentos ilimitados', 'Todas as funcionalidades do sistema'];
 
-export default function Home() {
+export default async function Home() {
+  const empresaLegal = await legalEmpresa();
   const serverNow = Date.now();
   const jsonLd = { '@context': 'https://schema.org', '@graph': [
     { '@type': 'SoftwareApplication', name: SITE.nome, applicationCategory: 'BusinessApplication', operatingSystem: 'Web, Android, iOS', offers: PLANOS.map((p) => ({ '@type': 'Offer', name: p.nome, price: p.normal.toFixed(2), priceCurrency: 'BRL' })) },
@@ -78,6 +81,11 @@ export default function Home() {
         <div className="planos">{[...PLANOS].reverse().map((p) => <PlanoCartao key={p.id} id={p.id} nome={p.nome} preco={brl(p.normal)} itens={BENEF5(p)} destaque={p.id === 'master'}><PlanoBotoes id={p.id} nome={p.nome} /></PlanoCartao>)}</div>
         <CompararPlanos planos={[...PLANOS].reverse().map((p) => ({ id: p.id, nome: p.nome, preco: brl(p.normal), usuarios: p.usuarios, fotos: p.fotos }))} />
         <PlanosNota />
+        <div className="garantia-card" id="garantia"><span className="garantia-ico" aria-hidden="true">🛡️</span><div>
+          <strong className="garantia-tit">7 DIAS DE GARANTIA</strong>
+          <p><b>Contrate sem medo.</b> Experimente o NO NEGÓCIO O.S. na prática. Se não for o que você esperava, solicite o cancelamento dentro do prazo de sete dias e receba 100% do valor pago.</p>
+          <p>Sem burocracia e sem necessidade de justificar sua decisão.</p>
+          <a href="/cancelamento-e-reembolso">Política de Cancelamento e Reembolso</a></div></div>
       </div></section>
 
       <section className="secao alt" id="duvidas"><div className="wrap estreito"><h2>Perguntas frequentes</h2><Faq /></div></section>
@@ -85,8 +93,11 @@ export default function Home() {
       <Final />
     </main>
     <footer className="rodape"><div className="wrap"><span className="rod-marca"><Image src="/logo-horizontal.png" alt="No Negócio — Gestão mais eficiente" width={180} height={38} /><span>© {new Date().getFullYear()} NO NEGÓCIO O.S. — Seu serviço organizado, seu negócio no controle.</span></span>
-      <span><a href="/privacidade">Privacidade</a> {SITE.contato.termosUrl && <a href={SITE.contato.termosUrl}>Termos</a>} <a className="cadeado" href={SITE.crmUrl} aria-label="Acesso restrito" title="Acesso restrito" rel="nofollow">🔒</a></span></div></footer>
+      <span className="rod-links"><a href="/politica-de-privacidade">Política de Privacidade</a> <a href="/termos-de-uso">Termos de Uso</a> <a href="/cancelamento-e-reembolso">Cancelamento e Reembolso</a> <a href="/politica-de-cookies">Política de Cookies</a> <a href="/cancelar">Solicitar cancelamento</a> <a href={`https://wa.me/${SITE.whatsapp}`}>Atendimento</a> <a href="/privacidade">Privacidade e proteção de dados</a><PreferenciasCookies /> <a className="cadeado" href={SITE.crmUrl} aria-label="Acesso restrito" title="Acesso restrito" rel="nofollow">🔒</a></span>
+      {empresaLegal && (empresaLegal.razao_social || empresaLegal.cnpj) ? <span className="rod-legal">{[empresaLegal.razao_social, empresaLegal.cnpj && `CNPJ ${empresaLegal.cnpj}`, empresaLegal.endereco, empresaLegal.email_atendimento].filter(Boolean).join(' · ')}</span> : null}
+</div></footer>
     <WhatsFlutuante />
+    <Cookies />
     <Captacao />
     <Efeitos />
   </LancamentoProvider>);

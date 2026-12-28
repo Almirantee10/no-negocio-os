@@ -42,6 +42,7 @@ export const ITENS_NAV: ItemNav[] = [
   { id: 'assinatura', nome: 'Minha assinatura', icone: 'ribbon-outline', rota: '/assinatura', categoria: 'Configurações', perm: 'config.editar' },
   { id: 'suporte', nome: 'Suporte', icone: 'help-buoy-outline', rota: '/suporte', categoria: 'Configurações' },
   { id: 'notificacoes', nome: 'Notificações', icone: 'notifications-outline', rota: '/notificacoes', categoria: 'Configurações' },
+  { id: 'privacidade', nome: 'Privacidade e meus dados', icone: 'finger-print-outline', rota: '/privacidade-dados', categoria: 'Configurações' },
   { id: 'seguranca', nome: 'Segurança', icone: 'lock-closed-outline', rota: '/seguranca', categoria: 'Configurações' },
   { id: 'admin', nome: 'Administração da plataforma', icone: 'shield-checkmark-outline', rota: '/admin', categoria: 'Configurações', perm: '__admin__' },
   { id: 'sair', nome: 'Sair', icone: 'log-out-outline', categoria: 'Configurações', acao: 'sair' },

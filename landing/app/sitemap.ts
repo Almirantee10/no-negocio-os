@@ -7,5 +7,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: `${base}/`, changeFrequency: 'weekly', priority: 1 },
     { url: `${base}/privacidade`, changeFrequency: 'yearly', priority: 0.3 },
+    ...['politica-de-privacidade', 'termos-de-uso', 'cancelamento-e-reembolso', 'politica-de-cookies'].map((s) => ({ url: `${base}/${s}`, changeFrequency: 'yearly' as const, priority: 0.3 })),
   ];
 }

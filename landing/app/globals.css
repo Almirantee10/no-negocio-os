@@ -248,3 +248,6 @@ main{overflow-x:clip}
 .lb-pre{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none}
 @media(max-width:900px){.lb-stage{padding:0 6px}.lb .lb-n{width:44px;height:44px;font-size:28px;background:rgba(20,20,20,.7)}.lb-stage figure img{max-height:calc(100vh - 210px)}.lb .lb-p{left:4px}.lb .lb-s{right:4px}}
 .lb{background:rgba(0,0,0,.97)}
+.garantia-card{display:flex;gap:14px;align-items:flex-start;margin:28px auto 0;max-width:760px;padding:16px 18px;border:1px solid var(--selo-bd,#14532d);background:var(--selo-bg,#052e16);border-radius:14px;line-height:1.5}.garantia-card p{margin:6px 0}.garantia-ico{font-size:30px;line-height:1}.garantia-tit{color:var(--verde);letter-spacing:.04em;font-size:15px}.garantia-card a{text-decoration:underline;font-size:14px}
+.caixa-garantia{border:1px solid var(--borda2,#444);border-radius:14px;padding:18px;margin-top:14px}.caixa-garantia input,.caixa-garantia textarea{width:100%;padding:12px;border-radius:10px;border:1px solid var(--borda2,#444);background:var(--inp,#0b0b0b);color:inherit;font:inherit}
+.rod-links{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}.rod-links a{margin-left:0}.rod-legal{flex-basis:100%;font-size:12px;opacity:.8}

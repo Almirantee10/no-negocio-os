@@ -26,6 +26,8 @@ export const MENU_ADMIN: { id: string; rotulo: string; rota: string; icone: any;
   { id: 'assinantes', rotulo: 'Assinantes ativos', rota: '/admin/assinaturas?preset=ativos', icone: 'card-outline', chave: 'empresas.ver' },
   { id: 'vencidas', rotulo: 'Assinaturas vencidas', rota: '/admin/assinaturas?preset=vencidas', icone: 'alert-circle-outline', chave: 'empresas.ver' },
   { id: 'cancelados', rotulo: 'Clientes cancelados', rota: '/admin/assinaturas?preset=canceladas', icone: 'close-circle-outline', chave: 'empresas.ver' },
+  { id: 'reembolsos', rotulo: 'Cancelamentos e reembolsos', rota: '/admin/reembolsos', icone: 'return-down-back-outline', chave: 'financeiro.ver' },
+  { id: 'legal', rotulo: 'Documentos legais e privacidade', rota: '/admin/legal', icone: 'document-lock-outline', chave: 'empresas.ver' },
   { id: 'liberacoes', rotulo: 'Liberações e cortesias', rota: '/admin/liberacoes', icone: 'lock-open-outline', chave: 'empresas.ver' },
   { id: 'comercial', rotulo: 'Comercial', rota: '/admin/comercial', icone: 'trending-up-outline', chave: 'crm.gerenciar' },
   { id: 'alertas', rotulo: 'Alertas', rota: '/admin/alertas', icone: 'notifications-outline', chave: 'empresas.ver' },
