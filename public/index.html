@@ -6,8 +6,24 @@
     <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
     <title>No Negócio — Gestão mais eficiente</title>
-    <link rel="icon" type="image/png" href="/favicon.png" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png" />
+    <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <meta name="description" content="NO NEGÓCIO O.S. — seu serviço organizado, seu negócio no controle." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="NO NEGÓCIO O.S." />
+    <meta property="og:title" content="NO NEGÓCIO O.S." />
+    <meta property="og:description" content="Seu serviço organizado, seu negócio no controle." />
+    <meta property="og:image" content="https://app.nonegocioos.com.br/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="NO NEGÓCIO O.S." />
+    <meta name="twitter:description" content="Seu serviço organizado, seu negócio no controle." />
+    <meta name="twitter:image" content="https://app.nonegocioos.com.br/og.png" />
     <meta name="theme-color" content="#0F5D3F" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -30,6 +46,21 @@
         height: 100%;
         flex: 1;
       }
+    </style>
+    <style id="ui-web">
+      /* Só no computador (mouse): barra de rolagem fina na cor da marca e botões com hover/foco. No celular nada muda. */
+      @media (hover: hover) and (pointer: fine) {
+        * { scrollbar-width: thin; scrollbar-color: rgba(15, 93, 63, .55) transparent; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(15, 93, 63, .55); border-radius: 8px; }
+        ::-webkit-scrollbar-thumb:hover { background: #0F5D3F; }
+        [role="button"], [role="link"], [role="tab"] { transition: transform .25s cubic-bezier(.2,.7,.2,1), box-shadow .25s, filter .25s, opacity .25s; }
+        [role="button"]:hover:not([aria-disabled="true"]) { filter: brightness(1.07); box-shadow: 0 6px 16px rgba(15, 93, 63, .22); }
+        [role="button"]:active:not([aria-disabled="true"]) { transform: scale(.98); box-shadow: none; }
+      }
+      [role="button"]:focus-visible, [role="link"]:focus-visible, [role="tab"]:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #16a34a; outline-offset: 2px; }
+      @media (prefers-reduced-motion: reduce) { [role="button"], [role="link"], [role="tab"] { transition: none !important; } [role="button"]:active { transform: none !important; } }
     </style>
   </head>
 

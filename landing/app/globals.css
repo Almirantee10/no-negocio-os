@@ -251,3 +251,25 @@ main{overflow-x:clip}
 .garantia-card{display:flex;gap:14px;align-items:flex-start;margin:28px auto 0;max-width:760px;padding:16px 18px;border:1px solid var(--selo-bd,#14532d);background:var(--selo-bg,#052e16);border-radius:14px;line-height:1.5}.garantia-card p{margin:6px 0}.garantia-ico{font-size:30px;line-height:1}.garantia-tit{color:var(--verde);letter-spacing:.04em;font-size:15px}.garantia-card a{text-decoration:underline;font-size:14px}
 .caixa-garantia{border:1px solid var(--borda2,#444);border-radius:14px;padding:18px;margin-top:14px}.caixa-garantia input,.caixa-garantia textarea{width:100%;padding:12px;border-radius:10px;border:1px solid var(--borda2,#444);background:var(--inp,#0b0b0b);color:inherit;font:inherit}
 .rod-links{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}.rod-links a{margin-left:0}.rod-legal{flex-basis:100%;font-size:12px;opacity:.8}
+
+/* ===== Acabamento: cabeçalho, rolagem, botões, FAQ e menus (respeita movimento reduzido) ===== */
+html{scroll-padding-top:68px;interpolate-size:allow-keywords}
+.topo{transition:transform .35s cubic-bezier(.2,.7,.2,1),background-color .3s,color .3s,border-color .3s}
+.topo.topo-oculto{transform:translateY(-100%)}
+@media(hover:hover) and (pointer:fine){
+  html{scrollbar-width:thin;scrollbar-color:var(--verde) transparent}
+  html.ui-rolagem:not(.rolando){scrollbar-color:transparent transparent}
+  html{transition:scrollbar-color .5s}
+  ::-webkit-scrollbar{width:9px;height:9px}::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:var(--verde);border-radius:9px;border:2px solid transparent;background-clip:content-box;transition:background-color .5s}
+  html.ui-rolagem:not(.rolando)::-webkit-scrollbar-thumb{background-color:transparent}
+}
+.btn{transition:transform .25s cubic-bezier(.2,.7,.2,1),box-shadow .25s,background-color .25s,color .25s,border-color .25s,filter .25s}
+@media(hover:hover){.btn:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(22,163,74,.28)}.btn-secundario:hover{border-color:var(--verde);color:var(--verde)}}
+.btn:active{transform:translateY(0) scale(.98);box-shadow:none}
+.faq details::details-content,.comparar::details-content{block-size:0;overflow:hidden;opacity:0;transition:block-size .35s cubic-bezier(.2,.7,.2,1),opacity .3s,content-visibility .35s allow-discrete}
+.faq details[open]::details-content,.comparar[open]::details-content{block-size:auto;opacity:1}
+.faq summary::after,.comparar summary::after{transition:transform .3s}
+.menu-painel{animation:menu-abre .25s cubic-bezier(.2,.7,.2,1)}
+@keyframes menu-abre{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.topo,.btn,.menu-painel,.faq details::details-content,.comparar::details-content{transition:none;animation:none}.btn:hover,.btn:active{transform:none}html{scroll-padding-top:0}}

@@ -16,6 +16,28 @@ export function Efeitos() {
   return null;
 }
 
+// Cabeçalho some suave ao rolar para baixo e volta ao rolar para cima; a barra de rolagem (computador) só aparece durante a rolagem.
+export function RolagemUi() {
+  useEffect(() => {
+    const el = document.documentElement; const topo = document.querySelector<HTMLElement>('.topo');
+    el.classList.add('ui-rolagem');
+    let ult = window.scrollY; let fim: ReturnType<typeof setTimeout> | undefined; let pend = false;
+    const aplicar = () => {
+      pend = false; const y = Math.max(0, window.scrollY); const menu = !!topo?.querySelector('.menu-painel');
+      if (topo) topo.classList.toggle('topo-oculto', y > 120 && y > ult + 4 && !menu);
+      if (y < ult - 4 || y <= 120 || menu) topo?.classList.remove('topo-oculto');
+      ult = y;
+    };
+    const rolou = () => {
+      el.classList.add('rolando'); clearTimeout(fim); fim = setTimeout(() => el.classList.remove('rolando'), 900);
+      if (!pend) { pend = true; requestAnimationFrame(aplicar); }
+    };
+    window.addEventListener('scroll', rolou, { passive: true });
+    return () => { el.classList.remove('ui-rolagem'); window.removeEventListener('scroll', rolou); clearTimeout(fim); };
+  }, []);
+  return null;
+}
+
 // Alterna entre o fundo escuro (padrão) e o claro; a escolha fica salva neste aparelho.
 export function TemaBotao() {
   const [claro, setClaro] = useState(false);

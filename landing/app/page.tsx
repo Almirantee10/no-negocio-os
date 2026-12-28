@@ -6,7 +6,7 @@ import { Demonstracoes, HeroVisual, VideoPlaceholder } from '@/components/Telas'
 import { Segmentos } from '@/components/Segmentos';
 import { Galeria } from '@/components/Galeria';
 import Image from 'next/image';
-import { Efeitos } from '@/components/Efeitos';
+import { Efeitos, RolagemUi } from '@/components/Efeitos';
 import { Captacao } from '@/components/Captacao';
 import { Topo } from '@/components/Topo';
 import { Cookies, PreferenciasCookies } from '@/components/Cookies';
@@ -97,6 +97,6 @@ export default async function Home() {
     <WhatsFlutuante />
     <Cookies />
     <Captacao />
-    <Efeitos />
+    <Efeitos /><RolagemUi />
   </LancamentoProvider>);
 }

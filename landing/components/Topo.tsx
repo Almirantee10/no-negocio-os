@@ -20,7 +20,7 @@ export function Topo() {
   const zap = whatsappUrl();
   return (
     <header className="topo" ref={ref}><div className="wrap topo-in">
-      <a className="marca" href="#inicio" aria-label="No Negócio O.S." onClick={fechar}><Image src="/logo-icone.png" alt="" width={32} height={32} priority /><span><strong>No Negócio</strong> <b>O.S.</b><small>Gestão mais eficiente</small></span></a>
+      <a className="marca" href="/" aria-label="No Negócio O.S. — voltar ao início" onClick={(e) => { fechar(); if (location.pathname === '/') { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); } }}><Image src="/logo-icone.png" alt="" width={32} height={32} priority /><span><strong>No Negócio</strong> <b>O.S.</b><small>Gestão mais eficiente</small></span></a>
       <nav className="topo-nav" aria-label="Principal"><a href="#sistema">Como funciona</a><a href="#funcionalidades">Funcionalidades</a><a href="#planos">Planos</a><a href="#duvidas">Dúvidas</a></nav>
       <div className="topo-dir">
         <span className="so-desk"><TemaBotao /></span><span className="so-desk"><TopoAcao /></span>
