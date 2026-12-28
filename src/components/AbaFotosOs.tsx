@@ -1,34 +1,34 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/useTheme';
 import { msgLimiteFotos, useFotosUso, useOsMutations } from '../lib/queries/os';
-import { COR_MOMENTO, FINALIDADES, MOMENTOS, cartoesKm, fotosDoAtendimento, grupoFinalidade, rotuloFinalidade, rotuloMomento, totalKm, type Finalidade, type Momento } from '../lib/fotosAtendimento';
+import { COR_MOMENTO, MOMENTOS, cartoesKm, fotosDoServico, porMomento, proximoMomento, restantes, textoUso, totalKm, type Momento } from '../lib/fotosAtendimento';
+import { prepararFoto } from '../lib/prepararFoto';
 import { Folha } from './Apontar';
-import { Ampliar, useUrl } from './FotosFase';
+import { GaleriaFotos, SeloMomento, useFotoSrc, type FotoItem } from './GaleriaFotos';
+import { useUrl } from './FotosFase';
 import { PendentesDaOs } from './PendentesEnvio';
-import { Botao, Campo, Chip, Erro, Texto } from './ui';
+import { Ampliar } from './FotosFase';
+import { Botao, Erro, Texto } from './ui';
 
-type Midia = { id: string; path: string; fase: string; tipo: string; legenda: string | null; criado_em: string; origem?: string; finalidade?: string | null };
+type Midia = { id: string; path: string; fase: string; tipo: string; legenda: string | null; criado_em: string; origem?: string };
 const fmt = (iso?: string | null) => (iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '');
 const kmTxt = (n: number | null) => (n == null ? '—' : `${n.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km`);
+const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
-function Miniatura({ path, altura, onAmpliar }: { path: string | null; altura: number; onAmpliar?: (u: string) => void }) {
+function ImgKm({ path, onAmpliar }: { path: string | null; onAmpliar: (u: string) => void }) {
   const t = useTheme(); const url = useUrl(path ?? '');
-  if (!path) return <View style={{ height: altura, borderRadius: 10, backgroundColor: t.border + '66', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="camera-outline" size={26} color={t.muted} /></View>;
-  return (
-    <Pressable onPress={() => url && onAmpliar?.(url)} accessibilityRole="button" accessibilityLabel="Ampliar foto">
-      {url ? <Image source={{ uri: url }} resizeMode="cover" style={{ width: '100%', height: altura, borderRadius: 10 }} /> : <View style={{ height: altura, borderRadius: 10, backgroundColor: '#8884' }} />}
-    </Pressable>);
+  if (!path) return <View style={{ height: 96, borderRadius: 10, backgroundColor: t.border + '66', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="camera-outline" size={26} color={t.muted} /></View>;
+  return <Pressable onPress={() => url && onAmpliar(url)} accessibilityRole="button" accessibilityLabel="Ampliar foto">{url ? <Image source={{ uri: url }} resizeMode="cover" style={{ width: '100%', height: 96, borderRadius: 10 }} /> : <View style={{ height: 96, borderRadius: 10, backgroundColor: '#8884' }} />}</Pressable>;
 }
-
 function CartaoKm({ lado, onAmpliar, testID }: { lado: ReturnType<typeof cartoesKm>[number]['ini']; onAmpliar: (u: string) => void; testID: string }) {
   const t = useTheme(); const ok = lado.estado === 'registrada';
   return (
     <View testID={testID} style={{ flex: 1, minWidth: 0, borderWidth: 1, borderColor: t.border, borderRadius: 14, overflow: 'hidden', backgroundColor: t.card }}>
-      <Miniatura path={lado.path} altura={96} onAmpliar={onAmpliar} />
+      <ImgKm path={lado.path} onAmpliar={onAmpliar} />
       <View style={{ padding: 10, gap: 2 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Text style={{ color: t.fg, fontWeight: '800', fontSize: 14 }}>{lado.rotulo}</Text>
@@ -40,88 +40,135 @@ function CartaoKm({ lado, onAmpliar, testID }: { lado: ReturnType<typeof cartoes
     </View>);
 }
 
-function CartaoFoto({ m, editavel, onAmpliar, onEditar }: { m: Midia; editavel: boolean; onAmpliar: (u: string) => void; onEditar: (m: Midia) => void }) {
-  const t = useTheme(); const cor = COR_MOMENTO[m.fase] ?? COR_MOMENTO.antes; const fin = rotuloFinalidade(m.finalidade);
+// Miniatura compacta (3 por linha no celular): imagem, selo antes/durante/depois, indicador de descrição, expandir e excluir.
+function Mini({ f, onAbrir, onExcluir, onSelo, testID }: { f: FotoItem; onAbrir: () => void; onExcluir?: () => void; onSelo?: () => void; testID?: string }) {
+  const t = useTheme(); const src = useFotoSrc(f); const falha = f.estado === 'erro';
   return (
-    <View testID={`foto-atend-${m.id}`} style={{ flexBasis: '48%', flexGrow: 1, minWidth: 140, borderWidth: 1, borderColor: t.border, borderRadius: 14, overflow: 'hidden', backgroundColor: t.card }}>
-      <Miniatura path={m.path} altura={104} onAmpliar={onAmpliar} />
-      <View style={{ padding: 10, gap: 6 }}>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-          <View style={{ backgroundColor: cor.fundo, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 }}><Text style={{ color: cor.texto, fontWeight: '700', fontSize: 12 }}>{rotuloMomento(m.fase)}</Text></View>
-          {fin ? <View style={{ backgroundColor: t.border + '88', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 }}><Text style={{ color: t.fg, fontWeight: '600', fontSize: 12 }}>{fin}</Text></View> : null}
-        </View>
-        {m.legenda ? <Text style={{ color: t.fg, fontSize: 13 }} numberOfLines={3}>{m.legenda}</Text> : null}
-        <Text style={{ color: t.muted, fontSize: 11 }}>{fmt(m.criado_em)}</Text>
-        {editavel ? <Pressable testID={`foto-editar-${m.id}`} accessibilityRole="button" onPress={() => onEditar(m)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4 }}><Ionicons name="create-outline" size={16} color={t.primary} /><Text style={{ color: t.primary, fontWeight: '700', fontSize: 13 }}>Editar ou excluir</Text></Pressable> : null}
-      </View>
+    <View testID={testID} style={{ flexBasis: '31%', flexGrow: 1, maxWidth: 190, minWidth: 96, aspectRatio: 1, borderRadius: 12, overflow: 'hidden', backgroundColor: t.border + '55', borderWidth: falha ? 2 : 0, borderColor: '#DC2626' }}>
+      <Pressable onPress={onAbrir} accessibilityRole="button" accessibilityLabel="Ver foto" style={{ flex: 1 }}>
+        {src ? <Image source={{ uri: src }} resizeMode="cover" style={{ width: '100%', height: '100%' }} /> : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="image-outline" size={24} color={t.muted} /></View>}
+      </Pressable>
+      <Pressable onPress={onSelo} disabled={!onSelo} accessibilityLabel="Alterar classificação" style={{ position: 'absolute', left: 4, top: 4 }}><SeloMomento fase={f.fase} mini /></Pressable>
+      {f.legenda ? <View style={{ position: 'absolute', left: 4, bottom: 4, backgroundColor: '#000a', borderRadius: 8, padding: 3 }}><Ionicons name="chatbubble-ellipses-outline" size={13} color="#fff" /></View> : null}
+      <Pressable onPress={onAbrir} hitSlop={6} accessibilityLabel="Expandir foto" style={{ position: 'absolute', right: 4, bottom: 4, backgroundColor: '#000a', borderRadius: 8, padding: 4 }}><Ionicons name="expand-outline" size={15} color="#fff" /></Pressable>
+      {onExcluir ? <Pressable onPress={onExcluir} hitSlop={6} accessibilityLabel="Excluir foto" testID={testID ? `${testID}-excluir` : undefined} style={{ position: 'absolute', right: 4, top: 4, backgroundColor: '#000a', borderRadius: 8, padding: 4 }}><Ionicons name="trash-outline" size={15} color="#F87171" /></Pressable> : null}
+      {f.estado === 'enviando' ? <View style={{ position: 'absolute', inset: 0, backgroundColor: '#0008', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>Enviando…</Text></View> : null}
+      {falha ? <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: '#DC2626', paddingVertical: 2 }}><Text style={{ color: '#fff', fontSize: 11, textAlign: 'center', fontWeight: '700' }}>Falhou</Text></View> : null}
     </View>);
 }
 
-type Form = { id?: string; uri?: string; mime?: string; path?: string; finalidade: Finalidade | null; momento: Momento; legenda: string };
+type Rascunho = FotoItem & { uri: string; mime: string };
 
-function FormFoto({ osId, inicial, onFechar, cheio }: { osId: string; inicial: Form; onFechar: () => void; cheio: boolean }) {
-  const { midia, classificarMidia, excluirMidia } = useOsMutations(); const [f, setF] = useState<Form>(inicial);
-  const [erro, setErro] = useState<string | null>(null); const [salvando, setSalvando] = useState(false); const [excluir, setExcluir] = useState(false);
-  const edicao = !!f.id; const url = useUrl(f.path ?? '');
-  async function escolher(camera: boolean) {
-    setErro(null);
+// Janela de anexos: tira/seleciona várias fotos sem fechar, classifica todas de uma vez, confere o limite do plano e salva tudo com um botão.
+export function JanelaFotos({ osId, momentoInicial = 'antes', onFechar, onSalvo }: { osId: string; momentoInicial?: Momento; onFechar: () => void; onSalvo: (n: number) => void }) {
+  const t = useTheme(); const { midia } = useOsMutations(); const router = useRouter(); const uso = useFotosUso(osId).data;
+  const [fotos, setFotos] = useState<Rascunho[]>([]); const [momento, setMomento] = useState<Momento | null>(null); const [escolhendo, setEscolhendo] = useState(true);
+  const [preparando, setPreparando] = useState(false); const [enviando, setEnviando] = useState<{ n: number; total: number } | null>(null);
+  const [erro, setErro] = useState<string | null>(null); const [aviso, setAviso] = useState<string | null>(null); const [galeria, setGaleria] = useState<number | null>(null); const [descartar, setDescartar] = useState(false);
+  const sobra = restantes(uso, fotos.length); const cheio = !!uso && sobra <= 0; const ativa = useRef(true);
+  useEffect(() => () => { ativa.current = false; }, []);
+
+  async function incluir(assets: ImagePicker.ImagePickerAsset[]) {
+    setPreparando(true); setErro(null); setAviso(null);
     try {
-      if (camera) { const p = await ImagePicker.requestCameraPermissionsAsync(); if (!p.granted) return setErro('Permita o uso da câmera para tirar fotos.'); }
-      const r = camera ? await ImagePicker.launchCameraAsync({ quality: 0.7 }) : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 });
-      if (r.canceled || !r.assets?.[0]) return; const a = r.assets[0]; setF((x) => ({ ...x, uri: a.uri, mime: a.mimeType ?? 'image/jpeg' }));
-    } catch (e: any) { setErro(e.message ?? 'Não foi possível abrir a câmera ou a galeria.'); }
+      const usar = assets.slice(0, sobra); if (usar.length < assets.length && uso) setAviso(`Só cabem mais ${usar.length} foto(s): ${msgLimiteFotos(uso.limite, uso.plano)}`);
+      const novas: Rascunho[] = [];
+      for (const a of usar) { const p = await prepararFoto(a); novas.push({ key: uid(), uri: p.uri, mime: p.mime, fase: momento ?? momentoInicial, legenda: null, estado: 'pendente' }); }
+      if (novas.length) { setFotos((l) => [...l, ...novas]); setEscolhendo(false); }
+    } catch (e: any) { setErro(e.message ?? 'Não foi possível preparar as fotos.'); } finally { setPreparando(false); }
   }
+  async function tirar() {
+    setErro(null); if (cheio) return setErro(uso ? msgLimiteFotos(uso.limite, uso.plano) : 'Limite de fotos atingido.');
+    try {
+      const p = await ImagePicker.requestCameraPermissionsAsync(); if (!p.granted) return setErro('Permita o uso da câmera para tirar fotos.');
+      const r = await ImagePicker.launchCameraAsync({ quality: 0.8 }); if (r.canceled || !r.assets?.length) return; await incluir(r.assets);
+    } catch (e: any) { setErro(e.message ?? 'Não foi possível abrir a câmera.'); }
+  }
+  async function galeria_() {
+    setErro(null); if (cheio) return setErro(uso ? msgLimiteFotos(uso.limite, uso.plano) : 'Limite de fotos atingido.');
+    try {
+      const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8, allowsMultipleSelection: true, selectionLimit: Math.max(1, Math.min(sobra, 50)) });
+      if (r.canceled || !r.assets?.length) return; await incluir(r.assets);
+    } catch (e: any) { setErro(e.message ?? 'Não foi possível abrir a galeria.'); }
+  }
+  const todas = (m: Momento) => { setMomento(m); setFotos((l) => l.map((f) => ({ ...f, fase: m }))); };
+  const pendentes = fotos.filter((f) => f.estado !== 'enviando');
+
   async function salvar() {
-    setErro(null); if (!edicao && !f.uri) return setErro('Tire uma foto ou escolha uma imagem da galeria.');
-    setSalvando(true);
-    try {
-      if (edicao) await classificarMidia.mutateAsync({ id: f.id!, fase: f.momento, finalidade: f.finalidade, legenda: f.legenda });
-      else await midia.mutateAsync({ os: osId, uri: f.uri!, tipo: 'foto', fase: f.momento, mime: f.mime ?? 'image/jpeg', legenda: f.legenda, finalidade: f.finalidade });
-      onFechar();
-    } catch (e: any) { setErro(e.message ?? 'Não foi possível salvar a foto.'); } finally { setSalvando(false); }
+    if (!pendentes.length || enviando) return; setErro(null); setAviso(null);
+    const fila = pendentes.slice(); let ok = 0; let falhas = 0;
+    for (const [k, f] of fila.entries()) {
+      if (!ativa.current) return; setEnviando({ n: k + 1, total: fila.length }); setFotos((l) => l.map((x) => (x.key === f.key ? { ...x, estado: 'enviando', erro: undefined } : x)));
+      try {
+        await midia.mutateAsync({ os: osId, uri: f.uri, tipo: 'foto', fase: f.fase as Momento, mime: f.mime, legenda: f.legenda ?? '' });
+        ok++; setFotos((l) => l.filter((x) => x.key !== f.key));
+      } catch (e: any) { falhas++; setFotos((l) => l.map((x) => (x.key === f.key ? { ...x, estado: 'erro', erro: e.message ?? 'Falha no envio.' } : x))); }
+    }
+    setEnviando(null);
+    if (ok) onSalvo(ok);
+    if (falhas) setErro(`${falhas} foto(s) não foram enviadas. As demais foram salvas. Toque em "Salvar" para tentar de novo só as que falharam.`);
+    else onFechar();
   }
-  async function remover() { setErro(null); setSalvando(true); try { await excluirMidia.mutateAsync({ id: f.id!, path: f.path! }); onFechar(); } catch (e: any) { setErro(e.message ?? 'Não foi possível excluir a foto.'); setSalvando(false); } }
-  const previa = f.uri ?? url;
+  const fechar = () => { if (enviando) return; if (fotos.length) setDescartar(true); else onFechar(); };
+  const salvarEdicao = async (f: FotoItem, patch: { fase: Momento; legenda: string }) => setFotos((l) => l.map((x) => (x.key === f.key ? { ...x, fase: patch.fase, legenda: patch.legenda.trim() || null } : x)));
+  const excluirRasc = async (f: FotoItem) => setFotos((l) => l.filter((x) => x.key !== f.key));
+
   return (
-    <Folha titulo={edicao ? 'Editar foto do atendimento' : 'Adicionar foto do atendimento'} onFechar={onFechar} testID="form-foto-atendimento">
-      {previa ? <Image source={{ uri: previa }} resizeMode="cover" style={{ width: '100%', height: 150, borderRadius: 12 }} /> : null}
-      {!edicao ? <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Botao titulo="Tirar foto" icone="camera-outline" variante="secundario" onPress={() => escolher(true)} style={{ flex: 1 }} testID="foto-form-camera" />
-        <Botao titulo="Galeria" icone="images-outline" variante="secundario" onPress={() => escolher(false)} style={{ flex: 1 }} testID="foto-form-galeria" />
+    <Folha titulo="Adicionar fotos do serviço" onFechar={fechar} testID="janela-fotos">
+      {uso ? <Texto muted testID="fotos-contador">{textoUso(uso, fotos.length)}</Texto> : null}
+      {cheio && !fotos.length ? <View style={{ gap: 6 }}><Erro mensagem={uso ? msgLimiteFotos(uso.limite, uso.plano) : ''} />{uso?.plano === 'pro' ? <Botao titulo="Conhecer o plano MASTER" variante="secundario" onPress={() => router.push('/assinatura')} style={{ minHeight: 44 }} /> : null}</View> : null}
+      {escolhendo && !cheio ? <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Botao titulo="Tirar foto" icone="camera-outline" variante="secundario" onPress={() => void tirar()} carregando={preparando} style={{ flex: 1 }} testID="foto-tirar" />
+        <Botao titulo="Selecionar fotos" icone="images-outline" variante="secundario" onPress={() => void galeria_()} carregando={preparando} style={{ flex: 1 }} testID="foto-selecionar" />
       </View> : null}
-      <View style={{ gap: 6 }}><Texto style={{ fontWeight: '700' }}>Finalidade</Texto>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{FINALIDADES.map((x) => <Chip key={x.id} rotulo={x.rotulo} ativo={f.finalidade === x.id} testID={`finalidade-${x.id}`} onPress={() => setF((v) => ({ ...v, finalidade: x.id }))} />)}
-          {edicao ? <Chip rotulo="Sem finalidade" ativo={f.finalidade === null} onPress={() => setF((v) => ({ ...v, finalidade: null }))} /> : null}</View></View>
-      <View style={{ gap: 6 }}><Texto style={{ fontWeight: '700' }}>Momento</Texto>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{MOMENTOS.map((x) => <Chip key={x.id} rotulo={x.rotulo} ativo={f.momento === x.id} testID={`momento-${x.id}`} onPress={() => setF((v) => ({ ...v, momento: x.id }))} />)}</View></View>
-      <Campo rotulo="Descrição (opcional)" value={f.legenda} onChangeText={(v) => setF((x) => ({ ...x, legenda: v }))} multiline testID="foto-legenda" />
-      {!edicao && cheio ? <Erro mensagem="Limite de fotos desta O.S. atingido. Remova uma foto para anexar outra." /> : null}
+      {fotos.length ? <>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Text style={{ color: t.fg, fontWeight: '800', fontSize: 16 }}>Fotos selecionadas</Text><Text style={{ color: t.muted }}>{fotos.length} foto{fotos.length > 1 ? 's' : ''}</Text></View>
+        <View style={{ gap: 6 }}>
+          <Texto muted style={{ fontSize: 13 }}>Classificar todas como:</Texto>
+          <View style={{ flexDirection: 'row', gap: 8 }}>{MOMENTOS.map((m) => { const c = COR_MOMENTO[m.id]; const at = fotos.every((f) => f.fase === m.id);
+            return <Pressable key={m.id} onPress={() => todas(m.id)} accessibilityRole="button" accessibilityState={{ selected: at }} testID={`todas-${m.id}`} style={{ flex: 1, minHeight: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: at ? c.fundo : 'transparent', borderWidth: 2, borderColor: at ? c.texto : t.border }}><Text style={{ color: at ? c.texto : t.fg, fontWeight: '800' }}>{m.rotulo}</Text></Pressable>; })}</View>
+          <Texto muted style={{ fontSize: 12 }}>Para mudar uma foto só, toque no selo dela (Antes, Durante, Depois).</Texto>
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {fotos.map((f, k) => <Mini key={f.key} f={f} testID={`rasc-${k}`} onAbrir={() => setGaleria(k)} onSelo={f.estado === 'enviando' ? undefined : () => setFotos((l) => l.map((x) => (x.key === f.key ? { ...x, fase: proximoMomento(x.fase) } : x)))} onExcluir={f.estado === 'enviando' ? undefined : () => setFotos((l) => l.filter((x) => x.key !== f.key))} />)}
+        </View>
+        {escolhendo
+          ? <View style={{ flexDirection: 'row', gap: 10 }}>
+              <Botao titulo="Tirar foto" icone="camera-outline" variante="secundario" onPress={() => void tirar()} carregando={preparando} style={{ flex: 1 }} testID="foto-tirar" />
+              <Botao titulo="Selecionar fotos" icone="images-outline" variante="secundario" onPress={() => void galeria_()} carregando={preparando} style={{ flex: 1 }} testID="foto-selecionar" /></View>
+          : <Botao titulo={cheio ? 'Limite de fotos atingido' : 'Adicionar mais fotos'} icone="add" variante="secundario" onPress={() => setEscolhendo(true)} desabilitado={cheio} testID="adicionar-mais-fotos" />}
+        <Botao titulo="Ver fotos detalhadas" icone="expand-outline" variante="secundario" onPress={() => setGaleria(0)} testID="ver-fotos-detalhadas-janela" />
+      </> : null}
+      {aviso ? <Erro mensagem={aviso} /> : null}
       {erro ? <Erro mensagem={erro} /> : null}
-      <Botao titulo={edicao ? 'Salvar alterações' : 'Salvar foto'} onPress={() => void salvar()} carregando={salvando} desabilitado={!edicao && cheio} testID="foto-salvar" />
-      {edicao ? (excluir
-        ? <View style={{ flexDirection: 'row', gap: 8 }}><Botao titulo="Confirmar exclusão" onPress={() => void remover()} style={{ flex: 1 }} testID="foto-confirmar-excluir" /><Botao titulo="Cancelar" variante="secundario" onPress={() => setExcluir(false)} style={{ flex: 1 }} /></View>
-        : <Botao titulo="Excluir foto" variante="secundario" onPress={() => setExcluir(true)} testID="foto-excluir" />) : null}
+      {enviando ? <View testID="progresso-envio" style={{ gap: 6 }}>
+        <Texto muted>Enviando foto {enviando.n} de {enviando.total}…</Texto>
+        <View style={{ height: 8, borderRadius: 4, backgroundColor: t.border }}><View style={{ height: 8, borderRadius: 4, width: `${Math.round(((enviando.n - 1) / enviando.total) * 100)}%`, backgroundColor: '#16A34A' }} /></View>
+      </View> : null}
+      {descartar ? <View style={{ gap: 8, borderWidth: 1, borderColor: '#F59E0B', borderRadius: 12, padding: 12 }} testID="confirmar-descartar">
+        <Texto style={{ fontWeight: '700' }}>Descartar {fotos.length} foto(s) que ainda não foram salvas?</Texto>
+        <View style={{ flexDirection: 'row', gap: 8 }}><Botao titulo="Descartar" variante="secundario" onPress={onFechar} style={{ flex: 1 }} testID="descartar-fotos" /><Botao titulo="Continuar" onPress={() => setDescartar(false)} style={{ flex: 1 }} /></View>
+      </View> : null}
+      <Botao titulo={fotos.length ? `Salvar ${fotos.length} foto${fotos.length > 1 ? 's' : ''}` : 'Salvar fotos'} onPress={() => void salvar()} carregando={!!enviando} desabilitado={!fotos.length || !!enviando || preparando} testID="foto-salvar" />
+      <Botao titulo="Cancelar" variante="secundario" onPress={fechar} desabilitado={!!enviando} testID="foto-cancelar" />
+      {galeria !== null ? <GaleriaFotos fotos={fotos} inicio={galeria} onFechar={() => setGaleria(null)} editavel onSalvarEdicao={salvarEdicao} onExcluir={excluirRasc} /> : null}
     </Folha>);
 }
 
-// Aba de fotos da O.S.: (1) fotos do deslocamento (KM) e (2) fotos do atendimento, em seções independentes.
-export function AbaFotosOs({ osId, midias, deslocamentos, editavel, finalidadePadrao = null }: { osId: string; midias: Midia[]; deslocamentos: any[]; editavel: boolean; finalidadePadrao?: Finalidade | null }) {
-  const t = useTheme(); const router = useRouter(); const uso = useFotosUso(osId).data; const cheio = !!uso && uso.usadas >= uso.limite;
-  const [zoom, setZoom] = useState<string | null>(null); const [form, setForm] = useState<Form | null>(null);
-  const km = cartoesKm(deslocamentos); const atend = fotosDoAtendimento(midias);
-  const grupos: { id: string; titulo: string; lista: Midia[] }[] = [
-    { id: 'diagnostico', titulo: 'Fotos do diagnóstico', lista: grupoFinalidade(atend, 'diagnostico') },
-    { id: 'servico', titulo: 'Fotos do serviço realizado', lista: grupoFinalidade(atend, 'servico') },
-    { id: 'outras', titulo: 'Outras fotos do atendimento', lista: grupoFinalidade(atend, null) },
-  ].filter((g) => g.lista.length);
-  const novo = () => setForm({ finalidade: finalidadePadrao, momento: 'antes', legenda: '' });
-  const editar = (m: Midia) => setForm({ id: m.id, path: m.path, finalidade: (m.finalidade as Finalidade | null) ?? null, momento: (m.fase as Momento) ?? 'antes', legenda: m.legenda ?? '' });
+// Aba de fotos da O.S.: (1) fotos do deslocamento (KM) e (2) fotos do serviço, em seções independentes e compactas.
+export function AbaFotosOs({ osId, midias, deslocamentos, editavel }: { osId: string; midias: Midia[]; deslocamentos: any[]; editavel: boolean }) {
+  const t = useTheme(); const router = useRouter(); const uso = useFotosUso(osId).data; const cheio = !!uso && uso.usadas >= uso.limite; const { classificarMidia, excluirMidia } = useOsMutations();
+  const [zoom, setZoom] = useState<string | null>(null); const [janela, setJanela] = useState(false); const [galeria, setGaleria] = useState<number | null>(null); const [ok, setOk] = useState<string | null>(null); const [erro, setErro] = useState<string | null>(null);
+  const km = cartoesKm(deslocamentos); const servico = fotosDoServico(midias);
+  const itens: FotoItem[] = servico.map((m) => ({ key: m.id, path: m.path, fase: m.fase, legenda: m.legenda, em: m.criado_em }));
+  useEffect(() => { if (!ok) return; const h = setTimeout(() => setOk(null), 4000); return () => clearTimeout(h); }, [ok]);
+  const salvarEdicao = async (f: FotoItem, p: { fase: Momento; legenda: string }) => { await classificarMidia.mutateAsync({ id: f.key, fase: p.fase, legenda: p.legenda }); };
+  const excluir = async (f: FotoItem) => { await excluirMidia.mutateAsync({ id: f.key, path: f.path! }); };
+  async function excluirRapido(f: FotoItem) { setErro(null); try { await excluir(f); } catch (e: any) { setErro(e.message ?? 'Não foi possível excluir a foto.'); } }
   return (
     <View style={{ gap: 14 }} testID="aba-fotos">
       <PendentesDaOs osId={osId} />
-      {uso ? <Texto muted testID="fotos-uso">Fotos do atendimento: {uso.usadas} de {uso.limite}. As fotos do KM não entram nessa conta.</Texto> : null}
-      {cheio ? <View testID="fotos-limite" style={{ gap: 6 }}><Erro mensagem={msgLimiteFotos(uso!.limite, uso!.plano)} />{uso!.plano === 'pro' ? <Botao titulo="Conhecer o plano MASTER" variante="secundario" onPress={() => router.push('/assinatura')} style={{ minHeight: 44 }} /> : null}</View> : null}
-
+      {ok ? <View testID="fotos-ok" style={{ backgroundColor: '#16A34A22', borderRadius: 12, padding: 10, flexDirection: 'row', gap: 8, alignItems: 'center' }}><Ionicons name="checkmark-circle" size={20} color="#16A34A" /><Text style={{ color: t.fg, fontWeight: '700', flex: 1 }}>{ok}</Text></View> : null}
       {km.length ? (
         <View testID="fotos-km" style={{ gap: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Ionicons name="speedometer-outline" size={20} color={t.fg} /><Text style={{ color: t.fg, fontWeight: '800', fontSize: 16 }}>Fotos do deslocamento (KM)</Text></View>
@@ -137,27 +184,41 @@ export function AbaFotosOs({ osId, midias, deslocamentos, editavel, finalidadePa
           <View style={{ height: 1, backgroundColor: t.border }} />
         </View>) : null}
 
-      <View testID="fotos-atendimento" style={{ gap: 10 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Ionicons name="construct-outline" size={20} color={t.fg} /><Text style={{ color: t.fg, fontWeight: '800', fontSize: 16 }}>Fotos do atendimento</Text></View>
-        {!grupos.length ? <Texto muted testID="atendimento-vazio">Nenhuma foto do atendimento ainda.</Texto> : null}
-        {grupos.map((g) => (
-          <View key={g.id} style={{ gap: 8 }} testID={`grupo-${g.id}`}>
-            <Texto style={{ fontWeight: '700' }}>{g.titulo} ({g.lista.length})</Texto>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{g.lista.map((m) => <CartaoFoto key={m.id} m={m} editavel={editavel} onAmpliar={setZoom} onEditar={editar} />)}</View>
-          </View>))}
-        {editavel ? <Botao titulo="Adicionar foto do atendimento" icone="camera-outline" variante="secundario" onPress={novo} testID="adicionar-foto-atendimento" /> : null}
+      <View testID="fotos-servico" style={{ gap: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Ionicons name="construct-outline" size={20} color={t.fg} /><Text style={{ color: t.fg, fontWeight: '800', fontSize: 16 }}>Fotos do serviço</Text></View>
+          {uso ? <Text testID="fotos-uso" style={{ color: cheio ? '#DC2626' : t.muted, fontSize: 13, fontWeight: '600' }}>{textoUso(uso, 0)}</Text> : null}
+        </View>
+        {uso ? <Texto muted style={{ fontSize: 12 }}>As fotos do KM não entram nessa conta.</Texto> : null}
+        {cheio ? <View testID="fotos-limite" style={{ gap: 6 }}><Erro mensagem={msgLimiteFotos(uso!.limite, uso!.plano)} />{uso!.plano === 'pro' ? <Botao titulo="Conhecer o plano MASTER" variante="secundario" onPress={() => router.push('/assinatura')} style={{ minHeight: 44 }} /> : null}</View> : null}
+        {!servico.length ? <Texto muted testID="servico-vazio">Nenhuma foto do serviço ainda.</Texto> : null}
+        {MOMENTOS.map((m) => { const l = porMomento(servico, m.id); if (!l.length) return null; const c = COR_MOMENTO[m.id];
+          return (
+            <View key={m.id} style={{ gap: 6 }} testID={`grupo-${m.id}`}>
+              <Text style={{ color: c.texto, fontWeight: '800' }}>{m.rotulo} ({l.length})</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {l.map((x) => { const f = itens.find((i) => i.key === x.id)!; return <Mini key={x.id} f={f} testID={`foto-${x.id}`} onAbrir={() => setGaleria(itens.indexOf(f))} onExcluir={editavel ? () => void excluirRapido(f) : undefined} />; })}
+              </View>
+            </View>); })}
+        {erro ? <Erro mensagem={erro} /> : null}
+        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+          {editavel ? <Botao titulo="Adicionar fotos" icone="camera-outline" variante="secundario" onPress={() => setJanela(true)} style={{ flex: 1, minWidth: 150 }} testID="adicionar-fotos" /> : null}
+          {servico.length ? <Botao titulo="Ver fotos detalhadas" icone="expand-outline" variante="secundario" onPress={() => setGaleria(0)} style={{ flex: 1, minWidth: 150 }} testID="ver-fotos-detalhadas" /> : null}
+        </View>
       </View>
-      {form ? <FormFoto key={form.id ?? 'novo'} osId={osId} inicial={form} onFechar={() => setForm(null)} cheio={cheio} /> : null}
+      {janela ? <JanelaFotos osId={osId} onFechar={() => setJanela(false)} onSalvo={(n) => setOk(`${n} foto${n > 1 ? 's' : ''} adicionada${n > 1 ? 's' : ''} com sucesso.`)} /> : null}
+      {galeria !== null ? <GaleriaFotos fotos={itens} inicio={galeria} onFechar={() => setGaleria(null)} editavel={editavel} onSalvarEdicao={salvarEdicao} onExcluir={excluir} /> : null}
       <Ampliar uri={zoom} onFechar={() => setZoom(null)} />
     </View>);
 }
 
-// Atalho para as etapas de diagnóstico e de serviços: abre o mesmo formulário já com a finalidade preenchida.
-export function BotaoFotoAtendimento({ osId, finalidade, editavel }: { osId: string; finalidade: Finalidade; editavel: boolean }) {
-  const uso = useFotosUso(osId).data; const cheio = !!uso && uso.usadas >= uso.limite; const [aberto, setAberto] = useState(false);
+// Atalho para as etapas de diagnóstico e de serviços: abre a mesma janela de anexos.
+export function BotaoFotoAtendimento({ osId, editavel, momento = 'antes' }: { osId: string; editavel: boolean; momento?: Momento }) {
+  const [aberto, setAberto] = useState(false); const [ok, setOk] = useState<string | null>(null);
   if (!editavel) return null;
   return (<>
-    <Botao titulo="Adicionar foto do atendimento" icone="camera-outline" variante="secundario" onPress={() => setAberto(true)} testID={`atalho-foto-${finalidade}`} />
-    {aberto ? <FormFoto osId={osId} inicial={{ finalidade, momento: finalidade === 'diagnostico' ? 'antes' : 'depois', legenda: '' }} onFechar={() => setAberto(false)} cheio={cheio} /> : null}
+    <Botao titulo="Adicionar fotos" icone="camera-outline" variante="secundario" onPress={() => setAberto(true)} testID="atalho-fotos" />
+    {ok ? <Texto muted>{ok}</Texto> : null}
+    {aberto ? <JanelaFotos osId={osId} momentoInicial={momento} onFechar={() => setAberto(false)} onSalvo={(n) => setOk(`${n} foto${n > 1 ? 's' : ''} adicionada${n > 1 ? 's' : ''} com sucesso.`)} /> : null}
   </>);
 }

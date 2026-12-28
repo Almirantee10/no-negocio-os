@@ -57,7 +57,7 @@ Deno.serve(async (req) => {
     const { data: ta } = o.tipo_id ? await user.from('tipos_atendimento').select('nome').eq('id', o.tipo_id).maybeSingle() : { data: null };
     const { data: itens } = await user.from('os_itens').select('tipo,descricao,qtd,valor_unit').eq('os_id', o.id).order('criado_em');
     const { data: desl } = await user.from('os_deslocamentos').select('veiculo,km_ini,km_fim,km_total,criado_em,foto_ini_path,foto_ini_em,foto_fim_path,foto_fim_em').eq('os_id', o.id).order('criado_em');
-    const { data: midiasOs } = await user.from('os_midias').select('path,fase,tipo,legenda,criado_em,finalidade').eq('os_id', o.id).eq('tipo', 'foto').order('criado_em');
+    const { data: midiasOs } = await user.from('os_midias').select('path,fase,tipo,legenda,criado_em').eq('os_id', o.id).eq('tipo', 'foto').order('criado_em');
     const midias = midiasOs ?? [];
     empresaId = o.empresa_id; nome = `OS-${pad(o.numero, 5)}-${slugNome(o.clientes?.nome)}`;
     doc = await novoDoc(emp, { titulo: 'ORDEM DE SERVIÇO', numero: pad(o.numero, 5) + (o.versao > 1 ? ` (v${o.versao})` : ''), status: ['concluida', 'cancelada'].includes(o.status) ? (STATUS_OS[o.status] ?? o.status) : 'PRÉVIA - ainda não finalizada nem assinada', idDoc: `O.S. ${pad(o.numero, 5)}` });
@@ -129,12 +129,13 @@ Deno.serve(async (req) => {
         await doc.fotos('Registro fotográfico do deslocamento', itensKm);
         doc.bloco('Deslocamento total', kmTxt(Math.round(totalKm * 10) / 10));
       }
-      // REGISTRO FOTOGRÁFICO DO ATENDIMENTO: diagnóstico e serviço realizado separados; fotos antigas sem finalidade ficam em "outras fotos".
-      for (const [fin, titulo] of [['diagnostico', 'Fotos do diagnóstico'], ['servico', 'Fotos do serviço realizado'], [null, 'Outras fotos do atendimento']] as const) {
-        const fs = midias.filter((m: any) => (m.finalidade ?? null) === fin); if (!fs.length) continue;
+      // REGISTRO FOTOGRÁFICO DO SERVIÇO: uma só seção, ordenada Antes, Durante e Depois (a antiga finalidade diagnóstico/serviço não divide mais).
+      const ORD: Record<string, number> = { antes: 0, outro: 1, depois: 2 };
+      const fs = midias.slice().sort((a: any, b: any) => (ORD[a.fase] ?? 0) - (ORD[b.fase] ?? 0) || new Date(a.criado_em).getTime() - new Date(b.criado_em).getTime());
+      if (fs.length) {
         const itens: { img: any | null; legenda: string }[] = [];
         for (const m of fs.slice(0, 20)) { const by = await baixarDe(empresaId, m.path); const img = by ? await doc.embutir(by, m.path) : null; itens.push({ img, legenda: `${MOMENTO[m.fase] ?? 'Antes'} · ${dh(m.criado_em)}${m.legenda ? ' · ' + m.legenda : ''}` }); }
-        await doc.fotos(`Registro fotográfico do atendimento - ${titulo}`, itens);
+        await doc.fotos('Registro fotográfico do serviço', itens);
       }
     }
     const assin: any[] = []; const sc = await svgTxt(empresaId, o.assinatura_cliente_path); const st = await svgTxt(empresaId, o.assinatura_tecnico_path);

@@ -1,18 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { cartoesKm, fotosDoAtendimento, grupoFinalidade, totalKm, rotuloFinalidade } from '../../src/lib/fotosAtendimento';
+import { cartoesKm, fotosDoServico, porMomento, restantes, textoUso, proximoMomento, totalKm } from '../../src/lib/fotosAtendimento';
 
-const m = (id: string, fase: string, finalidade?: string | null, extra: object = {}) => ({ id, fase, tipo: 'foto', finalidade, ...extra });
-describe('fotos do atendimento', () => {
-  it('não mistura as fotos do odômetro com as do atendimento', () => {
-    const l = fotosDoAtendimento([m('1', 'antes'), m('km', 'antes', null, { origem: 'km_inicial' }), { id: 'a', fase: 'antes', tipo: 'audio' }]);
-    expect(l.map((x) => x.id)).toEqual(['1']);
+const m = (id: string, fase: string, criado_em: string, extra: object = {}) => ({ id, fase, tipo: 'foto', criado_em, ...extra });
+describe('fotos do serviço', () => {
+  it('não mistura as fotos do odômetro nem áudios e ordena Antes → Durante → Depois', () => {
+    const l = fotosDoServico([m('d', 'depois', '2026-01-03'), m('km', 'antes', '2026-01-01', { origem: 'km_inicial' }), { id: 'a', fase: 'antes', tipo: 'audio' }, m('a2', 'antes', '2026-01-02'), m('a1', 'antes', '2026-01-01'), m('u', 'outro', '2026-01-02')]);
+    expect(l.map((x) => x.id)).toEqual(['a1', 'a2', 'u', 'd']);
   });
-  it('separa por finalidade e mantém as antigas sem finalidade', () => {
-    const l = [m('1', 'antes', 'diagnostico'), m('2', 'depois', 'servico'), m('3', 'outro')];
-    expect(grupoFinalidade(l, 'diagnostico').map((x) => x.id)).toEqual(['1']);
-    expect(grupoFinalidade(l, 'servico').map((x) => x.id)).toEqual(['2']);
-    expect(grupoFinalidade(l, null).map((x) => x.id)).toEqual(['3']);
-    expect(rotuloFinalidade('servico')).toBe('Serviço realizado'); expect(rotuloFinalidade(null)).toBeNull();
+  it('agrupa por momento e trata fase desconhecida como antes', () => {
+    const l = [m('1', 'antes', 'x'), m('2', 'outro', 'x'), m('3', 'qualquer', 'x')];
+    expect(porMomento(l, 'antes').map((x) => x.id)).toEqual(['1', '3']); expect(porMomento(l, 'outro').map((x) => x.id)).toEqual(['2']);
+  });
+  it('alterna o momento na ordem antes → durante → depois', () => { expect(proximoMomento('antes')).toBe('outro'); expect(proximoMomento('outro')).toBe('depois'); expect(proximoMomento('depois')).toBe('antes'); });
+});
+describe('limite de fotos', () => {
+  it('conta as já salvas e as selecionadas ainda não salvas', () => {
+    expect(restantes({ usadas: 8, limite: 10 }, 1)).toBe(1); expect(restantes({ usadas: 8, limite: 10 }, 5)).toBe(0); expect(restantes(null, 3)).toBe(99);
+    expect(textoUso({ usadas: 8, limite: 10 }, 0)).toBe('8 de 10 fotos utilizadas'); expect(textoUso({ usadas: 5, limite: 10 }, 3)).toBe('8 de 10 fotos utilizadas');
   });
 });
 describe('cartões de KM', () => {

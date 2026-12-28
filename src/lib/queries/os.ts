@@ -197,14 +197,14 @@ export function useOsMutations() {
         if (error) throw new Error(error.message.includes('maior que o saldo') ? 'Valor maior que o saldo da parcela.' : 'Não foi possível registrar o pagamento.');
       }, onSuccess: inval }),
     midia: useMutation({
-      mutationFn: async ({ os, uri, tipo, fase, mime, legenda, finalidade }: { os: string; uri: string; tipo: 'foto' | 'audio' | 'video'; fase: 'antes' | 'depois' | 'outro'; mime: string; legenda?: string; finalidade?: 'diagnostico' | 'servico' | null }) => {
+      mutationFn: async ({ os, uri, tipo, fase, mime, legenda }: { os: string; uri: string; tipo: 'foto' | 'audio' | 'video'; fase: 'antes' | 'depois' | 'outro'; mime: string; legenda?: string }) => {
         const ext = mime.split('/')[1]?.split(';')[0] ?? 'bin'; const id = uuid(); const path = `${empresa!.id}/${os}/${uuid()}.${ext}`;
         if (estaOnline()) {
           try {
             if (tipo === 'foto') await conferirLimiteFotos(os);
             const buf = await (await fetch(uri)).arrayBuffer();
             const up = await supabase.storage.from('midias').upload(path, buf, { contentType: mime }); if (up.error) falha(up.error, 'Falha ao enviar o arquivo.');
-            const { error } = await supabase.from('os_midias').insert({ id, empresa_id: empresa!.id, os_id: os, tipo, fase, path, legenda: legenda?.trim() || null, finalidade: finalidade ?? null });
+            const { error } = await supabase.from('os_midias').insert({ id, empresa_id: empresa!.id, os_id: os, tipo, fase, path, legenda: legenda?.trim() || null });
             if (error) { await supabase.storage.from('midias').remove([path]); falha(error, /LOS81/.test(error.message) ? error.message.replace(/^.*LOS81: ?/, '') : 'Não foi possível vincular o arquivo à O.S.'); }
             return;
           } catch (e: any) { if (!ehErroRede(e)) throw e; }
@@ -214,7 +214,7 @@ export function useOsMutations() {
         if (tipo === 'foto' && uso && uso.usadas + naFila >= uso.limite) throw new Error(msgLimiteFotos(uso.limite, uso.plano));
         const blobId = uuid();
         try { await salvarBlob(blobId, uri); } catch { throw new Error('Sem internet e não foi possível guardar o arquivo neste aparelho (sem espaço?).'); }
-        await enfileirar('os.midia', os, { id, os, empresa: empresa!.id, path, blobId, tipo, fase, mime, legenda, finalidade: finalidade ?? null }, `${tipo === 'foto' ? 'Foto' : tipo === 'audio' ? 'Áudio' : 'Vídeo'} da O.S. (${fase})`);
+        await enfileirar('os.midia', os, { id, os, empresa: empresa!.id, path, blobId, tipo, fase, mime, legenda }, `${tipo === 'foto' ? 'Foto' : tipo === 'audio' ? 'Áudio' : 'Vídeo'} da O.S. (${fase})`);
       }, onSuccess: inval }),
     fotoPainel: useMutation({
       mutationFn: async ({ os, uri, mime }: { os: string; uri: string; mime: string }) => {
@@ -282,8 +282,8 @@ export function useOsMutations() {
       onSuccess: inval }),
     // Corrige finalidade, momento e descrição de uma foto do atendimento (a foto em si nunca muda).
     classificarMidia: useMutation({
-      mutationFn: async ({ id, fase, finalidade, legenda }: { id: string; fase: 'antes' | 'outro' | 'depois'; finalidade: 'diagnostico' | 'servico' | null; legenda: string }) => {
-        const { error } = await supabase.from('os_midias').update({ fase, finalidade, legenda: legenda.trim() || null }).eq('id', id); if (error) throw new Error('Não foi possível salvar a classificação da foto.');
+      mutationFn: async ({ id, fase, legenda }: { id: string; fase: 'antes' | 'outro' | 'depois'; legenda: string }) => {
+        const { error } = await supabase.from('os_midias').update({ fase, legenda: legenda.trim() || null }).eq('id', id); if (error) throw new Error('Não foi possível salvar a classificação da foto.');
       }, onSuccess: inval }),
     excluirMidia: useMutation({
       mutationFn: async ({ id, path }: { id: string; path: string }) => {

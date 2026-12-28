@@ -1,20 +1,26 @@
-// Organização das fotos da O.S.: fotos do deslocamento (KM) e fotos do atendimento ficam em grupos independentes.
-// A finalidade da foto (diagnóstico / serviço realizado) é diferente do momento (antes / durante / depois).
-export type Finalidade = 'diagnostico' | 'servico';
+// Organização das fotos da O.S.: fotos do deslocamento (KM) e fotos do serviço ficam em grupos independentes.
+// As fotos do serviço têm apenas a categoria "Fotos do serviço", classificadas em Antes / Durante / Depois.
 export type Momento = 'antes' | 'outro' | 'depois';
-export const FINALIDADES: { id: Finalidade; rotulo: string }[] = [{ id: 'diagnostico', rotulo: 'Diagnóstico' }, { id: 'servico', rotulo: 'Serviço realizado' }];
 export const MOMENTOS: { id: Momento; rotulo: string }[] = [{ id: 'antes', rotulo: 'Antes' }, { id: 'outro', rotulo: 'Durante' }, { id: 'depois', rotulo: 'Depois' }];
-export const rotuloFinalidade = (f?: string | null) => FINALIDADES.find((x) => x.id === f)?.rotulo ?? null;
 export const rotuloMomento = (m?: string | null) => MOMENTOS.find((x) => x.id === m)?.rotulo ?? 'Antes';
+export const proximoMomento = (m: string): Momento => (m === 'antes' ? 'outro' : m === 'outro' ? 'depois' : 'antes');
 // Cores suaves (fundo e texto) para cada momento; funcionam nos temas claro e escuro.
 export const COR_MOMENTO: Record<string, { fundo: string; texto: string }> = {
-  antes: { fundo: '#F59E0B26', texto: '#B45309' }, outro: { fundo: '#3B82F626', texto: '#1D4ED8' }, depois: { fundo: '#16A34A26', texto: '#15803D' },
+  antes: { fundo: '#F59E0B33', texto: '#D97706' }, outro: { fundo: '#3B82F633', texto: '#2563EB' }, depois: { fundo: '#16A34A33', texto: '#16A34A' },
 };
 
-type Midia = { id: string; fase: string; tipo: string; origem?: string; finalidade?: string | null };
-// Fotos do atendimento = fotos da O.S. (sem as do odômetro, que ficam só no deslocamento).
-export const fotosDoAtendimento = <T extends Midia>(midias: T[]): T[] => midias.filter((m) => m.tipo === 'foto' && !m.origem);
-export function grupoFinalidade<T extends Midia>(fotos: T[], f: Finalidade | null): T[] { return fotos.filter((m) => (m.finalidade ?? null) === f); }
+type Midia = { id: string; fase: string; tipo: string; criado_em?: string; origem?: string };
+const ORDEM: Record<string, number> = { antes: 0, outro: 1, depois: 2 };
+// Fotos do serviço = fotos da O.S. (sem as do odômetro, que ficam só no deslocamento), em ordem Antes → Durante → Depois e por data.
+export function fotosDoServico<T extends Midia>(midias: T[]): T[] {
+  return midias.filter((m) => m.tipo === 'foto' && !m.origem)
+    .sort((a, b) => (ORDEM[a.fase] ?? 0) - (ORDEM[b.fase] ?? 0) || new Date(a.criado_em ?? 0).getTime() - new Date(b.criado_em ?? 0).getTime());
+}
+export const porMomento = <T extends { fase: string }>(fotos: T[], m: Momento): T[] => fotos.filter((f) => (ORDEM[f.fase] === undefined ? 'antes' : f.fase) === m);
+
+// Quantas fotos ainda cabem: limite do plano - já salvas - selecionadas e ainda não salvas.
+export const restantes = (uso: { usadas: number; limite: number } | null | undefined, pendentes: number) => (uso ? Math.max(0, uso.limite - uso.usadas - pendentes) : 99);
+export const textoUso = (uso: { usadas: number; limite: number } | null | undefined, pendentes: number) => (uso ? `${uso.usadas + pendentes} de ${uso.limite} fotos utilizadas` : '');
 
 type Desl = { id: string; veiculo?: string | null; km_ini: number | null; km_fim: number | null; km_total: number; criado_em: string; foto_ini_path?: string | null; foto_ini_em?: string | null; foto_fim_path?: string | null; foto_fim_em?: string | null };
 export type LadoKm = { rotulo: 'KM inicial' | 'KM final'; km: number | null; path: string | null; em: string | null; estado: 'registrada' | 'sem_foto' | 'pendente' };

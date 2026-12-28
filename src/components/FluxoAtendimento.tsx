@@ -357,7 +357,7 @@ export function FluxoAtendimento(p: Props) {
         <SeletorItens itens={itens} onChange={setItens} grupo="servicos" salvar={p.salvarAgora} />
         <Campo rotulo="Serviços adicionais identificados" value={campos.servicos_adicionais} onChangeText={(v) => editar({ servicos_adicionais: v })} multiline />
         <Cartao><Texto muted>Subtotal de serviços {formatBRL(sub(['servico'], true))}</Texto></Cartao>
-        <BotaoFotoAtendimento osId={os.id} finalidade="servico" editavel={editavelOs} />
+        <BotaoFotoAtendimento osId={os.id} editavel={editavelOs} momento="depois" />
       </>;
       case 'pecas': return <>
         <SeletorItens itens={itens} onChange={setItens} grupo="pecas" salvar={p.salvarAgora} />
@@ -372,7 +372,7 @@ export function FluxoAtendimento(p: Props) {
         <Campo rotulo="Recomendações ao cliente" value={campos.recomendacoes} onChangeText={(v) => editar({ recomendacoes: v })} multiline />
         <Campo rotulo="Observações adicionais" value={campos.obs_tecnicas} onChangeText={(v) => editar({ obs_tecnicas: v })} multiline />
         <Campo rotulo="Relatório técnico" value={campos.relatorio} onChangeText={(v) => editar({ relatorio: v })} multiline testID="os-relatorio" />
-        <BotaoFotoAtendimento osId={os.id} finalidade="diagnostico" editavel={editavelOs} />
+        <BotaoFotoAtendimento osId={os.id} editavel={editavelOs} momento="antes" />
         <Campo rotulo="Garantia (dias)" value={campos.garantia_dias} onChangeText={(v) => editar({ garantia_dias: v })} keyboardType="number-pad" />
       </>;
       case 'fotos': return <>
