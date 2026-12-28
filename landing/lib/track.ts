@@ -7,10 +7,10 @@ export function track(evento: string, p: P = {}) {
   if (typeof window === 'undefined') return;
   (window.dataLayer ??= []).push({ event: evento, ...p });
   window.gtag?.('event', evento, p);
-  window.fbq?.('trackCustom', evento, p);
-  // Eventos padrão da Meta (para otimizar anúncios). Compra NÃO é enviada daqui.
+  // Eventos padrão da Meta (para otimizar anúncios), enviados ANTES do personalizado: o clique pode trocar de página e cortar o 2º envio. Compra NÃO é enviada daqui.
   const padrao: Record<string, string> = { cadastro_concluido: 'Lead', clique_contratar: 'InitiateCheckout', visualizacao_planos: 'ViewContent' };
   if (padrao[evento]) window.fbq?.('track', padrao[evento], p);
+  window.fbq?.('trackCustom', evento, p);
   // Espelha no CRM só o que interessa à gestão comercial (sem nome/telefone).
   const local = String(p.local ?? '');
   const plano = p.plano ? String(p.plano) : local.startsWith('plano_') ? local.slice(6) : '';
