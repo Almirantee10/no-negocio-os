@@ -12,7 +12,7 @@ import { useSessao } from '../../src/lib/queries/sessao';
 import { vale } from '../../src/lib/sugestoes';
 import { supabase } from '../../src/lib/supabase';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Pressable, Text, View } from 'react-native';
+import { Modal, Pressable, Text, View } from 'react-native';
 import { EquipamentoClienteModal } from '../../src/components/EquipamentoClienteModal';
 import { useCadastro, useSemearCadastros, useTiposAtivos, useVinculos } from '../../src/lib/queries/cadastros';
 import { CaixaAcessorios } from '../../src/components/CaixaAcessorios';
@@ -137,6 +137,26 @@ export default function NovaOs() {
   const catsOk = (catsEq.data ?? []).filter((c) => c.ativo && tiposAtivos.some((x) => x.categoria_id === c.id));
   const tiposDaCat = tiposAtivos.filter((x) => !catsOk.length || x.categoria_id === eqCat);
   const marcasDaCat = (marcasEq.data ?? []).filter((x) => x.ativo && x.categoria_id === eqCat && !!eqTipo && ((x as any).tipos_ids ?? []).includes(eqTipo)); const marcaId = marcasDaCat.find((x) => x.nome === eqMarca)?.id ?? null;
+  const [marcaModal, setMarcaModal] = useState(false); const [marcaNome, setMarcaNome] = useState(''); const [marcaErro, setMarcaErro] = useState<string | null>(null); const [marcaSalvando, setMarcaSalvando] = useState(false);
+  const norm = (t: string) => t.trim().replace(/\s+/g, ' ').toLowerCase();
+  async function salvarMarca() {
+    const nome = marcaNome.trim().replace(/\s+/g, ' '); setMarcaErro(null);
+    if (nome.length < 2) return setMarcaErro('Informe o nome da marca.'); if (!eqCat || !eqTipo || !empresa) return setMarcaErro('Escolha a categoria e o tipo de equipamento primeiro.');
+    setMarcaSalvando(true);
+    try {
+      // evita duplicidade: reaproveita a marca existente na categoria (vinculando ao tipo, se preciso)
+      const existente = (marcasEq.data ?? []).find((x) => x.categoria_id === eqCat && norm(x.nome) === norm(nome));
+      if (existente) {
+        const tipos: string[] = (existente as any).tipos_ids ?? []; const { error } = await supabase.from('marcas_equipamento').update({ ativo: true, tipos_ids: tipos.includes(eqTipo) ? tipos : [...tipos, eqTipo] }).eq('id', existente.id); if (error) throw error;
+        setEqMarca(existente.nome);
+      } else {
+        const { error } = await supabase.from('marcas_equipamento').insert({ empresa_id: empresa.id, nome, categoria_id: eqCat, tipos_ids: [eqTipo] }); if (error) throw error;
+        setEqMarca(nome);
+      }
+      setEqModelo(null); await qc.invalidateQueries({ queryKey: ['cad'] }); setMarcaModal(false); setMarcaNome('');
+    } catch (e: any) { setMarcaErro(e?.code === '42501' ? 'Você não tem permissão para cadastrar marcas.' : e?.code === '23505' ? 'Essa marca já está cadastrada.' : 'Não foi possível salvar a marca. Tente novamente.'); }
+    setMarcaSalvando(false);
+  }
   const modelosDaMarca = (modelosEq.data ?? []).filter((x) => x.ativo && x.marca_id === marcaId);
   const acLista = !eqTipo ? [] : (vinc.data ?? []).filter((v) => v.tipo_id === eqTipo).sort((a, b) => a.ordem - b.ordem).map((v) => (acCad.data ?? []).find((x) => x.id === v.acessorio_id)).filter((x): x is NonNullable<typeof x> => !!x && x.ativo);
   const tipo_ = tipo; const trocar = (cat: string | null | undefined, tipo: string | null | undefined, forcar = false) => {
@@ -173,7 +193,8 @@ export default function NovaOs() {
           <Seletor rotulo="Tipo de equipamento" titulo="Tipo de equipamento" opcoes={tiposDaCat.map((x) => ({ id: x.id, rotulo: x.nome }))} valor={eqTipo} onChange={(v) => { if (v !== eqTipo) trocar(undefined, v); }} placeholder={catsOk.length && !eqCat ? 'Escolha a categoria primeiro' : 'Selecionar equipamento'} testID="os-eq-tipo" />
           {eqConf ? <Cartao testID="os-eq-confirma"><Texto>Trocar a seleção vai limpar equipamento, marca, modelo, acessórios, tipo de atendimento e serviço já escolhidos. Continuar?</Texto>
             <View style={{ flexDirection: 'row', gap: 8 }}><Botao titulo="Cancelar" variante="secundario" onPress={() => setEqConf(null)} style={{ flex: 1 }} /><Botao titulo="Trocar" onPress={() => trocar(eqConf.cat, eqConf.tipo, true)} testID="os-eq-confirmar" style={{ flex: 1 }} /></View></Cartao> : null}
-          {eqTipo && marcasDaCat.length ? <Seletor rotulo="Marca (opcional)" titulo="Marca" opcoes={marcasDaCat.map((x) => ({ id: x.nome, rotulo: x.nome }))} valor={eqMarca} onChange={(v) => { setEqMarca(v); setEqModelo(null); }} placeholder="Não informar" testID="os-eq-marca" /> : null}
+          {eqTipo && (marcasDaCat.length || pode('config.editar')) ? <Seletor rotulo="Marca (opcional)" titulo="Marca" opcoes={marcasDaCat.map((x) => ({ id: x.nome, rotulo: x.nome }))} valor={eqMarca} onChange={(v) => { setEqMarca(v); setEqModelo(null); }} placeholder="Não informar" testID="os-eq-marca" onNovo={pode('config.editar') ? () => { setMarcaNome(''); setMarcaErro(null); setMarcaModal(true); } : undefined} rotuloNovo="+ Adicionar marca" /> : null}
+          <Modal visible={marcaModal} transparent animationType="fade" onRequestClose={() => setMarcaModal(false)}><View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 20 }}><Cartao testID="modal-marca"><Texto style={{ fontWeight: '800', fontSize: 18 }}>Adicionar marca</Texto><Campo rotulo="Nome da marca" value={marcaNome} onChangeText={setMarcaNome} autoFocus testID="marca-nome" />{marcaErro ? <Erro mensagem={marcaErro} /> : null}<View style={{ flexDirection: 'row', gap: 8 }}><Botao titulo="Cancelar" variante="secundario" onPress={() => setMarcaModal(false)} style={{ flex: 1 }} testID="marca-cancelar" /><Botao titulo="Salvar marca" onPress={salvarMarca} carregando={marcaSalvando} style={{ flex: 1 }} testID="marca-salvar" /></View></Cartao></View></Modal>
           {eqTipo && eqMarca && modelosDaMarca.length ? <Seletor rotulo="Modelo (opcional)" titulo="Modelo" opcoes={modelosDaMarca.map((x) => ({ id: x.nome, rotulo: x.nome }))} valor={eqModelo} onChange={setEqModelo} placeholder="Não informar" testID="os-eq-modelo" /> : null}
           </> : null}
           {eqTipo && acLista.length ? <><CaixaAcessorios lista={acLista} sel={eqAc} onChange={setEqAc} /><Texto muted>O checklist deste equipamento e os detalhes do recebimento abrem logo após criar a O.S.</Texto></> : null}

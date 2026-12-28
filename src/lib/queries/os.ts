@@ -38,11 +38,11 @@ async function execMidia(p: { id: string; os: string; empresa: string; path: str
   if (error && error.code !== '23505') falha(error, /LOS81/.test(error.message) ? error.message.replace(/^.*LOS81: ?/, '') : 'Não foi possível vincular o arquivo à O.S.');
   await apagarBlob(p.blobId);
 }
-async function execAssinatura(p: { os: string; empresa: string; quem: 'cliente' | 'tecnico'; svg: string; path: string; assinadoEm: string }) {
+async function execAssinatura(p: { os: string; empresa: string; quem: 'cliente' | 'tecnico'; svg: string; path: string; assinadoEm: string; nome?: string | null; doc?: string | null; por?: string | null }) {
   // Registra no próprio arquivo quando foi assinado (hora do aparelho) e quando chegou ao servidor, para ficar claro em caso de envio atrasado.
   const recebido = new Date().toISOString(); const svg = p.svg.replace(/<svg/, `<!-- assinado-no-aparelho-em: ${p.assinadoEm}; recebido-pelo-servidor-em: ${recebido} -->\n<svg`);
   const up = await supabase.storage.from('midias').upload(p.path, new Blob([svg], { type: 'image/svg+xml' }), { contentType: 'image/svg+xml', upsert: true }); if (up.error) falha(up.error, 'Falha ao salvar a assinatura.');
-  const { error } = await supabase.from('ordens_servico').update({ [`assinatura_${p.quem}_path`]: p.path, [`assinatura_${p.quem}_em`]: p.assinadoEm }).eq('id', p.os); if (error) falha(error, 'Assinatura enviada, mas não vinculada.');
+  const { error } = await supabase.from('ordens_servico').update({ [`assinatura_${p.quem}_path`]: p.path, [`assinatura_${p.quem}_em`]: p.assinadoEm, ...(p.quem === 'cliente' ? { assinatura_cliente_nome: p.nome?.trim() || null, assinatura_cliente_doc: p.doc?.replace(/\D/g, '') || null } : { assinatura_tecnico_por: p.por ?? null }) }).eq('id', p.os); if (error) falha(error, 'Assinatura enviada, mas não vinculada.');
 }
 async function execStatus(p: { id: string; para: StatusOs; nota?: string; iniciar?: boolean }) {
   const atual = await supabase.from('ordens_servico').select('status').eq('id', p.id).maybeSingle(); if (atual.error) falha(atual.error, 'Não foi possível mudar o status.');
@@ -69,7 +69,7 @@ export type Os = { tipo_negocio?: string; modalidade?: string; id: string; numer
   modo_horas: 'automatico' | 'manual_horarios' | 'manual_total' | 'sem'; horas_manual_seg: number | null; modo_km: 'inicial_final' | 'total' | 'sem'; valor_hora: number | null; valor_km: number | null; cobrar_hora: boolean | null; cobrar_km: boolean | null; orcamento_id: string | null;
   horas_anteriores_seg?: number; usa_fluxo: boolean; encerrado_em: string | null; pausado_em: string | null; pausa_total_seg: number; etapa_atual: number; loc_inicio: { lat: number; lng: number; em: string } | null;
   obs_iniciais: string | null; pecas_trocadas: string | null; materiais_usados: string | null; obs_tecnicas: string | null; servicos_adicionais: string | null;
-  assinatura_cliente_em: string | null; assinatura_tecnico_em: string | null; versao: number };
+  assinatura_cliente_em: string | null; assinatura_tecnico_em: string | null; assinatura_cliente_nome?: string | null; assinatura_cliente_doc?: string | null; assinatura_tecnico_por?: string | null; versao: number };
 export type Pausa = { id: string; inicio: string; fim: string | null; motivo: string | null; user_id: string | null };
 export type Alteracao = { id: string; campo: string; antes: string | null; depois: string | null; justificativa: string | null; em: string; user_id: string | null };
 export type Apontamento = { id: string; inicio: string; fim: string; pausa_seg: number; trabalhado_seg: number; tipo: 'automatico' | 'manual'; valor_hora: number | null; obs: string | null };
@@ -297,8 +297,8 @@ export function useOsMutations() {
       mutationFn: async ({ id, etapa }: { id: string; etapa: number }) => { await supabase.from('ordens_servico').update({ etapa_atual: etapa }).eq('id', id); },
       onSuccess: () => { void qc.invalidateQueries({ queryKey: ['os'] }); } }),
     assinatura: useMutation({
-      mutationFn: async ({ os, quem, svg }: { os: string; quem: 'cliente' | 'tecnico'; svg: string }) => {
-        const payload = { os, empresa: empresa!.id, quem, svg, path: `${empresa!.id}/${os}/assinatura-${quem}-${Date.now()}.svg`, assinadoEm: new Date().toISOString() };
+      mutationFn: async ({ os, quem, svg, nome, doc }: { os: string; quem: 'cliente' | 'tecnico'; svg: string; nome?: string | null; doc?: string | null }) => {
+        const payload = { os, empresa: empresa!.id, quem, svg, nome, doc, por: session?.user.id ?? null, path: `${empresa!.id}/${os}/assinatura-${quem}-${Date.now()}.svg`, assinadoEm: new Date().toISOString() };
         await rodarOuGuardar('os.assinatura', os, payload, `Assinatura do ${quem} (feita neste aparelho)`, () => execAssinatura(payload));
       }, onSuccess: inval }),
   };

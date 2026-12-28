@@ -8,11 +8,11 @@ export const ETAPAS: { id: Etapa; rotulo: string }[] = [
 type Acc = { nome: string };
 type Cat = { vinculos?: Record<string, string[]>; nome: string; tipos: string[]; acessorios: Acc[]; base: Partial<Record<Etapa, string[]>>; checklists?: Record<string, Partial<Record<Etapa, string[]>>>; marcas?: { nome: string; modelos?: string[] }[] };
 
-const FOTO = 'Registro fotográfico';
+// O item 'Registro fotográfico' foi removido dos checklists: as fotos têm campos próprios (antes/durante/depois).
 const DIAG = ['Defeito relatado reproduzido', 'Causa provável identificada', 'Peças necessárias levantadas', 'Necessita de orçamento'];
 const REP = ['Reparo executado', 'Peças substituídas registradas', 'Limpeza realizada', 'Teste após o reparo'];
 const ENT = ['Equipamento testado e funcionando', 'Acessórios devolvidos conferidos', 'Cliente orientado sobre o serviço', 'Documento de entrega assinado'];
-const comum = (entrada: string[], qualidade: string[]) => ({ entrada: [...entrada, FOTO], diagnostico: DIAG, reparo: REP, qualidade, entrega: ENT });
+const comum = (entrada: string[], qualidade: string[]) => ({ entrada: [...entrada], diagnostico: DIAG, reparo: REP, qualidade, entrega: ENT });
 const marcasOutras = [{ nome: 'Outras' }];
 
 export const CATALOGO: Cat[] = [

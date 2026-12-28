@@ -31,10 +31,10 @@ describe('etapa de orçamento', () => {
     expect(r.novos.map((i) => i.descricao)).toEqual(['Bateria']); expect(r.removidos).toEqual([]);
     expect(r.anterior).toBe(200); expect(r.novo).toBe(280); expect(r.diferenca).toBe(80);
   });
-  it('assistência interna: orçamento logo após o diagnóstico e antes da execução; outras modalidades não mudam', () => {
+  it('assistência interna: orçamento depois de peças e antes de fotos; outras modalidades não mudam', () => {
     const ids = (c: any) => topicosDisponiveis(c).map((t) => t.id);
     const i = ids({ tipoNegocio: 'interna' });
-    expect(i.indexOf('orcamento')).toBe(i.indexOf('diagnostico') + 1); expect(i.indexOf('orcamento')).toBeLessThan(i.indexOf('servicos')); expect(i.indexOf('servicos')).toBeLessThan(i.indexOf('pecas'));
+    expect(i.indexOf('diagnostico')).toBeLessThan(i.indexOf('servicos')); expect(i.indexOf('servicos')).toBeLessThan(i.indexOf('pecas')); expect(i.indexOf('orcamento')).toBe(i.indexOf('pecas') + 1); expect(i.indexOf('fotos')).toBe(i.indexOf('orcamento') + 1);
     expect(ids({ tipoNegocio: 'agro', modalidade: 'valor_fechado' })).not.toContain('orcamento');
     expect(ids({ tipoNegocio: 'urbano', modalidade: 'valor_fechado' })).not.toContain('orcamento');
   });

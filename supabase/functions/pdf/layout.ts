@@ -188,7 +188,7 @@ export class Doc {
     }
   }
   // Assinaturas: coletadas aparecem desenhadas; as demais ficam em branco para assinatura manual (documento impresso).
-  assinaturas(lista: { svg: string | null; titulo: string; quando?: string | null }[], titulo = 'Assinaturas') {
+  assinaturas(lista: { svg: string | null; titulo: string; quando?: string | null; sub?: string | null }[], titulo = 'Assinaturas') {
     if (!lista.length) return;
     this.ensure(150); this.secao(titulo, 0); const gap = 20; const bw = (this.cw - gap) / 2; const bh = 64;
     for (let i = 0; i < lista.length; i += 2) {
@@ -198,9 +198,10 @@ export class Doc {
         const m = a.svg?.match(/<path d="([^"]+)"/); const vb = a.svg?.match(/viewBox="0 0 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)"/);
         if (m && vb) { const k = Math.min((bw - 6) / Number(vb[1]), (bh - 6) / Number(vb[2])); this.page.drawSvgPath(m[1], { x: bx + 3, y: this.y - 3, scale: k, borderColor: rgb(0, 0, 0), borderWidth: 1.4 / k }); }
         this.txt(a.titulo, bx, this.y - bh - 12, { s: 9, b: true });
-        this.txt(a.quando ? `Assinado em ${a.quando}` : 'Data: ____/____/________', bx, this.y - bh - 24, { s: 8.5, cor: [0.38, 0.4, 0.44] });
+        let dy = 24; if (a.sub) { this.txt(a.sub, bx, this.y - bh - dy, { s: 8.5, cor: [0.3, 0.32, 0.36] }); dy += 12; }
+        this.txt(a.quando ? `Assinado em ${a.quando}` : 'Data: ____/____/________', bx, this.y - bh - dy, { s: 8.5, cor: [0.38, 0.4, 0.44] });
       });
-      this.y -= bh + 36;
+      this.y -= bh + (lista.slice(i, i + 2).some((a) => a.sub) ? 48 : 36);
     }
   }
   // Dados para pagamento (somente documentos financeiros)

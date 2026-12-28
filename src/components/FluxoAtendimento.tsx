@@ -12,6 +12,8 @@ import * as Location from 'expo-location';
 import type { useOs } from '../lib/queries/os';
 import { useOsMutations, useTemposEquipe } from '../lib/queries/os';
 import { useSessao } from '../lib/queries/sessao';
+import { useEquipe } from '../lib/queries/equipe';
+import { cpfValido } from '../lib/schemas/empresa';
 import { ROTULO_STATUS, proximosStatus, type StatusOs } from '../lib/os';
 import { segTempoTec, type TempoEquipe, type RegistroHora, type RegistroKm } from '../lib/fluxo';
 import { ETAPAS, aplicarCobrancaAuto, cobrarAutoEfetivo, bloqueioAvanco, decorridoSeg, horasEfetivasSeg, valorMaoObra, kmTotal, formatDuracao, formatDuracaoCurta, situacaoEtapas, tempoTrabalhadoSeg, type EntradaFluxo } from '../lib/fluxo';
@@ -131,7 +133,7 @@ export function FluxoAtendimento(p: Props) {
   const { data, campos, editar, itens, setItens, desconto, setDesconto, negociado, setNegociado } = p; const { os, midias, pausas, ajustes } = data;
   const [statusAberto, setStatusAberto] = useState(false);
   const m = useOsMutations(); const { empresa, pode, session } = useSessao(); const router = useRouter();
-  const [topico, setTopico] = useState<TopicoId>('geral'); const [finalizar, setFinalizar] = useState(false); const [faseFoto, setFaseFoto] = useState<'antes' | 'outro' | 'depois'>('antes'); const kmAuto = React.useRef(false);
+  const [topico, setTopico] = useState<TopicoId>('geral'); const [finalizar, setFinalizar] = useState(false); const equipeQ = useEquipe(); const tecnicoNome = ((equipeQ.data ?? []) as any[]).find((x) => x.user_id === ((os as any).assinatura_tecnico_por ?? os.tecnico_id ?? session?.user.id))?.nome ?? null; const [respNome, setRespNome] = useState((os as any).assinatura_cliente_nome ?? ''); const [respDoc, setRespDoc] = useState((os as any).assinatura_cliente_doc ?? ''); const [respErro, setRespErro] = useState<string | null>(null); const [faseFoto, setFaseFoto] = useState<'antes' | 'outro' | 'depois'>('antes'); const kmAuto = React.useRef(false);
   const [aviso, setAviso] = useState<string | null>(null); const [usarLoc, setUsarLoc] = useState(true);
   const [ajusteCampo, setAjusteCampo] = useState<'iniciado_em' | 'encerrado_em' | null>(null); const [ajusteVal, setAjusteVal] = useState(''); const [ajusteJust, setAjusteJust] = useState('');
   const [modoLocal, setModoLocal] = useState(os.modo_horas); const [editandoHoras, setEditandoHoras] = useState(false); const [editPausa, setEditPausa] = useState<string | null>(null);
@@ -365,10 +367,10 @@ export function FluxoAtendimento(p: Props) {
         <Cartao><Texto muted>Subtotal de peças {formatBRL(sub(['peca', 'material']))}</Texto></Cartao>
       </>;
       case 'diagnostico': return <>
-        {interna ? <Diagnostico os={os as any} cliente={os.clientes.nome} editavel={editavelOs} /> : null}
+        {interna ? <Diagnostico os={os as any} cliente={os.clientes.nome} editavel={editavelOs} onSalvo={(r) => editar({ diagnostico: r })} /> : null}
         <Texto muted>Preencha por texto. O preenchimento por áudio com IA ainda não está ativo.</Texto>
         <Campo rotulo="Defeito / problema relatado" value={campos.defeito} onChangeText={(v) => editar({ defeito: v })} multiline testID="f-defeito" />
-        <Campo rotulo="Diagnóstico técnico *" value={campos.diagnostico} onChangeText={(v) => editar({ diagnostico: v })} multiline testID="f-diagnostico" />
+        {interna ? null : <Campo rotulo="Diagnóstico técnico *" value={campos.diagnostico} onChangeText={(v) => editar({ diagnostico: v })} multiline testID="f-diagnostico" />}
         <Campo rotulo="Serviço realizado *" value={campos.servico} onChangeText={(v) => editar({ servico: v })} multiline testID="f-servico" />
         <Campo rotulo="Recomendações ao cliente" value={campos.recomendacoes} onChangeText={(v) => editar({ recomendacoes: v })} multiline />
         <Campo rotulo="Observações adicionais" value={campos.obs_tecnicas} onChangeText={(v) => editar({ obs_tecnicas: v })} multiline />
@@ -405,12 +407,33 @@ export function FluxoAtendimento(p: Props) {
       case 'qualidade': return <Qualidade osId={os.id} />;
       case 'assinaturas': return <>
         <PendentesDaOs osId={os.id} />
+        {interna ? <>
+          <Texto muted>Assinatura presencial na tela deste aparelho ou remota por link. Nome e CPF são opcionais.</Texto>
+          {!os.assinatura_cliente_path ? <AssinaturaRemota os={os as any} empresa={(emp as any)?.nome} /> : null}
+          <Cartao testID="assin-responsavel">
+            <Texto style={{ fontWeight: '800', fontSize: 16 }}>Responsável pela retirada</Texto>
+            <Texto muted>Identificação de quem está recebendo o equipamento.</Texto>
+            <Campo rotulo="Nome completo (opcional)" value={respNome} onChangeText={setRespNome} placeholder="Informe o nome" editable={!os.assinatura_cliente_path} testID="resp-nome" />
+            <Campo rotulo="CPF (opcional)" value={respDoc} onChangeText={(v) => { setRespErro(null); setRespDoc(v.replace(/\D/g, '').slice(0, 11).replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2')); }} placeholder="000.000.000-00" keyboardType="number-pad" editable={!os.assinatura_cliente_path} testID="resp-cpf" />
+            {respErro ? <Erro mensagem={respErro} /> : null}
+            {!os.assinatura_cliente_path ? <Botao titulo="Usar dados do cliente" variante="secundario" onPress={() => { setRespNome(os.clientes.nome ?? ''); setRespErro(null); }} testID="resp-usar-cliente" /> : null}
+            <AssinaturaCanvas titulo="Assinatura do cliente" assinada={!!os.assinatura_cliente_path} carregando={m.assinatura.isPending} onSalvar={(svg) => { if (respDoc && !cpfValido(respDoc)) { setRespErro('CPF inválido. Corrija ou deixe em branco.'); return; } p.run(() => m.assinatura.mutateAsync({ os: os.id, quem: 'cliente', svg, nome: respNome, doc: respDoc }), estaOnline() ? 'Assinatura do cliente salva.' : 'Assinatura do cliente guardada neste aparelho. Será enviada quando a internet voltar.'); }} />
+            {os.assinatura_cliente_path ? <Sucesso mensagem={`Assinatura registrada${os.assinatura_cliente_em ? ' em ' + fmt(os.assinatura_cliente_em) : ''}.`} /> : null}
+          </Cartao>
+          <Cartao testID="assin-tecnico">
+            <Texto style={{ fontWeight: '800', fontSize: 16 }}>Assinatura do técnico</Texto>
+            <Texto muted>Técnico responsável: {tecnicoNome ?? 'identificação automática'}</Texto>
+            <AssinaturaCanvas titulo="Assinatura do técnico" assinada={!!os.assinatura_tecnico_path} carregando={m.assinatura.isPending} onSalvar={(svg) => p.run(() => m.assinatura.mutateAsync({ os: os.id, quem: 'tecnico', svg }), estaOnline() ? 'Assinatura do técnico salva.' : 'Assinatura do técnico guardada neste aparelho. Será enviada quando a internet voltar.')} />
+            {os.assinatura_tecnico_path ? <Sucesso mensagem={`Assinatura registrada${os.assinatura_tecnico_em ? ' em ' + fmt(os.assinatura_tecnico_em) : ''}.`} /> : null}
+          </Cartao>
+        </> : <>
         <Texto muted>Escolha: assinatura presencial na tela deste aparelho ou assinatura remota por link. Cliente e técnico assinam em separado.</Texto>
         {!os.assinatura_cliente_path ? <AssinaturaRemota os={os as any} empresa={(emp as any)?.nome} /> : null}
         <AssinaturaCanvas titulo="Assinatura do cliente" assinada={!!os.assinatura_cliente_path} carregando={m.assinatura.isPending} onSalvar={(svg) => p.run(() => m.assinatura.mutateAsync({ os: os.id, quem: 'cliente', svg }), estaOnline() ? 'Assinatura do cliente salva.' : 'Assinatura do cliente guardada neste aparelho. Será enviada quando a internet voltar.')} />
         {os.assinatura_cliente_em ? <Texto muted>Cliente assinou em {fmt(os.assinatura_cliente_em)}</Texto> : null}
         <AssinaturaCanvas titulo="Assinatura do técnico" assinada={!!os.assinatura_tecnico_path} carregando={m.assinatura.isPending} onSalvar={(svg) => p.run(() => m.assinatura.mutateAsync({ os: os.id, quem: 'tecnico', svg }), estaOnline() ? 'Assinatura do técnico salva.' : 'Assinatura do técnico guardada neste aparelho. Será enviada quando a internet voltar.')} />
         {os.assinatura_tecnico_em ? <Texto muted>Técnico assinou em {fmt(os.assinatura_tecnico_em)}</Texto> : null}
+        </>}
         {os.assinatura_cliente_path && os.assinatura_tecnico_path ? <><Texto style={{ fontWeight: '700' }}>Conferir o documento</Texto><AcoesPdf tipo="os" id={os.id} rotulo={`Ordem de serviço #${os.numero} - ${empresa?.nome ?? ''}`} whatsapp={os.clientes.whatsapp} cliente={os.clientes.nome} numero={os.numero} empresa={empresa?.nome} /></> : null}
       </>;
     }

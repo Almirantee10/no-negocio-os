@@ -38,6 +38,7 @@ const ABAS: { id: string; rotulo: string; vazioT: string; vazioD: string; icone:
   { id: 'pecas', rotulo: 'Aguardando peças', vazioT: 'Nenhuma O.S. aguardando peças', vazioD: 'As O.S. que esperam peças aparecerão aqui.', icone: 'cube-outline', ok: (s) => s === 'aguardando_pecas' },
   { id: 'aprovacao', rotulo: 'Aguardando aprovação', vazioT: 'Nenhuma O.S. aguardando aprovação', vazioD: 'As O.S. com orçamento para aprovar aparecerão aqui.', icone: 'hourglass-outline', ok: (s) => s === 'aguardando_aprovacao' || s === 'aguardando_orcamento' },
   { id: 'final', rotulo: 'Aguardando finalização', vazioT: 'Nenhuma O.S. aguardando finalização', vazioD: 'As O.S. prontas para finalizar aparecerão aqui.', icone: 'create-outline', ok: (s) => s === 'aguardando_finalizacao' || s === 'aguardando_pagamento' },
+  { id: 'prontas', rotulo: 'Prontas para retirada', vazioT: 'Nenhum equipamento aguardando retirada', vazioD: 'Os equipamentos prontos, ainda não retirados pelo cliente, aparecerão aqui.', icone: 'cube-outline', ok: () => false },
   { id: 'concluida', rotulo: 'Finalizadas', vazioT: 'Nenhuma ordem de serviço finalizada', vazioD: 'Os atendimentos concluídos aparecerão aqui.', icone: 'checkmark-circle-outline', ok: (s) => s === 'concluida' },
   { id: 'cancelada', rotulo: 'Canceladas', vazioT: 'Nenhuma ordem de serviço cancelada', vazioD: 'As O.S. canceladas aparecerão aqui.', icone: 'close-circle-outline', ok: (s) => s === 'cancelada' },
 ];
@@ -49,6 +50,10 @@ import { useEquipe } from '../../src/lib/queries/equipe';
 import { Modal } from 'react-native';
 import { CartaoOs, type Selecao } from '../../src/components/CartaoOs';
 import { useNomesEquipe } from '../../src/lib/queries/equipe';
+import { useProntasRetirada, useDadosProntas } from '../../src/lib/queries/prontasRetirada';
+import { formatBRL } from '../../src/lib/money';
+import { whatsappLink } from '../../src/lib/schemas/cliente';
+import { Linking } from 'react-native';
 export default function PainelOs() {
   const t = useTheme(); const { session, empresa, pode } = useSessao() as any; const mostraCobranca = empresaUsaHoraCorrida(tiposDaEmpresa(empresa)); const [modo, setModo] = usePreferencia<Modo>('os_visao', 'kanban'); const { modo: modoApp } = useModoApp(); const params = useLocalSearchParams<{ grupo?: string }>(); const grupo = typeof params.grupo === 'string' ? params.grupo : null; const [f, setF] = useState<FiltrosKanban>(() => ({ ...FILTROS0, atrasadas: grupo === 'atrasadas' })); const meu = modoApp === 'meu';
   const q = useKanban(); const tc = useTiposECategorias();
@@ -63,7 +68,9 @@ export default function PainelOs() {
   const itens = useMemo(() => { const g = GRUPOS[grupo ?? '']; return g ? itensBase.filter((o) => g.ok(o.status)) : itensBase; }, [itensBase, grupo]);
   const modoVis: Modo = grupo ? 'lista' : nrOn && (modo === 'kanban' || modo === 'calendario') ? 'cartoes' : modo; const [aba, setAba] = useState('todas'); const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine !== false));
   React.useEffect(() => { if (typeof window === 'undefined' || !window.addEventListener) return; const on = () => setOnline(true), off = () => setOnline(false); window.addEventListener('online', on); window.addEventListener('offline', off); return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); }; }, []);
-  const contagem = useMemo(() => { const m: Record<string, number> = {}; for (const a of ABAS) m[a.id] = (q.data ?? []).filter((o) => a.ok(o.status)).length; return m; }, [q.data]);
+  const prq = useProntasRetirada(); const prontasMap = prq.data ?? new Map<string, string>(); const temInterna = tiposDaEmpresa(empresa).includes('interna' as any);
+  const okAba = (a: (typeof ABAS)[number], o: { id: string; status: string }) => (a.id === 'prontas' ? prontasMap.has(o.id) && o.status !== 'cancelada' : a.ok(o.status));
+  const contagem = useMemo(() => { const m: Record<string, number> = {}; for (const a of ABAS) m[a.id] = (q.data ?? []).filter((o) => okAba(a, o)).length; return m; }, [q.data, prontasMap]);
   const abaAtual = ABAS.find((a) => a.id === aba) ?? ABAS[0]!; const usaAbas = modoVis === 'cartoes' || (modoVis === 'lista' && !grupo);
   type FA = { resp: string | null; fin: string | null; cliente: string; equip: string; pend: string | null };
   const FA0: FA = { resp: null, fin: null, cliente: '', equip: '', pend: null };
@@ -76,7 +83,7 @@ export default function PainelOs() {
   const sair = () => { setSelecionando(false); setSel(new Set()); };
   const itensVis = useMemo(() => {
     const n2 = (v: unknown) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-    const l = (nrOn ? itens.filter((o) => { const c = classeNr.get(o.id); return !!c && noSub(c, sub); }).map((o) => ({ ...o, nr: classeNr.get(o.id) })) : usaAbas ? itens.filter((o) => abaAtual.ok(o.status)) : itens).filter((o: any) => (!fa.resp || o.tecnico_id === fa.resp) && (!fa.fin || o.status_fin === fa.fin) && (!fa.cliente.trim() || n2(o.clientes?.nome).includes(n2(fa.cliente.trim()))) && (!fa.equip.trim() || n2(o.equipamentos?.nome).includes(n2(fa.equip.trim()))) && (!fa.pend || (fa.pend === 'atrasada' ? atrasada(o.previsto_em, o.status) : fa.pend === 'hora' ? !!o.iniciado_em && !o.encerrado_em && !o.pausado_em && o.status !== 'concluida' && o.status !== 'cancelada' : fa.pend === 'sem_resp' ? !o.tecnico_id : true))); const PR: Record<string, number> = { urgente: 0, alta: 1, normal: 2, baixa: 3 };
+    const l = (nrOn ? itens.filter((o) => { const c = classeNr.get(o.id); return !!c && noSub(c, sub); }).map((o) => ({ ...o, nr: classeNr.get(o.id) })) : usaAbas ? itens.filter((o) => okAba(abaAtual, o)) : itens).filter((o: any) => (!fa.resp || o.tecnico_id === fa.resp) && (!fa.fin || o.status_fin === fa.fin) && (!fa.cliente.trim() || n2(o.clientes?.nome).includes(n2(fa.cliente.trim()))) && (!fa.equip.trim() || n2(o.equipamentos?.nome).includes(n2(fa.equip.trim()))) && (!fa.pend || (fa.pend === 'atrasada' ? atrasada(o.previsto_em, o.status) : fa.pend === 'hora' ? !!o.iniciado_em && !o.encerrado_em && !o.pausado_em && o.status !== 'concluida' && o.status !== 'cancelada' : fa.pend === 'sem_resp' ? !o.tecnico_id : true))); const PR: Record<string, number> = { urgente: 0, alta: 1, normal: 2, baixa: 3 };
     const ts = (v?: string | null) => (v ? new Date(v).getTime() : Infinity);
     const cmp: Record<string, (a: any, b: any) => number> = {
       recentes: (a, b) => b.numero - a.numero, antigas: (a, b) => a.numero - b.numero,
@@ -91,7 +98,23 @@ export default function PainelOs() {
   const temFiltro = !!(f.busca || f.prioridade || f.modalidade || f.tipo || f.atrasadas || f.minhas || f.periodo !== 'tudo' || nFa);
   const set = (p: Partial<FiltrosKanban>) => setF((x) => ({ ...x, ...p }));
   const porDia = useMemo(() => { const m = new Map<string, typeof itens>(); for (const o of itens.filter((x) => x.previsto_em && x.status !== 'cancelada')) { const d = new Date(o.previsto_em!).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }); m.set(d, [...(m.get(d) ?? []), o]); } return [...m.entries()]; }, [itens]);
-  const Linha = ({ o }: { o: (typeof itens)[number] }) => <CartaoOs selecao={{ ativo: selecionando, marcado: sel.has(o.id), alternar: () => alternar(o.id), iniciar: () => { setSelecionando(true); setSel(new Set([o.id])); } } as Selecao} o={o} tecnico={o.tecnico_id === session?.user?.id ? 'Você' : nomeEq(o.tecnico_id)} atrasada={atrasada(o.previsto_em, o.status)} onPress={() => router.push(`/os/${o.id}`)} />;
+  const dpQ = useDadosProntas(abaAtual.id === 'prontas' ? itensVis.map((x: any) => x.id) : []);
+  const Linha = ({ o }: { o: (typeof itens)[number] }) => {
+    const card = <CartaoOs selecao={{ ativo: selecionando, marcado: sel.has(o.id), alternar: () => alternar(o.id), iniciar: () => { setSelecionando(true); setSel(new Set([o.id])); } } as Selecao} o={o} tecnico={o.tecnico_id === session?.user?.id ? 'Você' : nomeEq(o.tecnico_id)} atrasada={atrasada(o.previsto_em, o.status)} onPress={() => router.push(`/os/${o.id}`)} />;
+    if (abaAtual.id !== 'prontas') return card;
+    const desde = prontasMap.get(o.id); const d = dpQ.data?.get(o.id); const dias = desde ? Math.max(0, Math.floor((Date.now() - new Date(desde).getTime()) / 86400000)) : 0; const pend = podeFin ? !!classeNr.get(o.id) : null;
+    return (<View style={{ gap: 6 }} testID={`pronta-${o.numero}`}>{card}
+      <View style={{ paddingHorizontal: 12, gap: 4, borderLeftWidth: 3, borderLeftColor: '#16A34A', marginLeft: 4 }}>
+        <Text style={{ color: t.fg, fontWeight: '700' }}>{[d?.equip, d?.marcaModelo].filter(Boolean).join(' · ') || 'Equipamento'}</Text>
+        <Text style={{ color: t.muted, fontSize: 13 }}>Técnico: {o.tecnico_id === session?.user?.id ? 'Você' : nomeEq(o.tecnico_id) || '-'}{d?.concluido ? ` · Concluído em ${new Date(d.concluido).toLocaleDateString('pt-BR')}` : ''}</Text>
+        <Text style={{ color: t.muted, fontSize: 13 }}>{dias === 0 ? 'Pronta hoje' : `Aguardando retirada há ${dias} dia${dias > 1 ? 's' : ''}`}{podeFin && d ? ` · Total ${formatBRL(d.total)}` : ''}{pend == null ? '' : pend ? ' · Pagamento pendente' : ' · Pagamento em dia'}</Text>
+        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+          <Pressable accessibilityRole="button" onPress={() => router.push(`/os/${o.id}`)} style={{ paddingVertical: 8 }}><Text style={{ color: t.primary, fontWeight: '800' }}>Detalhes</Text></Pressable>
+          {d?.whatsapp ? <Pressable accessibilityRole="button" onPress={() => Linking.openURL(whatsappLink(d.whatsapp ?? '', `Olá! Seu equipamento da O.S. #${o.numero} está pronto para retirada.`))} style={{ paddingVertical: 8 }}><Text style={{ color: t.primary, fontWeight: '800' }}>Contatar cliente</Text></Pressable> : null}
+          <Pressable accessibilityRole="button" testID={`registrar-retirada-${o.numero}`} onPress={() => router.push(`/os/${o.id}`)} style={{ paddingVertical: 8 }}><Text style={{ color: t.fg, fontWeight: '800' }}>Registrar retirada ›</Text></Pressable>
+        </View></View></View>);
+  };
+
   const LinhaCompacta = ({ o }: { o: (typeof itens)[number] }) => { const c = corStatus(o.status); return (
     <Pressable testID={`os-linha-${o.numero}`} accessibilityRole="button" accessibilityLabel={`Abrir O.S. ${o.numero}`} onPress={() => router.push(`/os/${o.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border, paddingHorizontal: 12, paddingVertical: 10 }}>
       <View style={{ flex: 1, gap: 2 }}>
@@ -181,7 +204,7 @@ export default function PainelOs() {
           <Text style={{ color: ativo ? t.onPrimary : t.fg, fontWeight: '700', fontSize: 14 }}>{r}</Text>
           <View style={{ minWidth: 24, paddingHorizontal: 6, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: ativo ? 'rgba(255,255,255,0.25)' : t.border }}><Text style={{ color: ativo ? t.onPrimary : t.fg, fontWeight: '800', fontSize: 12 }}>{cntNr[id]}</Text></View>
         </Pressable>); })}</ScrollView> : null}
-      {usaAbas && !nrOn && q.data?.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} testID="os-abas">{ABAS.map((a) => { const ativo = a.id === abaAtual.id; return (
+      {usaAbas && !nrOn && q.data?.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} testID="os-abas">{ABAS.filter((a) => a.id !== 'prontas' || temInterna).map((a) => { const ativo = a.id === abaAtual.id; return (
         <Pressable key={a.id} testID={`aba-${a.id}`} accessibilityRole="tab" accessibilityState={{ selected: ativo }} accessibilityLabel={`${a.rotulo}, ${contagem[a.id]}`} onPress={() => setAba(a.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 14, borderRadius: 999, backgroundColor: ativo ? t.primary : t.card, borderWidth: 1, borderColor: ativo ? t.primary : t.border }}>
           <Text style={{ color: ativo ? t.onPrimary : t.fg, fontWeight: '700', fontSize: 14 }}>{a.rotulo}</Text>
           <View style={{ minWidth: 24, paddingHorizontal: 6, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: ativo ? 'rgba(255,255,255,0.25)' : t.border }}><Text style={{ color: ativo ? t.onPrimary : t.fg, fontWeight: '800', fontSize: 12 }}>{contagem[a.id]}</Text></View>

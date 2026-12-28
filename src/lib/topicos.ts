@@ -34,10 +34,10 @@ export function topicosDisponiveis(c: CtxTopicos): Topico[] {
   if (usaHoras(c)) l.push({ ...T.horas, rotulo: 'Mão de obra', icone: 'hammer-outline' });
   // Hora e KM: a mão de obra vem dos apontamentos, sem lançamento manual de serviços (a aba só aparece se já houver serviço lançado).
   const horaKm = !interna && c.modalidade === 'hora_corrida';
-  // Assistência interna: diagnóstico → orçamento → execução (mão de obra e peças).
-  if (interna) { l.push(T.diagnostico, T.orcamento); }
+  // Assistência interna: diagnóstico → mão de obra → peças → orçamento (usa o que foi preenchido antes) → fotos.
+  if (interna) l.push(T.diagnostico);
   if (!horaKm || c.temServicos) l.push(interna ? { ...T.servicos, rotulo: 'Mão de obra' } : T.servicos);
-  l.push(T.pecas); if (!interna) l.push(T.diagnostico);
+  l.push(T.pecas); if (interna) l.push(T.orcamento); else l.push(T.diagnostico);
   if (kmSep) l.push(T.km_fim); else if (kmTotal) l.push(T.km);
   l.push(T.fotos);
   if (!interna) l.push(T.despesas);

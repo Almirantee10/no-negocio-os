@@ -141,8 +141,17 @@ Deno.serve(async (req) => {
       }
     }
     const assin: any[] = []; const sc = await svgTxt(empresaId, o.assinatura_cliente_path); const st = await svgTxt(empresaId, o.assinatura_tecnico_path);
-    if (sc) assin.push({ svg: sc, titulo: `Cliente: ${o.clientes?.nome ?? ''}`, quando: dh(o.assinatura_cliente_em) });
-    if (st) assin.push({ svg: st, titulo: `Técnico: ${tecnicoNome ?? ''}`, quando: dh(o.assinatura_tecnico_em) });
+    if (o.tipo_negocio === 'interna') {
+      // Assistencia interna: somente dois blocos (responsavel pela retirada e tecnico). Na previa os blocos aparecem em branco ate serem coletados.
+      const cpfF = (d?: string | null) => { const n = String(d ?? '').replace(/\D/g, ''); return n.length === 11 ? n.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : null; };
+      const nomeResp = (o.assinatura_cliente_nome ?? '').trim(); const cpfResp = cpfF(o.assinatura_cliente_doc);
+      let nomeTec = tecnicoNome; if (o.assinatura_tecnico_por) { const { data: tp } = await admin.from('membros').select('nome').eq('empresa_id', o.empresa_id).eq('user_id', o.assinatura_tecnico_por).maybeSingle(); if (tp?.nome) nomeTec = tp.nome; }
+      assin.push({ svg: sc, titulo: `Respons\u00e1vel pela retirada${nomeResp ? `: ${nomeResp}` : ''}`, sub: cpfResp ? `CPF: ${cpfResp}` : null, quando: sc ? dh(o.assinatura_cliente_em) : null });
+      assin.push({ svg: st, titulo: `T\u00e9cnico respons\u00e1vel${nomeTec ? `: ${nomeTec}` : ''}`, quando: st ? dh(o.assinatura_tecnico_em) : null });
+    } else {
+      if (sc) assin.push({ svg: sc, titulo: `Cliente: ${o.clientes?.nome ?? ''}`, quando: dh(o.assinatura_cliente_em) });
+      if (st) assin.push({ svg: st, titulo: `T\u00e9cnico: ${tecnicoNome ?? ''}`, quando: dh(o.assinatura_tecnico_em) });
+    }
     if (assin.length) doc.assinaturas(assin);
     previaId = o.id;
     rod = { emp, pag, total: t.total, cond: o.condicoes_pagamento, txid: `OS${o.numero}` };
@@ -193,12 +202,14 @@ Deno.serve(async (req) => {
     doc.bloco('Acessórios recebidos', acs.length ? acs.join(', ') : 'Nenhum informado');
     if (r.bloqueio_tela) doc.bloco('Bloqueio de tela/senha', `Sim${r.obs_bloqueio ? ` - ${r.obs_bloqueio}` : ''} (a senha não é registrada)`);
     const tabelaChk = (itens: any[]) => doc.tabela([{ t: 'Item verificado', w: 40 }, { t: 'Condição', w: 20 }, { t: 'Observações', w: 40 }], itens.map((it) => { const c = COR_RECEB[it.estado] ?? [String(it.estado), CINZA]; return [it.item, { t: c[0], dot: c[1] }, it.obs || '-'] as Celula[]; }));
-    doc.secao('Checklist de recebimento', 90); tabelaChk((r.itens ?? []) as any[]);
+    // Item legado 'Registro fotografico' (substituido pelos campos de fotos): omitido nos documentos ainda nao assinados; recebimentos assinados ficam como emitidos.
+    const semFoto = (l: any[]) => (r.assinatura_path ? l : l.filter((it: any) => it.item !== 'Registro fotogr\u00e1fico'));
+    doc.secao('Checklist de recebimento', 90); tabelaChk(semFoto((r.itens ?? []) as any[]));
     if (r.estado_geral) doc.bloco('Estado geral', r.estado_geral);
     const { data: extras } = await user.from('os_equipamentos_extra').select('ordem,tipo_equipamento,marca,modelo,acessorios_itens,itens,estado_geral').eq('os_id', o.id).order('ordem');
     for (const x of (extras ?? []) as any[]) {
       doc.secao(`Equipamento ${x.ordem + 1}: ${x.tipo_equipamento}${x.marca ? ` - ${x.marca}` : ''}${x.modelo ? ` ${x.modelo}` : ''}`, 90);
-      const a2 = ((x.acessorios_itens ?? []) as any[]).map((a) => `${a.nome}${a.qtd > 1 ? ` (x${a.qtd})` : ''}`).join(', '); doc.bloco('Acessórios recebidos', a2 || 'Nenhum informado'); tabelaChk((x.itens ?? []) as any[]); if (x.estado_geral) doc.bloco('Estado geral', x.estado_geral);
+      const a2 = ((x.acessorios_itens ?? []) as any[]).map((a) => `${a.nome}${a.qtd > 1 ? ` (x${a.qtd})` : ''}`).join(', '); doc.bloco('Acessórios recebidos', a2 || 'Nenhum informado'); tabelaChk(semFoto((x.itens ?? []) as any[])); if (x.estado_geral) doc.bloco('Estado geral', x.estado_geral);
     }
     const { data: midias } = await user.from('os_midias').select('path,fase,tipo,legenda,criado_em').eq('os_id', o.id).eq('tipo', 'foto').eq('fase', 'antes').order('criado_em');
     if (midias?.length) await doc.fotos('Fotos de antes (recebimento)', await fotosDe(doc, empresaId, midias, 'Antes'));

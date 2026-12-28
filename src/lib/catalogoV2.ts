@@ -10,8 +10,8 @@ type Serv = { nome: string; atend: Lista; tipos: Lista };
 type Acess = { nome: string; tipos?: Lista };
 export type CategoriaV2 = { nome: string; tipos: Lista; marcas: Marca[]; atendimentos: Atend[]; servicos: Serv[]; acessorios: Acess[]; checklists: Record<string, Chk> };
 
-const FOTO = 'Registro fotográfico';
-const ch = (entrada: Lista, diagnostico: Lista, reparo: Lista, qualidade: Lista, entrega: Lista): Chk => ({ entrada: [...entrada, FOTO], diagnostico, reparo, qualidade, entrega });
+// O item 'Registro fotográfico' foi removido dos checklists: as fotos têm campos próprios (antes/durante/depois).
+const ch = (entrada: Lista, diagnostico: Lista, reparo: Lista, qualidade: Lista, entrega: Lista): Chk => ({ entrada: [...entrada], diagnostico, reparo, qualidade, entrega });
 const por = (tipos: Lista, c: Chk): Record<string, Chk> => Object.fromEntries(tipos.map((t) => [t, c]));
 const D_FIM = ['Orçamento necessário definido'];
 const E_FIM = ['Acessórios devolvidos conferidos', 'Cliente orientado sobre o serviço', 'Documento de entrega assinado'];
