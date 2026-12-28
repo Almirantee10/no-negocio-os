@@ -19,6 +19,7 @@ export default function Reembolsos() {
   return (
     <Pagina titulo="Cancelamentos e reembolsos" sub="Garantia de 7 dias. O reembolso só é marcado como concluído quando o Asaas confirma.">
       <Estado carregando={q.isLoading} erro={q.error} onTentar={() => q.refetch()}>
+        {(k?.aguardando_autorizacao ?? 0) > 0 ? <Painel titulo="Atenção: aguardando autorização no Asaas"><Text style={{ fontSize: 14 }}>{k.aguardando_autorizacao} reembolso(s) por Pix estão parados há mais de 10 minutos. O Asaas costuma exigir autorização manual para devolver um Pix: abra o painel do Asaas, procure o aviso "Criação de reembolso de crédito Pix", toque em "Enviar código" e confirme. O status aqui muda sozinho quando o Asaas concluir.</Text></Painel> : null}
         {msg ? <Text style={{ fontWeight: '700' }}>{msg}</Text> : null}
         <GradeAuto min={160}>
           <Kpi rotulo="Solicitações recebidas" valor={String(k?.recebidas ?? 0)} />
@@ -38,7 +39,7 @@ export default function Reembolsos() {
           { id: 'valor', titulo: 'Valor pago', largura: 100, render: (r: any) => formatBRL(Number(r.valor ?? 0)), valor: (r: any) => Number(r.valor ?? 0) },
           { id: 'forma', titulo: 'Forma', largura: 90, render: (r: any) => (r.forma === 'PIX' ? 'Pix' : 'Cartão'), valor: (r: any) => r.forma ?? '' },
           { id: 'tipo', titulo: 'Tipo', largura: 120, render: (r: any) => (r.tipo === 'reembolso_garantia' ? 'Garantia 7 dias' : 'Cancelamento'), valor: (r: any) => r.tipo },
-          { id: 'status', titulo: 'Status', largura: 190, render: (r: any) => <Selo texto={ROTULO_REEMBOLSO[r.status] ?? r.status} tom={TOM[r.status] ?? 'neutro'} />, valor: (r: any) => r.status },
+          { id: 'status', titulo: 'Status', largura: 230, render: (r: any) => <Selo texto={r.aguardando_autorizacao ? 'Aguardando autorização no Asaas' : (ROTULO_REEMBOLSO[r.status] ?? r.status)} tom={r.aguardando_autorizacao ? 'aviso' : (TOM[r.status] ?? 'neutro')} />, valor: (r: any) => r.status },
           { id: 'quando', titulo: 'Solicitado em', largura: 110, render: (r: any) => fData(r.solicitado_em), valor: (r: any) => r.solicitado_em },
           { id: 'asaas', titulo: 'Transação Asaas', largura: 150, render: (r: any) => r.asaas_payment_id ?? '—', valor: (r: any) => r.asaas_payment_id ?? '' },
           { id: 'hist', titulo: 'Histórico', largura: 320, render: (r: any) => (r.historico ?? []).map((h: any) => `${fData(h.em)}: ${h.texto}`).join(' · ') + (r.erro ? ` · Erro: ${r.erro}` : '') },

@@ -1,0 +1,3 @@
+-- Reembolso concluído (confirmado pelo Asaas) marca a contratação como "estornado"; admin_reembolsos passa a sinalizar
+-- reembolsos por Pix parados há mais de 10 min (aguardando autorização manual no Asaas). Aplicado no banco com o mesmo conteúdo.
+-- Gatilho: public.tg_reembolso_concluido() em public.reembolsos (after update of status).
