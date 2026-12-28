@@ -1,6 +1,6 @@
 'use client';
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useCallback, useEffect, useMemo, useState, type DragEvent, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { SUPABASE_KEY, SUPABASE_URL, crm, crmCentral } from '@/lib/crm';
 import { Agenda, Assinaturas, Clientes, Comercial, Config, Equipe, FichaCentral, Financeiro, Integracoes, Lancamentos, Marketing, Negociacoes, Produtos, Relatorios, Visao } from './Central';
 
@@ -17,7 +17,7 @@ const paraLocal = (v?: string | null) => { if (!v) return ''; const d = new Date
 
 async function auth(path: string, body: object) {
   const r = await fetch(`${SUPABASE_URL}/auth/v1/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY }, body: JSON.stringify(body) });
-  const j = await r.json(); if (!r.ok) throw new Error(j.error_description ?? j.msg ?? 'Falha no login');
+  const j = await r.json(); if (!r.ok) throw Object.assign(new Error(j.error_description ?? j.msg ?? 'Falha no login'), { code: j.error_code });
   return { access_token: j.access_token, refresh_token: j.refresh_token, exp: Date.now() + (j.expires_in - 60) * 1000 } as Sess;
 }
 
@@ -90,12 +90,30 @@ export function CrmApp() {
   </div>);
 }
 
+// Verificação anti-robô (Cloudflare Turnstile): o Supabase exige o token em todo login por senha. A chave do site é pública; a secreta fica só no painel do Supabase.
+const TURNSTILE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? '0x4AAAAAAHEkEJx-L0ZQenx9';
 function Login({ onOk }: { onOk: (s: Sess) => void }) {
   const [email, setEmail] = useState(''); const [senha, setSenha] = useState(''); const [erro, setErro] = useState(''); const [env, setEnv] = useState(false);
-  async function ir(e: FormEvent) { e.preventDefault(); setErro(''); setEnv(true); try { onOk(await auth('token?grant_type=password', { email: email.trim(), password: senha })); } catch { setErro('E-mail ou senha incorretos.'); } finally { setEnv(false); } }
+  const [token, setToken] = useState<string | null>(null); const caixa = useRef<HTMLDivElement>(null); const wid = useRef<string | null>(null);
+  useEffect(() => {
+    const w = window as any; let cancelado = false;
+    const montar = () => { if (cancelado || !caixa.current || !w.turnstile || wid.current) return; wid.current = w.turnstile.render(caixa.current, { sitekey: TURNSTILE_KEY, theme: 'dark', callback: (tk: string) => setToken(tk), 'expired-callback': () => setToken(null), 'error-callback': () => { setToken(null); setErro('Não foi possível carregar a verificação de segurança. Recarregue a página.'); } }); };
+    if (w.turnstile) montar();
+    else { let s = document.getElementById('cf-turnstile') as HTMLScriptElement | null; if (!s) { s = document.createElement('script'); s.id = 'cf-turnstile'; s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; s.async = true; document.head.appendChild(s); } s.addEventListener('load', montar); }
+    return () => { cancelado = true; try { if (wid.current) w.turnstile?.remove(wid.current); } catch { /* sem widget */ } wid.current = null; };
+  }, []);
+  async function ir(e: FormEvent) {
+    e.preventDefault(); setErro('');
+    if (!token) { setErro('Aguarde a verificação de segurança terminar (acima do botão) e tente de novo.'); return; }
+    setEnv(true);
+    try { onOk(await auth('token?grant_type=password', { email: email.trim(), password: senha, gotrue_meta_security: { captcha_token: token } })); }
+    catch (x: any) { setErro(x?.code === 'captcha_failed' ? 'Não foi possível confirmar que você não é um robô. Tente novamente.' : 'E-mail ou senha incorretos.'); setToken(null); try { (window as any).turnstile?.reset(wid.current); } catch { /* sem widget */ } }
+    finally { setEnv(false); }
+  }
   return (<div className="crm-login"><form className="crm-box" onSubmit={ir}><h1>Acesso restrito</h1><p className="mut">No Negócio CRM</p>
     <label>E-mail<input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
     <label>Senha<input type="password" autoComplete="current-password" value={senha} onChange={(e) => setSenha(e.target.value)} required /></label>
+    <div ref={caixa} style={{ minHeight: 65 }} />
     {erro && <p className="erro" role="alert">{erro}</p>}<button className="b1" disabled={env}>{env ? 'Entrando…' : 'Entrar'}</button><a className="mut" href="/">← Voltar ao site</a></form></div>);
 }
 
