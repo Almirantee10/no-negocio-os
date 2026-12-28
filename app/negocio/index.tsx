@@ -73,7 +73,7 @@ function Dados() {
 function Segmento() {
   const { empresa } = useSessao(); const qc = useQueryClient(); const m = useNegocioMut(); const [sel, setSel] = useState<TipoNegocio[]>(tiposDaEmpresa(empresa));
   const [erro, setErro] = useState<string | null>(null); const [ok, setOk] = useState<string | null>(null);
-  async function salvar() { setErro(null); setOk(null); const e = validaTipos(sel); if (e) return setErro(e); try { await m.salvarEmpresa.mutateAsync({ tipos_negocio: sel }); await provisionarCatalogo(empresa!.id, sel); await qc.invalidateQueries(); setOk('Segmento de atuação salvo. As O.S. já abertas mantêm o tipo em que foram criadas.'); } catch (x: any) { setErro(x.message); } }
+  async function salvar() { setErro(null); setOk(null); const e = validaTipos(sel); if (e) return setErro(e); try { await m.salvarEmpresa.mutateAsync({ tipos_negocio: sel }); const legado = sel.filter((x) => x !== 'urbano'); if (legado.length) await provisionarCatalogo(empresa!.id, legado); await qc.invalidateQueries(); setOk(`Segmento de atuação salvo. As O.S. já abertas mantêm o tipo em que foram criadas.${sel.includes('urbano') ? ' Para serviços urbanos, escolha suas categorias em Cadastros > Categoria principal.' : ''}`); } catch (x: any) { setErro(x.message); } }
   return (
     <View style={{ gap: 10 }}>
       <Texto muted>Escolha os tipos de atendimento que a sua empresa faz. Cada tipo tem os seus próprios campos e etapas.</Texto>

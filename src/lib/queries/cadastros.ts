@@ -5,10 +5,12 @@ import { useSessao } from './sessao';
 import type { CadItem } from '../cadastros';
 import { montarSemente } from '../catalogoPadrao';
 import { montarSementeV2, montarSementeV3 } from '../catalogoV2';
+import { montarSementeUrbano } from '../catalogoUrbano';
+import { tiposDaEmpresa } from '../tiposNegocio';
 import { TIPOS_EQUIPAMENTO } from '../recebimento';
 
 export type Tabela = 'categorias_equipamento' | 'tipos_equipamento' | 'acessorios' | 'marcas_equipamento' | 'modelos_equipamento';
-const COLS: Record<Tabela, string> = { categorias_equipamento: 'id,nome,ordem,ativo', tipos_equipamento: 'id,nome,ordem,ativo,categoria_id', acessorios: 'id,nome,ordem,ativo,tipos_ids,categoria_id', marcas_equipamento: 'id,nome,ordem,ativo,categoria_id,tipos_ids', modelos_equipamento: 'id,nome,ordem,ativo,marca_id' };
+const COLS: Record<Tabela, string> = { categorias_equipamento: 'id,nome,ordem,ativo,segmento,icone,cor,descricao,personalizada', tipos_equipamento: 'id,nome,ordem,ativo,categoria_id', acessorios: 'id,nome,ordem,ativo,tipos_ids,categoria_id', marcas_equipamento: 'id,nome,ordem,ativo,categoria_id,tipos_ids', modelos_equipamento: 'id,nome,ordem,ativo,marca_id' };
 export function useCadastro(tabela: Tabela) {
   const { empresa } = useSessao();
   return useQuery({ queryKey: ['cad', tabela, empresa?.id], enabled: !!empresa, queryFn: async () => {
@@ -29,15 +31,17 @@ export function useSemearCadastros() {
   const { empresa, pode, recarregar } = useSessao() as any; const qc = useQueryClient(); const feito = React.useRef(false);
   React.useEffect(() => {
     if (!empresa || feito.current || !pode('config.editar')) return;
-    const v1 = !empresa.cadastros_semeados_em; const v2 = !empresa.cadastros_v2_em; const v3 = !empresa.cadastros_v3_em; if (!v1 && !v2 && !v3) return; feito.current = true;
+    const v1 = !empresa.cadastros_semeados_em; const v2 = !empresa.cadastros_v2_em; const v3 = !empresa.cadastros_v3_em; const vu = tiposDaEmpresa(empresa).includes('urbano') && !empresa.cadastros_urbano_em; if (!v1 && !v2 && !v3 && !vu) return; feito.current = true;
     (async () => {
       if (v1) { const r = await supabase.rpc('cadastros_semear', { p_empresa: empresa.id, p_dados: montarSemente() }); if (r.error) { feito.current = false; return; } }
       // catálogo das 3 categorias principais, já vinculado (uma única vez; empresas novas começam só com elas ativas)
       if (v2) { const r2 = await supabase.rpc('cadastros_semear_v2', { p_empresa: empresa.id, p_dados: montarSementeV2(), p_nova: v1 }); if (r2.error) { feito.current = false; return; } }
       else { const r3 = await supabase.rpc('cadastros_semear_v3', { p_empresa: empresa.id, p_dados: montarSementeV3(), p_nova: false }); if (r3.error) { feito.current = false; return; } }
+      // categorias do segmento urbano (empresas já existentes começam com todas desativadas até escolherem; as novas escolhem no cadastro)
+      if (vu) { const ru = await supabase.rpc('cadastros_semear_urbano', { p_empresa: empresa.id, p_dados: montarSementeUrbano(), p_ativas: [] }); if (ru.error) { feito.current = false; return; } }
       await recarregar(); void qc.invalidateQueries({ queryKey: ['cad'] }); void qc.invalidateQueries({ queryKey: ['checklist-modelos'] }); void qc.invalidateQueries({ queryKey: ['tipos-cat'] }); void qc.invalidateQueries({ queryKey: ['estrutura-cat'] });
     })();
-  }, [empresa?.id, empresa?.cadastros_semeados_em, empresa?.cadastros_v2_em, empresa?.cadastros_v3_em]);
+  }, [empresa?.id, empresa?.cadastros_semeados_em, empresa?.cadastros_v2_em, empresa?.cadastros_v3_em, empresa?.cadastros_urbano_em, (empresa as any)?.tipos_negocio?.join(',')]);
 }
 // Tipos ativos (de categorias ativas) na ordem cadastrada. Empresa sem cadastro algum usa a lista antiga até ser semeada.
 export function useTiposAtivos() {

@@ -357,13 +357,13 @@ export function FluxoAtendimento(p: Props) {
       </>;
       case 'servicos': return <>
         {usaH && cobrarHora ? <Texto muted>A mão de obra das horas trabalhadas é lançada automaticamente e não aparece aqui, para não duplicar.</Texto> : null}
-        <SeletorItens itens={itens} onChange={setItens} grupo="servicos" salvar={p.salvarAgora} />
+        <SeletorItens itens={itens} onChange={setItens} grupo="servicos" salvar={p.salvarAgora} categoriaId={os.categoria_equipamento_id} />
         <Campo rotulo="Serviços adicionais identificados" value={campos.servicos_adicionais} onChangeText={(v) => editar({ servicos_adicionais: v })} multiline />
         <Cartao><Texto muted>Subtotal de serviços {formatBRL(sub(['servico'], true))}</Texto></Cartao>
         <CampoFotos osId={os.id} midias={midias} editavel={editavelOs} momento="outro" titulo="Fotos durante o serviço" />
       </>;
       case 'pecas': return <>
-        <SeletorItens itens={itens} onChange={setItens} grupo="pecas" salvar={p.salvarAgora} />
+        <SeletorItens itens={itens} onChange={setItens} grupo="pecas" salvar={p.salvarAgora} categoriaId={os.categoria_equipamento_id} />
         <Cartao><Texto muted>Subtotal de peças {formatBRL(sub(['peca', 'material']))}</Texto></Cartao>
       </>;
       case 'diagnostico': return <>
@@ -383,7 +383,7 @@ export function FluxoAtendimento(p: Props) {
         {entrada.fotos_obrigatorias ? <Texto muted>Fotos antes e depois são obrigatórias nesta empresa.</Texto> : null}
         <AbaFotosOs osId={os.id} midias={midias} deslocamentos={data.deslocamentos} editavel={editavelOs} />
       </>;
-      case 'despesas': return <><SeletorItens itens={itens} onChange={setItens} grupo="despesas" salvar={p.salvarAgora} /><Cartao><Texto muted>Despesas adicionais {formatBRL(sub(['despesa']))}</Texto></Cartao></>;
+      case 'despesas': return <><SeletorItens itens={itens} onChange={setItens} grupo="despesas" salvar={p.salvarAgora} categoriaId={os.categoria_equipamento_id} /><Cartao><Texto muted>Despesas adicionais {formatBRL(sub(['despesa']))}</Texto></Cartao></>;
       case 'pagamento': return <EtapaPagamento total={adjR.total} valor={condPag} onChange={mudarPag} onPrevia={() => void verPrevia()} carregandoPrevia={previa} erroPrevia={erroPrevia} />;
       case 'financeiro': return <>
         {interna && os.status !== 'cancelada' ? <CampoFotos osId={os.id} midias={midias} editavel={editavelOs} momento="depois" titulo="Fotos de depois" /> : null}

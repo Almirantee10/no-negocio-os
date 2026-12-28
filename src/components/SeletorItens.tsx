@@ -1,8 +1,8 @@
 import { useSessao } from '../lib/queries/sessao';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useMemo } from 'react';
 import { LayoutAnimation, Platform, Pressable, ScrollView, Text, UIManager, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useCatalogo, type Produto } from '../lib/queries/catalogo';
+import { useCatalogo, filtrarPorCategoria, type Produto } from '../lib/queries/catalogo';
 import { formatBRL, parseBRL, type Item } from '../lib/money';
 import { ehLinhaAuto } from '../lib/fluxo';
 import { useTheme } from '../lib/useTheme';
@@ -18,7 +18,7 @@ const AUTO = (i: Item) => ehLinhaAuto(i.descricao); // mão de obra e km automá
 
 // Lista de itens reutilizável (orçamento, O.S., serviços adicionais, peças/materiais, despesas): filtros por categoria,
 // cartões recolhíveis, adição já na categoria certa, subtotal da categoria e total geral sempre sobre todos os itens.
-export function SeletorItens({ itens, onChange, grupo, desconto, salvar }: { itens: Item[]; onChange: (i: Item[]) => void; grupo?: GrupoItens; desconto?: number; salvar?: () => Promise<void> }) {
+export function SeletorItens({ itens, onChange, grupo, desconto, salvar, categoriaId }: { itens: Item[]; onChange: (i: Item[]) => void; grupo?: GrupoItens; desconto?: number; salvar?: () => Promise<void>; categoriaId?: string | null }) {
   const t = useTheme(); const { pode } = useSessao(); const podePreco = pode('preco.alterar');
   const tipos = grupo ? GRUPO_TIPOS[grupo] : ORDEM_TIPOS; const elegivel = (i: Item) => !grupo || (tipos.includes(i.tipo) && !AUTO(i));
   const [filtro, setFiltro] = useState<Filtro>('todos'); const [abertos, setAbertos] = useState<number[]>([]); const [escolhendo, setEscolhendo] = useState<null | 'avulso' | 'catalogo'>(null);
@@ -26,7 +26,7 @@ export function SeletorItens({ itens, onChange, grupo, desconto, salvar }: { ite
   const [excluir, setExcluir] = useState<number | null>(null); const [reclass, setReclass] = useState<number | null>(null); const [novo, setNovo] = useState<number | null>(null);
   const [toast, setToast] = useState<string | null>(null); const [novos, setNovos] = useState<number[]>([]); const [errosAceite, setErrosAceite] = useState<Record<number, string>>({}); const [aceitando, setAceitando] = useState<number | null>(null);
   const trava = useRef(false); const refs = useRef<Record<number, any>>({});
-  const { data: cat } = useCatalogo(busca);
+  const { data: cat0 } = useCatalogo(busca); const cat = useMemo(() => (cat0 ? filtrarPorCategoria(cat0, categoriaId) : cat0), [cat0, categoriaId]);
   const cont = contagens(itens, tipos, elegivel); const idx = indicesDoFiltro(itens, filtro, elegivel); const tot = totais(itens, filtro, desconto ?? 0, elegivel);
   const filtroAtivo: Filtro = filtro !== 'todos' && !tipos.includes(filtro as Tipo) ? 'todos' : filtro;
   useEffect(() => { if (novo != null && Platform.OS === 'web') { const el = refs.current[novo]; try { el?.scrollIntoView?.({ behavior: 'smooth', block: 'center' }); } catch { /* sem rolagem */ } } }, [novo]);

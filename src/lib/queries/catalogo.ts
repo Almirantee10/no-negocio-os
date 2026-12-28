@@ -3,8 +3,9 @@ import { supabase } from '../supabase';
 import { uuid } from '../uuid';
 import { useSessao } from './sessao';
 import type { ProdutoImport } from '../catalogo';
+export { filtrarPorCategoria } from '../categoriasSeg';
 
-export type Produto = { id: string; codigo: string | null; descricao: string; tipo: 'produto' | 'servico'; categoria: string | null; unidade: string; custo: number; venda: number; fornecedor: string | null; estoque_atual: number; estoque_minimo: number };
+export type Produto = { id: string; codigo: string | null; descricao: string; tipo: 'produto' | 'servico'; categoria: string | null; unidade: string; custo: number; venda: number; fornecedor: string | null; estoque_atual: number; estoque_minimo: number; categorias_ids?: string[] };
 
 export function useCatalogo(busca: string) {
   const { empresa } = useSessao();

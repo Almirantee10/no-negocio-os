@@ -11,6 +11,8 @@ import { segmentoInicial } from '../../src/lib/solucoes';
 import { categoriasSugeridas } from '../../src/lib/sugestoes';
 import { provisionarCatalogo } from '../../src/lib/queries/catalogoServicos';
 import { validaTipos, type TipoNegocio } from '../../src/lib/tiposNegocio';
+import { SeletorCategoriasUrbanas } from '../../src/components/SeletorCategoriasUrbanas';
+import { montarSementeUrbano } from '../../src/lib/catalogoUrbano';
 import { Botao, Campo, Chip, Erro, Texto, Tela, Titulo } from '../../src/components/ui';
 
 export default function Onboarding() {
@@ -19,7 +21,8 @@ export default function Onboarding() {
   useEffect(() => { if (pendente && empresa) setF((x) => ({ ...x, responsavel: x.responsavel || empresa.responsavel || '', doc: x.doc || (empresa as any).doc || '', email: x.email || (empresa as any).email || session?.user.email || '' })); }, [pendente, empresa, session]);
   const [tipos, setTipos] = useState<TipoNegocio[]>(inicial ? [inicial] : []);
   const [fora, setFora] = useState<string[]>([]); // categorias sugeridas que o cliente desmarcou
-  const sugeridas = categoriasSugeridas(tipos); const escolhidas = sugeridas.filter((c) => !fora.includes(c));
+  const [urb, setUrb] = useState<string[]>([]); const [erroUrb, setErroUrb] = useState<string | null>(null); const urbano = tipos.includes('urbano'); const tiposLegado = tipos.filter((x) => x !== 'urbano');
+  const sugeridas = categoriasSugeridas(tiposLegado); const escolhidas = sugeridas.filter((c) => !fora.includes(c));
   const [contatos, setContatos] = useState<ContatoExtra[]>([]);
   const [erros, setErros] = useState<Record<string, string>>({}); const [erro, setErro] = useState<string | null>(null); const [carregando, setCarregando] = useState(false);
   const set = (k: string) => (v: string) => setF((o) => ({ ...o, [k]: v }));
@@ -27,6 +30,7 @@ export default function Onboarding() {
   async function salvar() {
     setErro(null);
     const et = validaTipos(tipos); if (et) { setErro(et); return; }
+    setErroUrb(null); if (urbano && !urb.length) { setErroUrb('Escolha pelo menos uma categoria de serviço.'); setErro('Quais serviços sua empresa oferece? Escolha pelo menos uma categoria.'); return; }
     const r = empresaSchema.safeParse({ ...f, contatos });
     if (!r.success) { const e: Record<string, string> = {}; for (const i of r.error.issues) e[i.path.join('.')] = i.message; setErros(e); return; }
     setErros({}); setCarregando(true);
@@ -36,7 +40,9 @@ export default function Onboarding() {
     if (r.data.contatos.length) await supabase.from('empresas').update({ contatos: r.data.contatos }).eq('id', id as string);
     const cats = categoriasPorSegmento(r.data.segmento).map((nome) => ({ empresa_id: id as string, nome }));
     await supabase.from('categorias_servico').upsert(cats, { onConflict: 'empresa_id,nome', ignoreDuplicates: true });
-    try { await provisionarCatalogo(id as string, tipos, escolhidas); } catch { /* o dono ajusta depois em Cadastros */ }
+    if (tiposLegado.length) { try { await provisionarCatalogo(id as string, tiposLegado, escolhidas); } catch { /* o dono ajusta depois em Cadastros */ } }
+    // categorias do segmento urbano escolhidas pelo cliente: já nascem ativas, com cadastros e vínculos prontos
+    if (urbano) { for (let k = 0; k < 2; k++) { const r = await supabase.rpc('cadastros_semear_urbano', { p_empresa: id as string, p_dados: montarSementeUrbano(), p_ativas: urb }); if (!r.error) break; } }
     await recarregar(); setCarregando(false);
   }
   return (
@@ -49,6 +55,12 @@ export default function Onboarding() {
       <Texto style={{ fontWeight: '800', fontSize: 18 }}>Qual é o seu tipo de negócio?</Texto>
       <Texto muted>{inicial ? 'Já deixamos marcado o que você escolheu no site. Pode alterar ou somar outros tipos.' : 'Escolha um ou mais.'} Você também pode mudar depois em Meu negócio.</Texto>
       <SeletorTipoNegocio valor={tipos} onChange={setTipos} />
+      {urbano ? <>
+        <Texto style={{ fontWeight: '800', fontSize: 18 }}>Quais serviços sua empresa oferece?</Texto>
+        <Texto muted>Escolha uma ou várias categorias. Já deixamos equipamentos, marcas, tipos de atendimento e serviços prontos para elas; você pode mudar depois em Cadastros.</Texto>
+        <SeletorCategoriasUrbanas valor={urb} onChange={(v) => { setUrb(v); setErroUrb(null); }} />
+        {erroUrb ? <Erro mensagem={erroUrb} /> : null}
+      </> : null}
       {sugeridas.length ? <>
         <Texto style={{ fontWeight: '800', fontSize: 18 }}>Quais categorias representam sua atividade?</Texto>
         <Texto muted>Já deixamos tipos de atendimento, categorias e serviços sugeridos. Desmarque o que não faz parte do seu trabalho; tudo pode ser editado depois.</Texto>

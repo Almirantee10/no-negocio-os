@@ -4,11 +4,14 @@ import { ROTULO_STATUS } from '../os';
 
 const dBR = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '');
 // Relatórios exportáveis (CSV para Excel). Toda leitura passa pela RLS: cada usuário exporta só o que pode ver.
-export async function csvOrdens(ini: string, fim: string): Promise<string> {
-  const { data, error } = await supabase.from('ordens_servico').select('numero,status,descricao,criado_em,finalizado_em,desconto,id,clientes(nome)').gte('criado_em', ini + 'T00:00:00-03:00').lte('criado_em', fim + 'T23:59:59-03:00').order('numero'); if (error) throw new Error('Não foi possível gerar o relatório.');
+// categoriaId: filtra pela categoria principal da O.S. (cada O.S. tem uma só categoria, então o consolidado não conta nada em dobro).
+export async function csvOrdens(ini: string, fim: string, categoriaId?: string | null): Promise<string> {
+  let q = supabase.from('ordens_servico').select('numero,status,descricao,criado_em,finalizado_em,desconto,id,clientes(nome),categorias_equipamento(nome)').gte('criado_em', ini + 'T00:00:00-03:00').lte('criado_em', fim + 'T23:59:59-03:00').order('numero');
+  if (categoriaId) q = q.eq('categoria_equipamento_id', categoriaId);
+  const { data, error } = await q; if (error) throw new Error('Não foi possível gerar o relatório.');
   const ids = (data ?? []).map((o: any) => o.id); const tot = new Map<string, number>();
   for (let i = 0; i < ids.length; i += 200) { const { data: t } = await supabase.from('os_totais').select('os_id,total').in('os_id', ids.slice(i, i + 200)); for (const x of t ?? []) tot.set(x.os_id, Number(x.total)); }
-  return paraCsv(['O.S.', 'Cliente', 'Situação', 'Descrição', 'Criada em', 'Finalizada em', 'Desconto', 'Total'], (data ?? []).map((o: any) => [o.numero, o.clientes?.nome, (ROTULO_STATUS as any)?.[o.status] ?? o.status, o.descricao, dBR(o.criado_em), dBR(o.finalizado_em), Number(o.desconto ?? 0), tot.get(o.id) ?? 0]));
+  return paraCsv(['O.S.', 'Cliente', 'Categoria', 'Situação', 'Descrição', 'Criada em', 'Finalizada em', 'Desconto', 'Total'], (data ?? []).map((o: any) => [o.numero, o.clientes?.nome, o.categorias_equipamento?.nome ?? '', (ROTULO_STATUS as any)?.[o.status] ?? o.status, o.descricao, dBR(o.criado_em), dBR(o.finalizado_em), Number(o.desconto ?? 0), tot.get(o.id) ?? 0]));
 }
 export async function csvRecebimentos(ini: string, fim: string): Promise<string> {
   const { data, error } = await supabase.from('pagamentos').select('valor,forma,pago_em,desconto,juros,estorno_de,parcelas(numero,contas_receber(descricao,clientes(nome)))').gte('pago_em', ini + 'T00:00:00-03:00').lte('pago_em', fim + 'T23:59:59-03:00').order('pago_em'); if (error) throw new Error('Não foi possível gerar o relatório.');

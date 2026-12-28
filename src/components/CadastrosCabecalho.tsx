@@ -4,12 +4,14 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCadastro, useSemearCadastros } from '../lib/queries/cadastros';
 import { Cabecalho, Chip, Texto } from './ui';
 import { Seletor } from './Seletor';
+import { useSessao } from '../lib/queries/sessao';
+import { catsVisiveis } from '../lib/categoriasSeg';
 
 const ABAS = [['categorias', 'Categoria principal'], ['equipamentos', 'Equipamentos'], ['marcas', 'Marcas e modelos'], ['tipos', 'Atendimentos'], ['servicos', 'Serviços'], ['acessorios', 'Acessórios'], ['checklists', 'Checklist']] as const;
 // Categoria escolhida fica na URL (?cat=) e acompanha o usuário entre as abas.
 export function useCategoriaSel() {
-  const { cat } = useLocalSearchParams<{ cat?: string }>(); const q = useCadastro('categorias_equipamento');
-  const ativas = (q.data ?? []).filter((c) => c.ativo); const sel = ativas.find((c) => c.id === cat) ?? ativas[0] ?? null;
+  const { cat } = useLocalSearchParams<{ cat?: string }>(); const q = useCadastro('categorias_equipamento'); const { empresa } = useSessao();
+  const ativas = catsVisiveis((q.data ?? []) as any[], empresa as any).filter((c: any) => c.ativo) as typeof q.data & any[]; const sel = ativas.find((c) => c.id === cat) ?? ativas[0] ?? null;
   return { categorias: ativas, catId: sel?.id ?? null, carregando: q.isLoading, setCat: (id: string | null) => router.setParams({ cat: id ?? undefined } as any) };
 }
 export function CadastrosCabecalho({ aba, semCategoria }: { aba: (typeof ABAS)[number][0]; semCategoria?: boolean }) {

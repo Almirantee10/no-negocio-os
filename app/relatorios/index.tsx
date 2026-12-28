@@ -7,11 +7,13 @@ import { PERIODOS, intervalo } from '../../src/lib/periodos';
 import { salvarTexto } from '../../src/lib/arquivo';
 import { csvClientes, csvOrdens, csvRecebimentos } from '../../src/lib/queries/relatorios';
 import { useSessao } from '../../src/lib/queries/sessao';
+import { useCadastro } from '../../src/lib/queries/cadastros';
+import { catsVisiveis, segDaCat } from '../../src/lib/categoriasSeg';
 import { Botao, Cabecalho, Cartao, Chip, Erro, Sucesso, Tela, Texto } from '../../src/components/ui';
 
 // Exportações para Excel (CSV). Cada usuário exporta apenas o que as permissões dele permitem ver.
 export default function Relatorios() {
-  const { pode } = useSessao(); const [per, setPer] = useState('mes'); const { ini, fim } = intervalo(per); const [ocupado, setOcupado] = useState<string | null>(null); const [ok, setOk] = useState<string | null>(null); const [erro, setErro] = useState<string | null>(null);
+  const { pode, empresa } = useSessao(); const catsQ = useCadastro('categorias_equipamento'); const [catRel, setCatRel] = useState<string | null>(null); const catsUrb = catsVisiveis((catsQ.data ?? []) as any[], empresa as any).filter((c: any) => segDaCat(c) === 'urbano'); const [per, setPer] = useState('mes'); const { ini, fim } = intervalo(per); const [ocupado, setOcupado] = useState<string | null>(null); const [ok, setOk] = useState<string | null>(null); const [erro, setErro] = useState<string | null>(null);
   if (!pode('relatorios.ver')) return <Tela><Cabecalho titulo="Relatórios" /><Erro mensagem="Você não tem permissão para ver relatórios." /></Tela>;
   async function gerar(id: string, nome: string, fn: () => Promise<string>) {
     setOk(null); setErro(null); setOcupado(id);
@@ -34,10 +36,11 @@ export default function Relatorios() {
       <Recolhivel titulo={`Filtros · ${PERIODOS.find((p) => p.id === per)?.rotulo ?? ''}`} testID="rel-filtros">
         <Texto muted>Período dos relatórios de O.S. e recebimentos:</Texto>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{PERIODOS.slice(0, 6).map((p) => <Chip key={p.id} rotulo={p.rotulo} ativo={per === p.id} onPress={() => setPer(p.id)} />)}</View>
+        {catsUrb.length ? <><Texto muted>Categoria principal (serviços urbanos):</Texto><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Chip rotulo="Todas" ativo={!catRel} onPress={() => setCatRel(null)} testID="rel-cat-todas" />{catsUrb.map((c: any) => <Chip key={c.id} rotulo={c.nome} ativo={catRel === c.id} onPress={() => setCatRel(c.id)} testID={`rel-cat-${c.nome}`} />)}</View></> : null}
       </Recolhivel>
       {ok ? <Sucesso mensagem={ok} /> : null}{erro ? <Erro mensagem={erro} /> : null}
       <Categoria id="operacional" icone="clipboard-outline" cor="#2563EB" titulo="Operacional" sub="Atendimentos e ordens de serviço">
-        <Exportar id="os" titulo="Exportar O.S. (CSV)" desc="Número, cliente, situação, datas, desconto e total." testID="rel-os" onPress={() => gerar('os', `ordens-de-servico-${ini}-a-${fim}.csv`, () => csvOrdens(ini, fim))} />
+        <Exportar id="os" titulo="Exportar O.S. (CSV)" desc="Número, cliente, situação, datas, desconto e total." testID="rel-os" onPress={() => gerar('os', `ordens-de-servico-${ini}-a-${fim}.csv`, () => csvOrdens(ini, fim, catRel))} />
       </Categoria>
       {pode('financeiro.ver') ? <Categoria id="financeiro" icone="stats-chart-outline" cor="#16A34A" titulo="Financeiro" sub="Receitas, despesas e resultados">
         <Exportar id="rec" titulo="Exportar recebimentos (CSV)" desc="Pagamentos e estornos do período, com forma, desconto e juros." testID="rel-rec" onPress={() => gerar('rec', `recebimentos-${ini}-a-${fim}.csv`, () => csvRecebimentos(ini, fim))} />

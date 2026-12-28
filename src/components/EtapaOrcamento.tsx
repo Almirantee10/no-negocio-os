@@ -32,7 +32,7 @@ export function RefOrcamentoAprovado({ osId }: { osId: string }) {
   return <Cartao testID="ref-orcamento-aprovado"><Texto style={{ fontWeight: '800' }}>Orçamento aprovado #{o.numero} · v{o.aprovado_versao ?? o.versao}</Texto><Texto muted>Valor aprovado: {formatBRL(Number(o.aprovado_valor ?? o.total))}{o.aprovado_em ? ` · em ${fmtData(o.aprovado_em)}` : ''}. Consulte na etapa Orçamento.</Texto></Cartao>;
 }
 
-type Os = { id: string; numero: number; cliente_id: string; clientes: { nome: string; whatsapp: string | null }; equipamentos?: { nome: string; marca: string | null; modelo: string | null } | null; orcamento_dispensado_em?: string | null; orcamento_dispensado_motivo?: string | null };
+type Os = { categoria_equipamento_id?: string | null; id: string; numero: number; cliente_id: string; clientes: { nome: string; whatsapp: string | null }; equipamentos?: { nome: string; marca: string | null; modelo: string | null } | null; orcamento_dispensado_em?: string | null; orcamento_dispensado_motivo?: string | null };
 
 // Etapa individual de Orçamento (assistência interna), logo após o diagnóstico. Usa o orçamento da própria O.S. (mesmo registro e mesmo PDF).
 export function EtapaOrcamento({ os, itens, setItens, desconto, editavel, empresaNome, salvarAgora, diagnostico, defeito }: {
@@ -104,9 +104,9 @@ export function EtapaOrcamento({ os, itens, setItens, desconto, editavel, empres
 
       {!dispensado || o ? <>
         <Texto style={{ fontWeight: '800' }}>Serviços previstos</Texto>
-        <SeletorItens itens={itens} onChange={travaItens ? () => {} : setItens} grupo="servicos" salvar={salvarAgora} />
+        <SeletorItens itens={itens} onChange={travaItens ? () => {} : setItens} grupo="servicos" salvar={salvarAgora} categoriaId={os.categoria_equipamento_id} />
         <Texto style={{ fontWeight: '800' }}>Peças e materiais previstos</Texto>
-        <SeletorItens itens={itens} onChange={travaItens ? () => {} : setItens} grupo="pecas" salvar={salvarAgora} />
+        <SeletorItens itens={itens} onChange={travaItens ? () => {} : setItens} grupo="pecas" salvar={salvarAgora} categoriaId={os.categoria_equipamento_id} />
         {cartao(<>
           <Texto>Subtotal: {formatBRL(totalItens(itens as any, 0))}</Texto>
           <Texto>Desconto: {formatBRL(desconto)}</Texto>

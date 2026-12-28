@@ -20,6 +20,7 @@ import { useModelos } from '../../src/lib/queries/recebimento';
 import { itensDoModelo } from '../../src/lib/recebimento';
 import { guardarPreRec } from '../../src/lib/preRecebimento';
 import { TIPOS_NEGOCIO, permiteHoraCorrida, tiposDaEmpresa } from '../../src/lib/tiposNegocio';
+import { segDaCat } from '../../src/lib/categoriasSeg';
 
 // Rascunho em memória: ao sair para cadastrar algo (ex.: novo serviço) e voltar, o que já foi preenchido não se perde.
 type Rasc = { cliente: { id: string; nome: string } | null; equip: string | null; end: string | null; tipo: string | null; cat: string | null; prio: string; modalidade: string; servicoId: string | null; tipoNeg: string | null; descricao: string; defeito: string };
@@ -74,32 +75,36 @@ export default function NovaOs() {
   useSemearCadastros(); const modChk = useModelos(); const [extras, setExtras] = useState<{ cat: string | null; tipo: string | null }[]>([]);
   const catsEq = useCadastro('categorias_equipamento'); const tiposEq = useCadastro('tipos_equipamento'); const marcasEq = useCadastro('marcas_equipamento'); const modelosEq = useCadastro('modelos_equipamento'); const acCad = useCadastro('acessorios'); const vinc = useVinculos(); const { tipos: tiposAtivos } = useTiposAtivos();
   const [eqCat, setEqCat] = useState<string | null>(null); const [eqTipo, setEqTipo] = useState<string | null>(null); const [eqMarca, setEqMarca] = useState<string | null>(null); const [eqModelo, setEqModelo] = useState<string | null>(null); const [eqAc, setEqAc] = useState<string[]>([]); const [eqConf, setEqConf] = useState<null | { cat?: string | null; tipo?: string | null }>(null);
-  const catsUnicas = (catsEq.data ?? []).filter((c) => c.ativo && (tiposEq.data ?? []).some((x) => x.ativo && x.categoria_id === c.id));
+  const catsUnicas = (catsEq.data ?? []).filter((c) => segDaCat(c) === 'interna' && c.ativo && (tiposEq.data ?? []).some((x) => x.ativo && x.categoria_id === c.id));
   const [orcVinc, setOrcVinc] = useState<string | null>(null);
   const livres = useQuery({ queryKey: ['orcs-livres', clienteAtual?.id], enabled: !!clienteAtual, queryFn: async () => {
     const { data, error } = await supabase.from('orcamentos').select('id,numero,status').eq('cliente_id', clienteAtual!.id).eq('tipo', 'inicial').is('os_id', null).in('status', ['rascunho', 'enviado', 'visualizado', 'aprovado']).order('numero', { ascending: false }); if (error) throw error; return data ?? []; } });
   const tiposEmp = tiposDaEmpresa(empresa as any); const [tipoNeg, setTipoNeg] = useState<string | null>(r0?.tipoNeg ?? null); const tipoNegocio = tipoNeg && tiposEmp.includes(tipoNeg as any) ? tipoNeg : tiposEmp[0];
   // Categoria principal vem do cadastro da empresa: se só há uma ativa, ela é fixa e não é perguntada.
-  const catUnica = tipoNegocio === 'interna' && catsUnicas.length === 1 ? catsUnicas[0].id : null;
+  // Serviços urbanos: categorias principais ativas da empresa (segmento urbano). Sem nenhuma ativa, usa o fluxo anterior até a empresa escolher.
+  const urbCats = (catsEq.data ?? []).filter((c) => segDaCat(c) === 'urbano' && c.ativo); const modoUrbano = tipoNegocio === 'urbano' && urbCats.length > 0;
+  const urbSemAtiva = tipoNegocio === 'urbano' && urbCats.length === 0 && (catsEq.data ?? []).some((c) => segDaCat(c) === 'urbano'); const comCat = tipoNegocio === 'interna' || modoUrbano;
+  const catUnica = tipoNegocio === 'interna' && catsUnicas.length === 1 ? catsUnicas[0].id : modoUrbano && urbCats.length === 1 ? urbCats[0].id : null;
   React.useEffect(() => { if (catUnica && eqCat !== catUnica) setEqCat(catUnica); }, [catUnica, eqCat]);
 
   // tipo -> categoria -> serviço, filtrados pelo tipo de negócio da O.S.; troca de tipo de negócio limpa o que deixou de valer
   const estrito = tipoNegocio === 'interna';
-  const tiposVis = (tc.data?.tipos ?? []).filter((x: any) => vale(x.segmentos, tipoNegocio) && (!estrito || (!!eqTipo && (x.tipos_equipamento_ids ?? []).includes(eqTipo) && (!eqCat || (x.categorias_ids ?? []).includes(eqCat)))));
+  const tiposVis = (tc.data?.tipos ?? []).filter((x: any) => vale(x.segmentos, tipoNegocio) && (modoUrbano ? (!!eqCat && (x.categorias_ids ?? []).includes(eqCat) && (!eqTipo || (x.tipos_equipamento_ids ?? []).includes(eqTipo))) : (!estrito || (!!eqTipo && (x.tipos_equipamento_ids ?? []).includes(eqTipo) && (!eqCat || (x.categorias_ids ?? []).includes(eqCat))))));
   const catsVis = (tc.data?.categorias ?? []).filter((x) => vale(x.segmentos, tipoNegocio));
-  const servVis = (tc.data?.servicos ?? []).filter((x: any) => vale(x.segmentos, tipoNegocio) && (estrito ? (!!eqTipo && !!tipo && (!eqCat || (x.categorias_ids ?? []).includes(eqCat)) && (x.tipos_equipamento_ids ?? []).includes(eqTipo) && (x.tipos_ids ?? []).includes(tipo)) : (!tipo || x.tipos_ids.length === 0 || x.tipos_ids.includes(tipo))));
+  const servVis = (tc.data?.servicos ?? []).filter((x: any) => vale(x.segmentos, tipoNegocio) && (modoUrbano ? (!!eqCat && !!tipo && (x.categorias_ids ?? []).includes(eqCat) && (!eqTipo || (x.tipos_equipamento_ids ?? []).includes(eqTipo)) && (x.tipos_ids ?? []).includes(tipo)) : estrito ? (!!eqTipo && !!tipo && (!eqCat || (x.categorias_ids ?? []).includes(eqCat)) && (x.tipos_equipamento_ids ?? []).includes(eqTipo) && (x.tipos_ids ?? []).includes(tipo)) : (!tipo || x.tipos_ids.length === 0 || x.tipos_ids.includes(tipo))));
   const tipoOk = tipo && tiposVis.some((x) => x.id === tipo) ? tipo : null; const catOk = cat && catsVis.some((x) => x.id === cat) ? cat : null;
-  React.useEffect(() => { if (estrito && servicoId && !servVis.some((x) => x.id === servicoId)) setServicoId(null); }, [estrito, servicoId, servVis.map((x) => x.id).join(',')]);
+  React.useEffect(() => { if ((estrito || modoUrbano) && servicoId && !servVis.some((x) => x.id === servicoId)) setServicoId(null); }, [estrito, modoUrbano, servicoId, servVis.map((x) => x.id).join(',')]);
   React.useEffect(() => { setServExtras((a) => { const n = a.filter((i) => i !== servicoId && servVis.some((x) => x.id === i)); return n.length === a.length ? a : n; }); }, [servicoId, servVis.map((x) => x.id).join(',')]);
   const servicoAtual = (tc.data?.servicos ?? []).find((x) => x.id === servicoId) ?? null;
   function escolherServico(id: string | null) {
     setServicoId(id); const sv = (tc.data?.servicos ?? []).find((x) => x.id === id); if (!sv) return;
     if (!descricao.trim()) setDescricao(sv.descricao?.trim() || sv.nome);
   }
+  const tiposAtivosDaCat = (tiposEq.data ?? []).filter((x) => x.ativo && x.categoria_id === eqCat);
   async function criarNovo() {
     setErroNovo(null); if (!estaOnline()) return setErroNovo('Sem internet. Cadastrar um novo tipo precisa de conexão.'); const n = nomeNovo.trim(); if (n.length < 2) return setErroNovo('Informe o nome (mínimo 2 caracteres).');
     const tabela = 'tipos_atendimento';
-    const { data, error } = await supabase.from(tabela).insert({ empresa_id: empresa!.id, nome: n, segmentos: [tipoNegocio], ...(tipoNegocio === 'interna' ? { categorias_ids: eqCat ? [eqCat] : [], tipos_equipamento_ids: eqTipo ? [eqTipo] : [] } : {}) }).select('id').single();
+    const { data, error } = await supabase.from(tabela).insert({ empresa_id: empresa!.id, nome: n, segmentos: [tipoNegocio], ...(tipoNegocio === 'interna' ? { categorias_ids: eqCat ? [eqCat] : [], tipos_equipamento_ids: eqTipo ? [eqTipo] : [] } : modoUrbano ? { categorias_ids: [eqCat], tipos_equipamento_ids: eqTipo ? [eqTipo] : tiposAtivosDaCat.map((x) => x.id) } : {}) }).select('id').single();
     if (error) return setErroNovo(error.code === '23505' ? 'Já existe um cadastro com esse nome.' : 'Sem permissão para cadastrar. Peça a quem gerencia o negócio.');
     await qc.invalidateQueries({ queryKey: ['tipos-cat'] }); setTipo(data.id); setNovo(null); setNomeNovo('');
   }
@@ -110,11 +115,12 @@ export default function NovaOs() {
     if (enviando.current) return; setErro(null); setErroCliente(null); setErroDesc(null);
     if (!clienteAtual) return setErroCliente('Escolha o cliente.');
     if (!descricao.trim()) return setErroDesc('Descreva o que o cliente pediu.');
+    if (modoUrbano && !eqCat) return setErro('Escolha a categoria principal do atendimento.');
     const servExtrasItens = servExtras.map((sid) => (tc.data?.servicos ?? []).find((x) => x.id === sid)).filter((x): x is NonNullable<typeof x> => !!x).map((x: any) => ({ tipo: 'servico', descricao: x.nome, qtd: 1, valor_unit: Number(x.valor_padrao ?? 0), custo_unit: Number(x.custo_estimado ?? 0) }));
     if (!estaOnline() && ((modEf === 'valor_fechado' && orcVinc) || tipoNegocio === 'interna')) return setErro('Esta O.S. (com orçamento vinculado ou recebimento de equipamento) precisa de internet para ser aberta.');
     enviando.current = true;
     try {
-      const { id, naFila } = await criar.mutateAsync({ cliente_id: clienteAtual.id, equipamento_id: equip, endereco_id: end, tecnico_id: tecnicoAtual, tipo_id: tipoOk, categoria_id: null, servico_id: servicoAtual?.id ?? null, garantia_dias: servicoAtual?.garantia_dias || undefined, prioridade: prio, modalidade: modEf, tipo_negocio: tipoNegocio, descricao: descricao.trim(), defeito: defeito.trim() || null, _clienteNome: (clienteAtual as any).nome, _extras: servExtrasItens } as any);
+      const { id, naFila } = await criar.mutateAsync({ cliente_id: clienteAtual.id, equipamento_id: equip, endereco_id: end, tecnico_id: tecnicoAtual, tipo_id: tipoOk, categoria_id: null, servico_id: servicoAtual?.id ?? null, ...(modoUrbano ? { categoria_equipamento_id: eqCat, tipo_equipamento_id: eqTipo ?? null, equip_marca: eqMarca ?? null, equip_modelo: eqModelo ?? null } : {}), garantia_dias: servicoAtual?.garantia_dias || undefined, prioridade: prio, modalidade: modEf, tipo_negocio: tipoNegocio, descricao: descricao.trim(), defeito: defeito.trim() || null, _clienteNome: (clienteAtual as any).nome, _extras: servExtrasItens } as any);
       rascunho = null;
       if (naFila) { router.replace('/(tabs)/os'); return; }
       if (modEf === 'valor_fechado' && orcVinc) {
@@ -132,9 +138,9 @@ export default function NovaOs() {
     } catch (e: any) { setErro(e.message); enviando.current = false; }
   }
   const catDoEquip = (e: any) => e.categoria_equipamento_id ?? (tiposEq.data ?? []).find((x) => x.id === e.tipo_equipamento_id)?.categoria_id ?? (catsEq.data ?? []).find((c) => c.nome === e.categoria)?.id ?? null;
-  const equipsDoCliente = (cd.data?.equipamentos ?? []).filter((e: any) => tipoNegocio !== 'interna' || !eqCat || catDoEquip(e) === eqCat);
+  const equipsDoCliente = (cd.data?.equipamentos ?? []).filter((e: any) => !comCat || !eqCat || catDoEquip(e) === eqCat);
   // Categoria principal → tipo → marca → modelo → atendimento → serviço: cada nível só oferece o que está vinculado ao anterior.
-  const catsOk = (catsEq.data ?? []).filter((c) => c.ativo && tiposAtivos.some((x) => x.categoria_id === c.id));
+  const catsOk = (catsEq.data ?? []).filter((c) => segDaCat(c) === 'interna' && c.ativo && tiposAtivos.some((x) => x.categoria_id === c.id));
   const tiposDaCat = tiposAtivos.filter((x) => !catsOk.length || x.categoria_id === eqCat);
   const marcasDaCat = (marcasEq.data ?? []).filter((x) => x.ativo && x.categoria_id === eqCat && !!eqTipo && ((x as any).tipos_ids ?? []).includes(eqTipo)); const marcaId = marcasDaCat.find((x) => x.nome === eqMarca)?.id ?? null;
   const [marcaModal, setMarcaModal] = useState(false); const [marcaNome, setMarcaNome] = useState(''); const [marcaErro, setMarcaErro] = useState<string | null>(null); const [marcaSalvando, setMarcaSalvando] = useState(false);
@@ -157,6 +163,47 @@ export default function NovaOs() {
     } catch (e: any) { setMarcaErro(e?.code === '42501' ? 'Você não tem permissão para cadastrar marcas.' : e?.code === '23505' ? 'Essa marca já está cadastrada.' : 'Não foi possível salvar a marca. Tente novamente.'); }
     setMarcaSalvando(false);
   }
+  type Rap = 'marca' | 'modelo' | 'equip' | 'servico'; const [rapKind, setRapKind] = useState<Rap>('marca');
+  const TIT_RAP: Record<Rap, string> = { marca: 'Adicionar marca', modelo: 'Adicionar modelo', equip: 'Adicionar equipamento ou instalação', servico: 'Adicionar serviço' }; const ROT_RAP: Record<Rap, string> = { marca: 'Nome da marca', modelo: 'Nome do modelo', equip: 'Nome do equipamento ou instalação', servico: 'Nome do serviço' };
+  const abrirRapido = (k: Rap) => { setRapKind(k); setMarcaNome(''); setMarcaErro(null); setMarcaModal(true); };
+  const msgRap = (e: any, o: string) => (e?.code === '42501' ? `Você não tem permissão para cadastrar ${o}.` : e?.code === '23505' ? 'Esse registro já está cadastrado.' : `Não foi possível salvar. Tente novamente.`);
+  async function salvarModelo() {
+    const nome = marcaNome.trim().replace(/\s+/g, ' '); setMarcaErro(null); if (nome.length < 1) return setMarcaErro('Informe o nome do modelo.'); if (!marcaId || !empresa) return setMarcaErro('Escolha a marca primeiro.');
+    setMarcaSalvando(true);
+    try {
+      const ex = (modelosEq.data ?? []).find((x) => x.marca_id === marcaId && norm(x.nome) === norm(nome));
+      if (ex) { if (!ex.ativo) { const { error } = await supabase.from('modelos_equipamento').update({ ativo: true }).eq('id', ex.id); if (error) throw error; } setEqModelo(ex.nome); }
+      else { const { error } = await supabase.from('modelos_equipamento').insert({ empresa_id: empresa.id, marca_id: marcaId, nome }); if (error) throw error; setEqModelo(nome); }
+      await qc.invalidateQueries({ queryKey: ['cad'] }); setMarcaModal(false);
+    } catch (e: any) { setMarcaErro(msgRap(e, 'modelos')); }
+    setMarcaSalvando(false);
+  }
+  async function salvarEquipRapido() {
+    const nome = marcaNome.trim().replace(/\s+/g, ' '); setMarcaErro(null); if (nome.length < 2) return setMarcaErro('Informe o nome (mínimo 2 caracteres).'); if (!eqCat || !empresa) return setMarcaErro('Escolha a categoria principal primeiro.');
+    setMarcaSalvando(true);
+    try {
+      const ex = (tiposEq.data ?? []).find((x) => norm(x.nome) === norm(nome));
+      if (ex && ex.categoria_id !== eqCat) throw Object.assign(new Error('outra'), { code: 'outra' });
+      let id = ex?.id;
+      if (ex) { if (!ex.ativo) { const { error } = await supabase.from('tipos_equipamento').update({ ativo: true }).eq('id', ex.id); if (error) throw error; } }
+      else { const { data, error } = await supabase.from('tipos_equipamento').insert({ empresa_id: empresa.id, nome, categoria_id: eqCat, ordem: 100 + (tiposAtivosDaCat.length) }).select('id').single(); if (error) throw error; id = data.id; await supabase.rpc('vincular_tipo_equipamento', { p_tipo: id }); }
+      await qc.invalidateQueries({ queryKey: ['cad'] }); await qc.invalidateQueries({ queryKey: ['tipos-cat'] }); await qc.invalidateQueries({ queryKey: ['estrutura-cat'] }); setEqTipo(id!); setMarcaModal(false);
+    } catch (e: any) { setMarcaErro(e?.code === 'outra' ? 'Já existe um equipamento com esse nome em outra categoria.' : msgRap(e, 'equipamentos')); }
+    setMarcaSalvando(false);
+  }
+  async function salvarServicoRapido() {
+    const nome = marcaNome.trim().replace(/\s+/g, ' '); setMarcaErro(null); if (nome.length < 2) return setMarcaErro('Informe o nome (mínimo 2 caracteres).'); if (!eqCat || !tipoOk || !empresa) return setMarcaErro('Escolha a categoria e o tipo de atendimento primeiro.');
+    setMarcaSalvando(true);
+    try {
+      const eqs = eqTipo ? [eqTipo] : tiposAtivosDaCat.map((x) => x.id); const un = (a: string[] | undefined, b: string[]) => Array.from(new Set([...(a ?? []), ...b]));
+      const ex: any = (tc.data?.servicos ?? []).find((x) => norm(x.nome) === norm(nome)); let id = ex?.id as string | undefined;
+      if (ex) { const { error } = await supabase.from('servicos_catalogo').update({ ativo: true, categorias_ids: un(ex.categorias_ids, [eqCat]), tipos_equipamento_ids: un(ex.tipos_equipamento_ids, eqs), tipos_ids: un(ex.tipos_ids, [tipoOk]), segmentos: un(ex.segmentos, ['urbano']) }).eq('id', ex.id); if (error) throw error; }
+      else { const { data, error } = await supabase.from('servicos_catalogo').insert({ empresa_id: empresa.id, nome, categoria_id: tc.data?.categorias?.[0]?.id ?? null, categorias_ids: [eqCat], tipos_equipamento_ids: eqs, tipos_ids: [tipoOk], segmentos: ['urbano'], unidade: 'servico', valor_padrao: 0 }).select('id').single(); if (error) throw error; id = data.id; }
+      await qc.invalidateQueries({ queryKey: ['tipos-cat'] }); await qc.invalidateQueries({ queryKey: ['estrutura-cat'] }); setServicoId(id!); setMarcaModal(false);
+    } catch (e: any) { setMarcaErro(msgRap(e, 'serviços')); }
+    setMarcaSalvando(false);
+  }
+  const salvarRapido = () => (rapKind === 'marca' ? salvarMarca() : rapKind === 'modelo' ? salvarModelo() : rapKind === 'equip' ? salvarEquipRapido() : salvarServicoRapido());
   const modelosDaMarca = (modelosEq.data ?? []).filter((x) => x.ativo && x.marca_id === marcaId);
   const acLista = !eqTipo ? [] : (vinc.data ?? []).filter((v) => v.tipo_id === eqTipo).sort((a, b) => a.ordem - b.ordem).map((v) => (acCad.data ?? []).find((x) => x.id === v.acessorio_id)).filter((x): x is NonNullable<typeof x> => !!x && x.ativo);
   const tipo_ = tipo; const trocar = (cat: string | null | undefined, tipo: string | null | undefined, forcar = false) => {
@@ -172,8 +219,9 @@ export default function NovaOs() {
       <Secao titulo="Atendimento" />
       <CampoCliente valor={clienteAtual} onChange={(c) => { setCliente(c); setEquip(null); setEnd(null); setErroCliente(null); setEqCat(null); setEqTipo(null); setEqMarca(null); setEqModelo(null); setEqAc([]); setHistEq(false); }} />
       {erroCliente ? <Erro mensagem={erroCliente} /> : null}
-      {tipoNegocio === 'interna' && clienteAtual && catsOk.length >= 1 ? (catUnica ? <View testID="os-eq-categoria" style={{ gap: 2 }}><Texto muted>Categoria principal</Texto><Texto style={{ fontWeight: '800' }}>{catsOk.find((c) => c.id === catUnica)?.nome ?? ''}</Texto></View> : <Seletor rotulo="Categoria principal" titulo="Categoria principal" opcoes={catsOk.map((c) => ({ id: c.id, rotulo: c.nome }))} valor={eqCat} onChange={(v) => { if (v !== eqCat) trocar(v, null); }} placeholder="Selecionar categoria" testID="os-eq-categoria"/>) : null}
-      {clienteAtual && (tipoNegocio !== 'interna' || !catsOk.length || eqCat) ? <>
+      {clienteAtual && ((tipoNegocio === 'interna' && catsOk.length >= 1) || modoUrbano) ? (() => { const lista = modoUrbano ? urbCats : catsOk; return catUnica ? <View testID="os-eq-categoria" style={{ gap: 2 }}><Texto muted>Categoria principal</Texto><Texto style={{ fontWeight: '800' }}>{lista.find((c) => c.id === catUnica)?.nome ?? ''}</Texto></View> : <Seletor rotulo="Categoria principal" titulo="Categoria principal" opcoes={lista.map((c) => ({ id: c.id, rotulo: c.nome }))} valor={eqCat} onChange={(v) => { if (v !== eqCat) trocar(v, null); }} placeholder="Selecionar categoria" testID="os-eq-categoria" />; })() : null}
+      {urbSemAtiva && pode('config.editar') ? <Cartao testID="urb-sem-categoria"><Texto>Escolha as categorias de serviço da sua empresa para liberar os filtros automáticos (equipamentos, marcas, atendimentos e serviços).</Texto><Botao titulo="Escolher categorias" variante="secundario" onPress={() => router.push('/cadastros/categorias' as any)} testID="urb-ir-categorias" /></Cartao> : null}
+      {clienteAtual && (!comCat || (tipoNegocio === 'interna' && !catsOk.length) || eqCat) ? <>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
           <View style={{ flex: 1 }}><Seletor rotulo="Equipamento do cliente" opcoes={equipsDoCliente.map((e: any) => ({ id: e.id, rotulo: e.nome, sub: [e.marca, e.modelo, e.serie].filter(Boolean).join(' · ') }))} valor={equip} onChange={escolherEquip} placeholder={equipsDoCliente.length ? 'Selecionar equipamento' : 'Nenhum equipamento cadastrado'} testID="sel-equip" /></View>
           <Pressable onPress={() => setNovoEq(true)} accessibilityRole="button" accessibilityLabel="Cadastrar novo equipamento" testID="eq-mais" style={{ width: 52, height: 52, borderRadius: 14, backgroundColor: '#16A34A', alignItems: 'center', justifyContent: 'center', marginBottom: 2 }}><Text style={{ color: '#FFFFFF', fontSize: 28, fontWeight: '800', lineHeight: 30 }}>+</Text></Pressable>
@@ -184,7 +232,7 @@ export default function NovaOs() {
           <Pressable onPress={() => setHistEq((v) => !v)} accessibilityRole="button" testID="equip-historico" style={{ minHeight: 40, justifyContent: 'center' }}><Text style={{ color: '#16A34A', fontWeight: '700' }}>{histEq ? 'Ocultar histórico de atendimentos' : 'Ver histórico de atendimentos'}</Text></Pressable>
           {histEq ? (hist.isLoading ? <Texto muted>Carregando…</Texto> : (hist.data ?? []).length ? (hist.data ?? []).map((h: any) => <Texto key={h.id} muted>O.S. #{h.numero} · {new Date(h.criado_em).toLocaleDateString('pt-BR')} · {h.status}{h.descricao ? ` · ${h.descricao}` : ''}</Texto>) : <Texto muted>Nenhum atendimento anterior deste equipamento.</Texto>) : null}
         </Cartao> : null}
-        <EquipamentoClienteModal categoriaInicial={tipoNegocio === 'interna' ? eqCat : null} clienteId={clienteAtual.id} aberto={novoEq} onFechar={() => setNovoEq(false)} onSalvo={async (id) => { setNovoEq(false); await qc.invalidateQueries({ queryKey: ['cliente', clienteAtual.id] }); await cd.refetch(); escolherEquip(id, true); }} />
+        <EquipamentoClienteModal categoriaInicial={comCat ? eqCat : null} clienteId={clienteAtual.id} aberto={novoEq} onFechar={() => setNovoEq(false)} onSalvo={async (id) => { setNovoEq(false); await qc.invalidateQueries({ queryKey: ['cliente', clienteAtual.id] }); await cd.refetch(); escolherEquip(id, true); }} />
       </> : null}
       {cd.data?.enderecos.length ? <Seletor rotulo="Endereço do atendimento" opcoes={cd.data.enderecos.map((e: any) => ({ id: e.id, rotulo: e.rotulo || e.logradouro || 'Endereço', sub: e.logradouro }))} valor={end} onChange={setEnd} placeholder="Selecionar endereço" /> : null}
       {tipoNegocio === 'interna' ? <>
@@ -193,8 +241,7 @@ export default function NovaOs() {
           <Seletor rotulo="Tipo de equipamento" titulo="Tipo de equipamento" opcoes={tiposDaCat.map((x) => ({ id: x.id, rotulo: x.nome }))} valor={eqTipo} onChange={(v) => { if (v !== eqTipo) trocar(undefined, v); }} placeholder={catsOk.length && !eqCat ? 'Escolha a categoria primeiro' : 'Selecionar equipamento'} testID="os-eq-tipo" />
           {eqConf ? <Cartao testID="os-eq-confirma"><Texto>Trocar a seleção vai limpar equipamento, marca, modelo, acessórios, tipo de atendimento e serviço já escolhidos. Continuar?</Texto>
             <View style={{ flexDirection: 'row', gap: 8 }}><Botao titulo="Cancelar" variante="secundario" onPress={() => setEqConf(null)} style={{ flex: 1 }} /><Botao titulo="Trocar" onPress={() => trocar(eqConf.cat, eqConf.tipo, true)} testID="os-eq-confirmar" style={{ flex: 1 }} /></View></Cartao> : null}
-          {eqTipo && (marcasDaCat.length || pode('config.editar')) ? <Seletor rotulo="Marca (opcional)" titulo="Marca" opcoes={marcasDaCat.map((x) => ({ id: x.nome, rotulo: x.nome }))} valor={eqMarca} onChange={(v) => { setEqMarca(v); setEqModelo(null); }} placeholder="Não informar" testID="os-eq-marca" onNovo={pode('config.editar') ? () => { setMarcaNome(''); setMarcaErro(null); setMarcaModal(true); } : undefined} rotuloNovo="+ Adicionar marca" /> : null}
-          <Modal visible={marcaModal} transparent animationType="fade" onRequestClose={() => setMarcaModal(false)}><View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 20 }}><Cartao testID="modal-marca"><Texto style={{ fontWeight: '800', fontSize: 18 }}>Adicionar marca</Texto><Campo rotulo="Nome da marca" value={marcaNome} onChangeText={setMarcaNome} autoFocus testID="marca-nome" />{marcaErro ? <Erro mensagem={marcaErro} /> : null}<View style={{ flexDirection: 'row', gap: 8 }}><Botao titulo="Cancelar" variante="secundario" onPress={() => setMarcaModal(false)} style={{ flex: 1 }} testID="marca-cancelar" /><Botao titulo="Salvar marca" onPress={salvarMarca} carregando={marcaSalvando} style={{ flex: 1 }} testID="marca-salvar" /></View></Cartao></View></Modal>
+          {eqTipo && (marcasDaCat.length || pode('config.editar')) ? <Seletor rotulo="Marca (opcional)" titulo="Marca" opcoes={marcasDaCat.map((x) => ({ id: x.nome, rotulo: x.nome }))} valor={eqMarca} onChange={(v) => { setEqMarca(v); setEqModelo(null); }} placeholder="Não informar" testID="os-eq-marca" onNovo={pode('config.editar') ? () => abrirRapido('marca') : undefined} rotuloNovo="+ Adicionar marca" /> : null}
           {eqTipo && eqMarca && modelosDaMarca.length ? <Seletor rotulo="Modelo (opcional)" titulo="Modelo" opcoes={modelosDaMarca.map((x) => ({ id: x.nome, rotulo: x.nome }))} valor={eqModelo} onChange={setEqModelo} placeholder="Não informar" testID="os-eq-modelo" /> : null}
           </> : null}
           {eqTipo && acLista.length ? <><CaixaAcessorios lista={acLista} sel={eqAc} onChange={setEqAc} /><Texto muted>O checklist deste equipamento e os detalhes do recebimento abrem logo após criar a O.S.</Texto></> : null}
@@ -210,8 +257,18 @@ export default function NovaOs() {
             {extras.length ? <Texto muted>Os acessórios e o checklist dos demais equipamentos são completados na própria O.S.</Texto> : null}
           </> : null}
         </> : null}
+      {modoUrbano && eqCat ? <>
+        <Secao titulo="Equipamento ou instalação" />
+        {!equipSel?.tipo_equipamento_id ? <>
+          <Seletor rotulo="Equipamento ou instalação (opcional)" titulo="Equipamento ou instalação" opcoes={tiposAtivosDaCat.map((x) => ({ id: x.id, rotulo: x.nome }))} valor={eqTipo} onChange={(v) => { if (v !== eqTipo) trocar(undefined, v); }} placeholder="Não informar" testID="os-eq-tipo" onNovo={pode('config.editar') ? () => abrirRapido('equip') : undefined} rotuloNovo="+ Adicionar equipamento ou instalação" />
+          {eqConf ? <Cartao testID="os-eq-confirma"><Texto>Trocar a seleção vai limpar marca, modelo, tipo de atendimento e serviço já escolhidos. Continuar?</Texto>
+            <View style={{ flexDirection: 'row', gap: 8 }}><Botao titulo="Cancelar" variante="secundario" onPress={() => setEqConf(null)} style={{ flex: 1 }} /><Botao titulo="Trocar" onPress={() => trocar(eqConf.cat, eqConf.tipo, true)} testID="os-eq-confirmar" style={{ flex: 1 }} /></View></Cartao> : null}
+          {eqTipo && (marcasDaCat.length || pode('config.editar')) ? <Seletor rotulo="Marca (opcional)" titulo="Marca" opcoes={marcasDaCat.map((x) => ({ id: x.nome, rotulo: x.nome }))} valor={eqMarca} onChange={(v) => { setEqMarca(v); setEqModelo(null); }} placeholder="Não informar" testID="os-eq-marca" onNovo={pode('config.editar') ? () => abrirRapido('marca') : undefined} rotuloNovo="+ Adicionar marca" /> : null}
+          {eqTipo && eqMarca && (modelosDaMarca.length || pode('config.editar')) ? <Seletor rotulo="Modelo (opcional)" titulo="Modelo" opcoes={modelosDaMarca.map((x) => ({ id: x.nome, rotulo: x.nome }))} valor={eqModelo} onChange={setEqModelo} placeholder="Não informar" testID="os-eq-modelo" onNovo={pode('config.editar') ? () => abrirRapido('modelo') : undefined} rotuloNovo="+ Adicionar modelo" /> : null}
+        </> : <Texto muted>Usando o equipamento do cliente selecionado acima.</Texto>}
+      </> : null}
       <Secao titulo="Classificação" />
-      <Seletor rotulo="Tipo de atendimento" opcoes={tiposVis.map((x) => ({ id: x.id, rotulo: x.nome }))} valor={tipoOk} onChange={(v) => { setTipo(v); setServicoId(null); }} placeholder={estrito && !eqTipo ? 'Escolha o equipamento primeiro' : 'Selecionar tipo'} carregando={tc.isLoading} testID="sel-tipo" onNovo={() => { setNovo('tipo'); setNomeNovo(''); setErroNovo(null); }} rotuloNovo="Cadastrar novo tipo" />
+      <Seletor rotulo="Tipo de atendimento" opcoes={tiposVis.map((x) => ({ id: x.id, rotulo: x.nome }))} valor={tipoOk} onChange={(v) => { setTipo(v); setServicoId(null); }} placeholder={estrito && !eqTipo ? 'Escolha o equipamento primeiro' : modoUrbano && !eqCat ? 'Escolha a categoria primeiro' : 'Selecionar tipo'} carregando={tc.isLoading} testID="sel-tipo" onNovo={() => { setNovo('tipo'); setNomeNovo(''); setErroNovo(null); }} rotuloNovo="Cadastrar novo tipo" />
       {novo ? <Cartao><Campo rotulo={novo === 'tipo' ? 'Novo tipo de atendimento' : 'Nova categoria'} value={nomeNovo} onChangeText={setNomeNovo} testID="novo-nome" />{erroNovo ? <Erro mensagem={erroNovo} /> : null}<View style={{ flexDirection: 'row', gap: 8 }}><Botao titulo="Salvar e usar" onPress={criarNovo} testID="novo-salvar" style={{ flex: 1 }} /><Botao titulo="Cancelar" variante="secundario" onPress={() => setNovo(null)} style={{ flex: 1 }} /></View></Cartao> : null}
       {((estrito ? !!tipoOk : !!eqTipo) && (tc.data?.servicos.length ?? 0) > 0 && servVis.length === 0) || (estrito && eqTipo && !tc.isLoading && tiposVis.length === 0) ? (
         <View style={{ gap: 6 }}><Texto muted>Nenhum registro vinculado a este equipamento.</Texto>
@@ -234,6 +291,7 @@ export default function NovaOs() {
       {modEf === 'valor_fechado' && podeOrc && clienteAtual && (livres.data ?? []).length ? <Seletor rotulo="Vincular orçamento existente (opcional)" titulo="Orçamento do cliente" opcoes={(livres.data ?? []).map((o: any) => ({ id: o.id, rotulo: `Orçamento #${o.numero}`, sub: o.status }))} valor={orcVinc} onChange={setOrcVinc} placeholder="Não vincular" testID="sel-orc-vinc" /> : null}
       {erro ? <Erro mensagem={erro} /> : null}
       <Botao titulo="Abrir O.S." testID="abrir-os" onPress={abrir} carregando={criar.isPending} />
+      <Modal visible={marcaModal} transparent animationType="fade" onRequestClose={() => setMarcaModal(false)}><View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 20 }}><Cartao testID="modal-marca"><Texto style={{ fontWeight: '800', fontSize: 18 }}>{TIT_RAP[rapKind]}</Texto><Campo rotulo={ROT_RAP[rapKind]} value={marcaNome} onChangeText={setMarcaNome} autoFocus testID="marca-nome" />{marcaErro ? <Erro mensagem={marcaErro} /> : null}<View style={{ flexDirection: 'row', gap: 8 }}><Botao titulo="Cancelar" variante="secundario" onPress={() => setMarcaModal(false)} style={{ flex: 1 }} testID="marca-cancelar" /><Botao titulo="Salvar" onPress={salvarRapido} carregando={marcaSalvando} style={{ flex: 1 }} testID="marca-salvar" /></View></Cartao></View></Modal>
     </Tela>
   );
 }
