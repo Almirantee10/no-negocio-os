@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Platform, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useTheme } from '../src/lib/useTheme';
 import { AuthBotao, AuthCampo, AuthLink, AuthMsg, AuthTela } from '../src/components/AuthUi';
@@ -16,6 +16,7 @@ export default function Contratar() {
   const [plano, setPlano] = useState<'pro' | 'master'>(p === 'master' ? 'master' : 'pro');
   const [nome, setNome] = useState(''); const [email, setEmail] = useState(''); const [doc, setDoc] = useState('');
   const [forma, setForma] = useState<'PIX' | 'CREDIT_CARD'>('PIX');
+  const [aceite, setAceite] = useState(false);
   const [erro, setErro] = useState<string | null>(null); const [carregando, setCarregando] = useState(false);
   useEffect(() => { if (p === 'master' || p === 'pro') setPlano(p); }, [p]);
   useEffect(() => { if (Platform.OS === 'web' && typeof window !== 'undefined' && segmentoInicial(segmento)) { try { window.localStorage.setItem('ctr_segmento', String(segmento)); } catch { /* sem storage */ } } }, [segmento]);
@@ -25,11 +26,12 @@ export default function Contratar() {
     if (nome.trim().length < 3) return setErro('Informe seu nome completo.');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) return setErro('Informe um e-mail válido.');
     if (!(d.length === 11 ? cpfValido(d) : d.length === 14 ? cnpjValido(d) : false)) return setErro('CPF ou CNPJ inválido. Confira os números.');
+    if (!aceite) return setErro('Para continuar, leia e aceite os Termos de Uso e a Política de Privacidade.');
     setCarregando(true);
     try {
       const utm: Record<string, string> = {};
       if (Platform.OS === 'web' && typeof window !== 'undefined') new URLSearchParams(window.location.search).forEach((v, k) => { if (k.startsWith('utm_')) utm[k] = v.slice(0, 120); });
-      const r = await iniciarContratacao({ plano, nome: nome.trim(), email: email.trim().toLowerCase(), doc: d, forma, utm });
+      const r = await iniciarContratacao({ plano, nome: nome.trim(), email: email.trim().toLowerCase(), doc: d, forma, aceite, utm });
       if (Platform.OS === 'web' && typeof window !== 'undefined') { try { window.localStorage.setItem('ctr_token', r.token); } catch { /* sem storage */ } window.location.href = r.url; }
     } catch (e) { setErro((e as Error).message); setCarregando(false); }
   }
@@ -52,6 +54,10 @@ export default function Contratar() {
         <Chip rotulo="Pix" ativo={forma === 'PIX'} onPress={() => setForma('PIX')} testID="ctr-pix" />
         <Chip rotulo="Cartão de crédito" ativo={forma === 'CREDIT_CARD'} onPress={() => setForma('CREDIT_CARD')} testID="ctr-cartao" />
       </View>
+      <Pressable onPress={() => setAceite(!aceite)} accessibilityRole="checkbox" accessibilityState={{ checked: aceite }} testID="ctr-aceite" style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', marginBottom: 14, minHeight: 44 }}>
+        <View style={{ width: 22, height: 22, borderRadius: 5, borderWidth: 2, borderColor: aceite ? t.primary : t.border, backgroundColor: aceite ? t.primary : 'transparent', alignItems: 'center', justifyContent: 'center', marginTop: 1 }}>{aceite ? <Text style={{ color: '#fff', fontWeight: '900', fontSize: 14 }}>✓</Text> : null}</View>
+        <Text style={{ color: t.fg, fontSize: 13, lineHeight: 19, flex: 1 }}>Li e aceito os <Text style={{ color: t.primary, fontWeight: '700', textDecorationLine: 'underline' }} onPress={() => void Linking.openURL('https://nonegocioos.com.br/termos-de-uso')}>Termos de Uso</Text> e declaro estar ciente da <Text style={{ color: t.primary, fontWeight: '700', textDecorationLine: 'underline' }} onPress={() => void Linking.openURL('https://nonegocioos.com.br/politica-de-privacidade')}>Política de Privacidade</Text>. Garantia de 7 dias: veja a <Text style={{ color: t.primary, fontWeight: '700', textDecorationLine: 'underline' }} onPress={() => void Linking.openURL('https://nonegocioos.com.br/cancelamento-e-reembolso')}>Política de Cancelamento e Reembolso</Text>.</Text>
+      </Pressable>
       {erro ? <AuthMsg tipo="erro" texto={erro} /> : null}
       <AuthBotao titulo={`IR PARA O PAGAMENTO · ${pl.nome} ${pl.preco}`} onPress={pagar} carregando={carregando} testID="ctr-pagar" />
       <Text style={{ color: t.muted, fontSize: 12, textAlign: 'center', marginTop: 12 }}>Pagamento seguro pelo Asaas. Os dados do cartão são digitados na página do Asaas, nunca aqui.</Text>

@@ -81,6 +81,7 @@ Deno.serve(async (req) => {
     if (!emailOk(email)) return json({ erro: 'Informe um e-mail válido.' }, 422);
     if (!docValido(doc)) return json({ erro: 'CPF ou CNPJ inválido. Confira os números.' }, 422);
     if (!['PIX', 'CREDIT_CARD'].includes(forma)) return json({ erro: 'Escolha Pix ou cartão de crédito.' }, 422);
+    if (b.aceite !== true) return json({ erro: 'Para continuar, leia e aceite os Termos de Uso e a Política de Privacidade.' }, 422);
     const { data: plano } = await db.from('planos').select('codigo, nome, preco_mensal').eq('codigo', String(b.plano ?? '')).in('codigo', ['pro', 'master']).maybeSingle();
     if (!plano) return json({ erro: 'Plano inválido.' }, 422);
     if (!(await livre(`ctr-em:${email}`, 6, 3600))) return json({ erro: 'Muitas tentativas para este e-mail. Tente novamente em alguns minutos.' }, 429);
@@ -102,6 +103,10 @@ Deno.serve(async (req) => {
       const { data: ct, error: ec } = await db.from('contratacoes').insert({ email, nome, doc, plano_codigo: plano.codigo, valor, forma, utm: b.utm && typeof b.utm === 'object' ? b.utm : {} }).select('id, acompanhar_token').single();
       if (ec || !ct) throw new Error('registro');
       ctId = ct.id;
+      // Aceite dos termos: guarda data/hora, versões vigentes (publicadas; se ainda não houver publicação, a última minuta) e o texto exato aceito.
+      { const v = async (tipo: string) => { const { data: d } = await db.from('documentos_legais').select('versao, status').eq('tipo', tipo).neq('status', 'arquivado').order('versao', { ascending: false }).limit(1).maybeSingle(); return d; };
+        const [tv, pv] = await Promise.all([v('termos'), v('privacidade')]);
+        await db.from('aceites_legais').insert({ contratacao_id: ct.id, email, termos_versao: tv?.versao ?? null, privacidade_versao: pv?.versao ?? null, versoes_publicadas: tv?.status === 'publicado' && pv?.status === 'publicado', texto_aceite: 'Li e aceito os Termos de Uso e declaro estar ciente da Política de Privacidade.', ip_hash: await (async () => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('ip:' + ip)))).map((x) => x.toString(16).padStart(2, '0')).join(''))() }); }
       await db.rpc('crm_jornada_pub', { p_email: email, p_nome: nome, p_marca: `ctr-${ct.id}-plano`, p_texto: `Plano ${plano.nome} selecionado na página de vendas.` });
       await db.rpc('crm_jornada_pub', { p_email: email, p_nome: nome, p_marca: `ctr-${ct.id}-checkout`, p_texto: `Checkout iniciado (${forma === 'PIX' ? 'Pix' : 'cartão de crédito'}).` });
       const cli = await asaas('/customers', 'POST', { name: nome, email, cpfCnpj: doc, externalReference: ct.id });

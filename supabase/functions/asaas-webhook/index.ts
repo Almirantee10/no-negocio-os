@@ -1,6 +1,7 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { enviarAtivacao, garantirUsuario } from './ativacao.ts';
 import { enviarCompra } from './capi.ts';
+import { acompanharReembolso } from './reembolso.ts';
 
 // Recebe os avisos do Asaas. O acesso só é liberado aqui, após a confirmação REAL do pagamento — nunca ao gerar boleto ou Pix.
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
@@ -22,6 +23,7 @@ Deno.serve(async (req) => {
   if (dup) return json({ ok: true, duplicado: true });
 
   const p = ev.payment; const sub = ev.subscription;
+  if (['PAYMENT_REFUND_IN_PROGRESS', 'PAYMENT_REFUNDED', 'PAYMENT_REFUND_DENIED'].includes(ev.event)) { try { await acompanharReembolso(db, ev); } catch (x) { console.error('reembolso', (x as Error).message); } }
   const subId = p?.subscription ?? sub?.id;
   let a: any = null;
   if (subId) a = (await db.from('assinaturas').select('*').eq('asaas_subscription_id', subId).maybeSingle()).data;

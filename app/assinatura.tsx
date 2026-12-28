@@ -10,6 +10,8 @@ import { formatBRL } from '../src/lib/money';
 import { PlanosCards, usePlanosPublicos } from '../src/components/PlanosCards';
 import { cpfValido, cnpjValido, soDigitos } from '../src/lib/schemas/empresa';
 import { useTheme } from '../src/lib/useTheme';
+import { GarantiaReembolso } from '../src/components/GarantiaReembolso';
+import { useGarantia, solicitarCancelamento } from '../src/lib/queries/garantia';
 import { Botao, Cabecalho, Campo, Cartao, Carregando, Chip, Erro, Sucesso, Tela, Texto, Titulo } from '../src/components/ui';
 
 const dBR = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '—');
@@ -18,7 +20,7 @@ const STATUS_PAG: Record<string, string> = { pendente: 'Pendente', confirmado: '
 // Minha assinatura: situação, cobrança (Asaas), histórico, forma de pagamento e cancelamento.
 export default function Assinatura() {
   const t = useTheme(); const { empresa, papel } = useSessao() as any; const qc = useQueryClient(); const est = useAssinaturaEstado();
-  const dono = papel === 'proprietario'; const planosQ = usePlanosPublicos();
+  const dono = papel === 'proprietario'; const garantia = useGarantia(); const planosQ = usePlanosPublicos();
   const pag = useQuery({ queryKey: ['assin-pagamentos', empresa?.id], enabled: !!empresa, queryFn: async () => {
     const { data, error } = await supabase.from('assinatura_pagamentos').select('*').eq('empresa_id', empresa.id).order('criado_em', { ascending: false }).limit(50);
     if (error) throw new Error('falha'); return (data ?? []) as any[]; } });
@@ -41,7 +43,7 @@ export default function Assinatura() {
   };
   const trocar = (codigo: string) => executar(async () => { await chamarAssinatura({ acao: 'mudar_plano', plano: codigo }); setPlanoSel(null); return `Plano alterado para ${codigo === 'master' ? 'MASTER' : 'PRO'}. O novo valor vale a partir da próxima cobrança.`; });
   const alterar = () => executar(async () => { await chamarAssinatura({ acao: 'alterar_forma', forma }); return 'Forma de pagamento alterada.'; });
-  const cancelar = () => executar(async () => { const r = await chamarAssinatura({ acao: 'cancelar' }); setConfirmaCancel(false); return r.acesso_ate ? `Assinatura cancelada. Você mantém o acesso completo até ${dBR(r.acesso_ate)}.` : 'Assinatura cancelada.'; });
+  const cancelar = () => executar(async () => { const r = await solicitarCancelamento('cancelar').catch(async (x: Error) => { if (!x.message.startsWith('Nenhuma contratação')) throw x; return chamarAssinatura({ acao: 'cancelar' }); }); setConfirmaCancel(false); void qc.invalidateQueries({ queryKey: ['garantia'] }); return r.acesso_ate ? `Assinatura cancelada. Você mantém o acesso completo até ${dBR(r.acesso_ate)}.` : 'Assinatura cancelada.'; });
 
   if (est.isLoading) return <Tela><Cabecalho titulo="Minha assinatura" /><Carregando /></Tela>;
   if (est.error || !est.data) return <Tela><Cabecalho titulo="Minha assinatura" /><Erro mensagem="Não foi possível carregar a assinatura." onTentar={() => est.refetch()} /></Tela>;
@@ -115,7 +117,9 @@ export default function Assinatura() {
             {p.comprovante_url ? <Botao titulo="Comprovante" variante="secundario" onPress={() => Linking.openURL(p.comprovante_url)} style={{ minHeight: 44 }} /> : null}
           </Cartao>))}
 
-      {dono && ['em_teste', 'ativa', 'vencida', 'aguardando_pagamento'].includes(e.status) ? (
+      {dono ? <GarantiaReembolso /> : null}
+
+      {dono && !garantia.data?.elegivel && ['em_teste', 'ativa', 'vencida', 'aguardando_pagamento'].includes(e.status) ? (
         <Cartao>
           <Titulo>Cancelar assinatura</Titulo>
           <Texto muted>Você mantém o acesso completo até o fim do período já pago. Depois, a conta fica em modo somente leitura e seus dados continuam disponíveis.</Texto>

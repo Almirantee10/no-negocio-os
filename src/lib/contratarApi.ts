@@ -9,7 +9,7 @@ async function chamar<T>(body: Record<string, unknown>): Promise<T> {
   }
   return data as T;
 }
-export const iniciarContratacao = (d: { plano: string; nome: string; email: string; doc: string; forma: 'PIX' | 'CREDIT_CARD'; utm?: Record<string, string> }) => chamar<{ url: string; token: string }>({ acao: 'criar', ...d });
+export const iniciarContratacao = (d: { plano: string; nome: string; email: string; doc: string; forma: 'PIX' | 'CREDIT_CARD'; aceite: boolean; utm?: Record<string, string> }) => chamar<{ url: string; token: string }>({ acao: 'criar', ...d });
 export const statusContratacao = (token: string) => chamar<{ pagamento: string; ativacao: string; plano: string; email: string }>({ acao: 'status', token });
 export const reenviarAtivacao = (token: string) => chamar<{ ok: boolean }>({ acao: 'reenviar', token });
 export const reenviarAtivacaoPorEmail = (email: string) => chamar<{ ok: boolean; mensagem?: string }>({ acao: 'reenviar_email', email });
