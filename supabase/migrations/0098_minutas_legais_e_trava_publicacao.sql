@@ -10,7 +10,7 @@ begin
   if d.conteudo ~ '\[(DEFINIR|CONFIRMAR)' then raise exception 'O texto ainda tem pontos marcados com [DEFINIR] ou [CONFIRMAR]. Resolva-os e passe pela revisão jurídica antes de publicar.'; end if;
   select * into c from config_legal where id = 1;
   if coalesce(c.razao_social, '') = '' or coalesce(c.cnpj, '') = '' or coalesce(c.endereco, '') = '' or coalesce(c.email_atendimento, '') = '' then
-    raise exception 'Preencha os dados oficiais da empresa (razão social, CNPJ, endereço e e-mail de atendimento) antes de publicar.'; end if;
+    raise exception 'Preencha os dados oficiais da empresa (razão social, CPF ou CNPJ, endereço e e-mail de atendimento) antes de publicar.'; end if;
   update documentos_legais set status = 'arquivado' where tipo = p_tipo and status = 'publicado';
   update documentos_legais set status = 'publicado', publicado_em = now(), atualizado_em = now() where id = d.id;
 end $$;

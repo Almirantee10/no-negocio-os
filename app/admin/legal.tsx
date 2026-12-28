@@ -5,7 +5,7 @@ import { useAdminAcao, useAdminPerm, useAdminRpc, pode } from '../../src/lib/que
 import { BotaoMini, Caixa, Estado, Pagina, Painel, Selo, fData } from '../../src/components/admin/ui';
 
 const TIPOS: [string, string][] = [['privacidade', 'Política de Privacidade'], ['termos', 'Termos de Uso'], ['cancelamento', 'Cancelamento e Reembolso'], ['cookies', 'Política de Cookies']];
-const CAMPOS: [string, string][] = [['razao_social', 'Razão social'], ['nome_fantasia', 'Nome fantasia'], ['cnpj', 'CNPJ'], ['endereco', 'Endereço'], ['email_atendimento', 'E-mail de atendimento'], ['email_privacidade', 'E-mail de privacidade'], ['encarregado', 'Encarregado (DPO)'], ['whatsapp', 'WhatsApp']];
+const CAMPOS: [string, string][] = [['razao_social', 'Razão social'], ['nome_fantasia', 'Nome fantasia'], ['cnpj', 'CPF ou CNPJ'], ['endereco', 'Endereço'], ['email_atendimento', 'E-mail de atendimento'], ['email_privacidade', 'E-mail de privacidade'], ['encarregado', 'Encarregado (DPO)'], ['whatsapp', 'WhatsApp']];
 const STATUS: [string, string][] = [['recebida', 'Recebida'], ['em_analise', 'Em análise'], ['concluida', 'Concluída'], ['recusada', 'Recusada']];
 
 // Documentos legais versionados: edita-se um RASCUNHO; publicar cria nova versão vigente e arquiva a anterior (nada é sobrescrito). Publicação exige dados oficiais e texto sem [DEFINIR]/[CONFIRMAR].

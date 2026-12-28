@@ -19,7 +19,7 @@ export function DocLegal({ doc, empresa, titulo }: { doc: Doc; empresa: EmpresaL
       <Corpo texto={doc.conteudo} />
       {empresa && (empresa.razao_social || empresa.cnpj) ? <>
         <h2>Quem somos</h2>
-        <p>{[empresa.razao_social, empresa.nome_fantasia && `Nome fantasia: ${empresa.nome_fantasia}`, empresa.cnpj && `CNPJ: ${empresa.cnpj}`, empresa.endereco, empresa.email_atendimento && `E-mail: ${empresa.email_atendimento}`, empresa.email_privacidade && `Privacidade: ${empresa.email_privacidade}`, empresa.encarregado && `Encarregado (DPO): ${empresa.encarregado}`].filter(Boolean).join(' · ')}</p>
+        <p>{[empresa.razao_social, empresa.nome_fantasia && `Nome fantasia: ${empresa.nome_fantasia}`, empresa.cnpj && `CPF/CNPJ: ${empresa.cnpj}`, empresa.endereco, empresa.email_atendimento && `E-mail: ${empresa.email_atendimento}`, empresa.email_privacidade && `Privacidade: ${empresa.email_privacidade}`, empresa.encarregado && `Encarregado (DPO): ${empresa.encarregado}`].filter(Boolean).join(' · ')}</p>
       </> : null}
     </> : <p>Este documento está em preparação e será publicado em breve. Enquanto isso, fale com a gente pelo <a href="https://wa.me/5563992966374">WhatsApp</a>.</p>}
   </div></main>);
