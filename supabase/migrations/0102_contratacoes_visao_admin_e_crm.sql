@@ -1,0 +1,2 @@
+-- Visão "Contratações e pagamentos" (gerou e não pagou / pagou / reembolsado / recusado) no painel de administrador e no CRM.
+-- Funções: public._contratacoes_json() (interna), public.admin_contratacoes() (sou_admin) e public.crm_contratacoes() (usuário ativo do CRM com permissão financeiro). Aplicado no banco.

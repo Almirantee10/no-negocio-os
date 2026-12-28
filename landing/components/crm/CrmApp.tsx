@@ -2,6 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { SUPABASE_KEY, SUPABASE_URL, crm, crmCentral } from '@/lib/crm';
+import { Contratacoes } from './Contratacoes';
 import { Agenda, Assinaturas, Clientes, Comercial, Config, Equipe, FichaCentral, Financeiro, Integracoes, Lancamentos, Marketing, Negociacoes, Produtos, Relatorios, Visao } from './Central';
 
 type Sess = { access_token: string; refresh_token: string; exp: number };
@@ -24,7 +25,7 @@ async function auth(path: string, body: object) {
 const MENU: [string, string, (p: (x: string) => boolean) => boolean][] = [
   ['visao', 'Visão geral', (p) => p('relatorios') || p('ver')], ['comercial', 'CRM comercial', (p) => p('ver')], ['clientes', 'Clientes', (p) => p('ver')], ['produtos', 'Produtos e serviços', (p) => p('ver')],
   ['negociacoes', 'Negociações', (p) => p('ver')], ['tarefas', 'Tarefas', (p) => p('ver')], ['agenda', 'Agenda', (p) => p('ver')], ['lancamentos', 'Lançamentos', (p) => p('ver')],
-  ['assinaturas', 'Assinaturas', (p) => p('financeiro')], ['financeiro', 'Financeiro', (p) => p('financeiro')], ['marketing', 'Marketing', (p) => p('marketing')], ['integracoes', 'Integrações', (p) => p('integracoes')],
+  ['contratacoes', 'Contratações', (p) => p('financeiro')], ['assinaturas', 'Assinaturas', (p) => p('financeiro')], ['financeiro', 'Financeiro', (p) => p('financeiro')], ['marketing', 'Marketing', (p) => p('marketing')], ['integracoes', 'Integrações', (p) => p('integracoes')],
   ['relatorios', 'Relatórios', (p) => p('relatorios')], ['equipe', 'Minha equipe', (p) => p('usuarios')], ['config', 'Configurações', (p) => p('usuarios')]];
 
 export function CrmApp() {
@@ -41,6 +42,11 @@ export function CrmApp() {
   const api = useCallback(async (acao: string, d: object = {}) => { try { return await crm<any>(acao, d as any, await jwt()); } catch (e: any) { if (e.status === 401) { sair(); } throw e; } },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [jwt]);
+  const carregarContratacoes = useCallback(async () => {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/crm_contratacoes`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${await jwt()}` }, body: '{}' });
+    if (!r.ok) throw new Error(r.status === 401 ? 'Sessão encerrada. Entre novamente.' : 'Você não tem permissão para ver as contratações.');
+    return r.json();
+  }, [jwt]);
   const apiC = useCallback(async (acao: string, d: object = {}) => { try { return await crmCentral<any>(acao, d as any, await jwt()); } catch (e: any) { if (e.status === 401) { sair(); } throw e; } },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [jwt]);
@@ -76,6 +82,7 @@ export function CrmApp() {
       {aba === 'tarefas' && <Tarefas api={api} tick={tick} pode={pode} abrir={setAberto} recarregar={recarregar} />}
       {aba === 'agenda' && <Agenda {...comum} />}
       {aba === 'lancamentos' && <Lancamentos {...comum} />}
+      {aba === 'contratacoes' && <Contratacoes carregar={carregarContratacoes} tick={tick} />}
       {aba === 'assinaturas' && <Assinaturas {...comum} />}
       {aba === 'financeiro' && <Financeiro {...comum} />}
       {aba === 'marketing' && <Marketing {...comum} />}
