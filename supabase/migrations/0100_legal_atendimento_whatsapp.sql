@@ -1,0 +1,2 @@
+-- Publicação aceita WhatsApp como canal de atendimento (e-mail opcional) e as minutas passam a citar o WhatsApp.
+-- (função admin_legal_publicar e ajuste das minutas em rascunho aplicados no banco com o mesmo nome.)

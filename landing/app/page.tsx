@@ -94,7 +94,7 @@ export default async function Home() {
     </main>
     <footer className="rodape"><div className="wrap"><span className="rod-marca"><Image src="/logo-horizontal.png" alt="No Negócio — Gestão mais eficiente" width={180} height={38} /><span>© {new Date().getFullYear()} NO NEGÓCIO O.S. — Seu serviço organizado, seu negócio no controle.</span></span>
       <span className="rod-links"><a href="/politica-de-privacidade">Política de Privacidade</a> <a href="/termos-de-uso">Termos de Uso</a> <a href="/cancelamento-e-reembolso">Cancelamento e Reembolso</a> <a href="/politica-de-cookies">Política de Cookies</a> <a href="/cancelar">Solicitar cancelamento</a> <a href={`https://wa.me/${SITE.whatsapp}`}>Atendimento</a> <a href="/privacidade">Privacidade e proteção de dados</a><PreferenciasCookies /> <a className="cadeado" href={SITE.crmUrl} aria-label="Acesso restrito" title="Acesso restrito" rel="nofollow">🔒</a></span>
-      {empresaLegal && (empresaLegal.razao_social || empresaLegal.cnpj) ? <span className="rod-legal">{[empresaLegal.razao_social, empresaLegal.cnpj && `CPF/CNPJ ${empresaLegal.cnpj}`, empresaLegal.endereco, empresaLegal.email_atendimento].filter(Boolean).join(' · ')}</span> : null}
+      {empresaLegal && (empresaLegal.razao_social || empresaLegal.cnpj) ? <span className="rod-legal">{[empresaLegal.razao_social, empresaLegal.cnpj && `CPF/CNPJ ${empresaLegal.cnpj}`, empresaLegal.endereco, empresaLegal.email_atendimento || (empresaLegal.whatsapp ? `WhatsApp ${String(empresaLegal.whatsapp).replace(/^55(\d{2})(\d{5})(\d{4})$/, '($1) $2-$3')}` : null)].filter(Boolean).join(' · ')}</span> : null}
 </div></footer>
     <WhatsFlutuante />
     <Cookies />
