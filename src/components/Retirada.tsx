@@ -30,7 +30,7 @@ export function Retirada({ os, saldo }: { os: { id: string; numero: number; clie
   const retirar = useMutation({ mutationFn: async () => {
     const v = validarRetirada({ nome, conferido: conf }); if (v) throw new Error(v);
     // Mesma assinatura da aba Assinaturas (mesmo arquivo, sem upload nem novo desenho). Sem ela, usa a recebida por link, se houver.
-    const path: string | null = os.assinatura_cliente_path ?? q.data?.assinatura_remota_path ?? null;
+    const path: string | null = assinPath ?? q.data?.assinatura_remota_path ?? null;
     const { error } = await supabase.from('os_retirada').update({ retirado_em: new Date().toISOString(), retirado_por_nome: nome.trim(), retirado_documento: doc.trim() || null, estado_conferido: conf, obs: obs.trim() || null, assinatura_path: path }).eq('os_id', os.id);
     if (error) throw new Error('Não foi possível registrar a retirada. Tente novamente.'); },
     onSuccess: () => { setOk('Retirada registrada.'); setAberto(false); void inval(); }, onError: (e: any) => setErro(e.message) });
@@ -38,6 +38,8 @@ export function Retirada({ os, saldo }: { os: { id: string; numero: number; clie
   async function copiar() { try { if (Platform.OS === 'web' && (navigator as any).clipboard) await (navigator as any).clipboard.writeText(link!); setCopiado(true); } catch { setCopiado(false); } }
   async function baixarManual() { setBaixando(true); setErro(null); try { const { url, nome: n } = await gerarPdf('retirada', os.id); await baixarPdf(url, n); } catch (e: any) { setErro(e.message ?? 'Falha ao gerar o PDF.'); } setBaixando(false); }
   const ql = useQuery({ queryKey: ['qualidade-ok', os.id], queryFn: async () => { const { data, error } = await supabase.from('os_qualidade').select('aprovado_em').eq('os_id', os.id).maybeSingle(); if (error) throw error; return data as any; } });
+  const at = useQuery({ queryKey: ['os-assin-atual-ret', os.id, os.assinatura_cliente_path], enabled: !!os.assinatura_cliente_path, staleTime: 0, queryFn: async () => { const { data, error } = await supabase.rpc('os_assinatura_atual', { p_os: os.id }); if (error) throw error; return data !== false; } });
+  const assinDesat = !!os.assinatura_cliente_path && at.data === false; const assinPath = assinDesat ? null : (os.assinatura_cliente_path ?? null);
   const dg = useQuery({ queryKey: ['diagnostico-res', os.id], queryFn: async () => { const { data } = await supabase.from('os_diagnostico').select('resultado').eq('os_id', os.id).maybeSingle(); return data as any; } });
   if (q.isLoading || ql.isLoading || dg.isLoading) return null; const r = q.data;
   const liberado = !!ql.data?.aprovado_em || dg.data?.resultado === 'sem_reparo';
@@ -69,10 +71,10 @@ export function Retirada({ os, saldo }: { os: { id: string; numero: number; clie
             <View style={{ flex: 1 }}><Text style={{ color: tema.fg, fontWeight: '800', fontSize: 16 }}>O cliente conferiu o aparelho e recebeu tudo</Text>
               <Text style={{ color: conf ? '#16A34A' : '#B45309', fontSize: 13, marginTop: 2 }}>{conf ? 'Conferência marcada' : 'Obrigatório: toque para marcar antes de confirmar a retirada'}</Text></View>
           </Pressable>
-          {os.assinatura_cliente_path || r?.assinatura_remota_path
+          {assinPath || r?.assinatura_remota_path
             ? <Sucesso mensagem={`Assinatura do responsável já registrada${os.assinatura_cliente_em ? ' em ' + fmt(os.assinatura_cliente_em) : r?.assinatura_remota_em ? ' em ' + fmt(r.assinatura_remota_em) : ''}. Ela será usada nesta retirada, sem pedir outra.`} />
-            : <Texto testID="retirada-sem-assinatura" muted>Ainda sem assinatura do responsável. Colete na aba Assinaturas da O.S. (na entrega do equipamento) e volte para confirmar a retirada. A assinatura é opcional para confirmar.</Texto>}
-          {!os.assinatura_cliente_path && !r?.assinatura_remota_path ? <Cartao testID="retirada-assin-remota">
+            : <Texto testID="retirada-sem-assinatura" muted>{assinDesat ? "A assinatura registrada vale para uma versão anterior da O.S. (valores ou condições mudaram). Peça nova confirmação na aba Assinaturas. " : ""}Ainda sem assinatura válida do responsável. Colete na aba Assinaturas da O.S. (na entrega do equipamento) e volte para confirmar a retirada. A assinatura é opcional para confirmar.</Texto>}
+          {!assinPath && !r?.assinatura_remota_path ? <Cartao testID="retirada-assin-remota">
             <Texto style={{ fontWeight: '800' }}>Assinatura em papel</Texto>
             <Botao titulo="Baixar PDF para assinatura manual" variante="secundario" icone="download-outline" testID="ret-pdf-manual" carregando={baixando} onPress={() => void baixarManual()} />
           </Cartao> : null}

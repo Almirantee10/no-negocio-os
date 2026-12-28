@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { supabase } from '../lib/supabase';
+import { useQuery } from '@tanstack/react-query';
 import { useAjustesFin } from '../lib/queries/os';
 import { RelogioCircular } from './RelogioCircular';
 import { expandirRelogioFlutuante } from './CronometroFlutuante';
@@ -173,6 +174,9 @@ export function FluxoAtendimento(p: Props) {
   const itensResumo = rodando && cobrarHora && estSeg ? aplicarCobrancaAuto(itens, { horas: regsHoras(estSeg), valorHora: vHora != null ? Number(vHora) : null, cobrarHora, kms: regsKm, valorKm: vKm != null ? Number(vKm) : null, cobrarKm, equipe }, (i) => ({ ...i, custo_unit: 0 } as Item)) : itens;
   const adjR = ajusteFinal(itensResumo, parseBRL(desconto), negNum);
   const resumoFin = resumoFinanceiro(itensResumo, adjR.desconto, { acrescimo: adjR.acrescimo, tipoNegocio: os.tipo_negocio, modalidade: os.modalidade, valorHora: vHora != null ? Number(vHora) : null, valorKm: vKm != null ? Number(vKm) : null }); const [previa, setPrevia] = useState(false); const [erroPrevia, setErroPrevia] = useState<string | null>(null);
+  // Assinatura do responsável vale para os itens, valores e condições vistos por ele; se algo mudou depois, pede nova confirmação (a anterior fica no histórico).
+  const assinAtual = useQuery({ queryKey: ['os-assin-atual', os.id, adjR.total, [p.forma, p.condicao, p.venc, p.parcelas, p.obsPag].join('|'), itens.length, os.assinatura_cliente_path], enabled: (os.tipo_negocio === 'interna') && !!os.assinatura_cliente_path, staleTime: 0, queryFn: async () => { const { data, error } = await supabase.rpc('os_assinatura_atual', { p_os: os.id }); if (error) throw error; return data !== false; } });
+  const assinDesatualizada = (os.tipo_negocio === 'interna') && !!os.assinatura_cliente_path && assinAtual.data === false; const assinClienteOk = !!os.assinatura_cliente_path && !assinDesatualizada;
   const condPag: CondPag = { forma: p.forma, condicao: p.condicao, venc: p.venc, parcelas: p.parcelas, obs: p.obsPag };
   const mudarPag = (x: Partial<CondPag>) => { if (x.forma !== undefined) p.setForma(x.forma); if (x.condicao !== undefined) p.setCondicao(x.condicao); if (x.venc !== undefined) p.setVenc(x.venc); if (x.parcelas !== undefined) p.setParcelas(x.parcelas); if (x.obs !== undefined) p.setObsPag(x.obs); };
   // A prévia sempre usa o que está na tela: salva os campos (inclusive pagamento) antes de gerar. Não finaliza, não muda status, não gera cobrança.
@@ -181,7 +185,7 @@ export function FluxoAtendimento(p: Props) {
   const end = data.endereco ? [data.endereco.logradouro, data.endereco.numero, data.endereco.complemento, data.endereco.bairro, [data.endereco.cidade, data.endereco.uf].filter(Boolean).join('/')].filter(Boolean).join(', ') : null;
   const eq = os.equipamentos ? `${os.equipamentos.nome} ${os.equipamentos.marca ?? ''} ${os.equipamentos.modelo ?? ''}`.trim() : null;
   const pend = pendenciasFinalizacao({ tipoNegocio: os.tipo_negocio, usaHoras: usaH, usaKm: usaK, modoHoras: os.modo_horas, iniciado: !!os.iniciado_em, encerrado: !!os.encerrado_em, deslocamentos: data.deslocamentos, diagnostico: campos.diagnostico, servico: campos.servico,
-    fotosObrigatorias: entrada.fotos_obrigatorias, fotosAntes: entrada.fotos_antes, fotosDepois: entrada.fotos_depois, assinCliente: !!os.assinatura_cliente_path, assinTecnico: !!os.assinatura_tecnico_path });
+    fotosObrigatorias: entrada.fotos_obrigatorias, fotosAntes: entrada.fotos_antes, fotosDepois: entrada.fotos_depois, assinCliente: assinClienteOk, assinTecnico: !!os.assinatura_tecnico_path });
   const kmPend = usaK && kmPendente(data.deslocamentos);
   useEffect(() => { if (topico === 'km' && !kmAuto.current && os.modo_km === 'sem' && !data.deslocamentos.length && os.status !== 'concluida') { kmAuto.current = true; m.configKm.mutate({ id: os.id, modo_km: 'inicial_final' }); } }, [topico, os.modo_km]);
   async function confirmarFinal() { if (!os.usa_fluxo) { try { await m.definirHoras.mutateAsync({ id: os.id, modo: 'sem' }); } catch (e: any) { return setAviso(e.message); } } p.onFinalizar(); }
@@ -415,17 +419,18 @@ export function FluxoAtendimento(p: Props) {
         <PendentesDaOs osId={os.id} />
         {interna ? <>
           <Texto muted>Assinatura presencial na tela deste aparelho ou remota por link. Nome e CPF são opcionais.</Texto>
-          {!os.assinatura_cliente_path ? <AssinaturaRemota os={os as any} empresa={(emp as any)?.nome} /> : null}
+          {!assinClienteOk ? <AssinaturaRemota os={os as any} empresa={(emp as any)?.nome} /> : null}
           <Cartao testID="assin-responsavel">
             <Texto style={{ fontWeight: '800', fontSize: 16 }}>Responsável pela retirada</Texto>
             <Texto muted>Identificação de quem está retirando o equipamento.</Texto>
+            {assinDesatualizada ? <Cartao testID="assin-desatualizada"><Texto style={{ fontWeight: '800', color: tema.danger }}>Valores ou condições mudaram depois da assinatura</Texto><Texto muted>A assinatura registrada{os.assinatura_cliente_em ? ' em ' + fmt(os.assinatura_cliente_em) : ''} vale para a versão anterior da O.S. O responsável precisa conferir e assinar de novo. A assinatura anterior fica guardada no histórico.</Texto></Cartao> : null}
             <Texto testID="assin-aviso" style={{ fontWeight: '700' }}>Esta assinatura confirma o recebimento do equipamento e a conclusão da ordem de serviço.</Texto>
-            <Campo rotulo="Nome completo (opcional)" value={respNome} onChangeText={setRespNome} placeholder="Informe o nome" editable={!os.assinatura_cliente_path} testID="resp-nome" />
-            <Campo rotulo="CPF (opcional)" value={respDoc} onChangeText={(v) => { setRespErro(null); setRespDoc(v.replace(/\D/g, '').slice(0, 11).replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2')); }} placeholder="000.000.000-00" keyboardType="number-pad" editable={!os.assinatura_cliente_path} testID="resp-cpf" />
+            <Campo rotulo="Nome completo (opcional)" value={respNome} onChangeText={setRespNome} placeholder="Informe o nome" editable={!assinClienteOk} testID="resp-nome" />
+            <Campo rotulo="CPF (opcional)" value={respDoc} onChangeText={(v) => { setRespErro(null); setRespDoc(v.replace(/\D/g, '').slice(0, 11).replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2')); }} placeholder="000.000.000-00" keyboardType="number-pad" editable={!assinClienteOk} testID="resp-cpf" />
             {respErro ? <Erro mensagem={respErro} /> : null}
-            {!os.assinatura_cliente_path ? <Botao titulo="Usar dados do cliente" variante="secundario" onPress={() => { setRespNome(os.clientes.nome ?? ''); setRespErro(null); }} testID="resp-usar-cliente" /> : null}
-            <AssinaturaCanvas titulo="Assinatura do responsável pela retirada" assinada={!!os.assinatura_cliente_path} carregando={m.assinatura.isPending} onSalvar={(svg) => { if (respDoc && !cpfValido(respDoc)) { setRespErro('CPF inválido. Corrija ou deixe em branco.'); return; } p.run(() => m.assinatura.mutateAsync({ os: os.id, quem: 'cliente', svg, nome: respNome, doc: respDoc }), estaOnline() ? 'Assinatura do cliente salva.' : 'Assinatura do cliente guardada neste aparelho. Será enviada quando a internet voltar.'); }} />
-            {os.assinatura_cliente_path ? <Sucesso mensagem={`Assinatura registrada${os.assinatura_cliente_em ? ' em ' + fmt(os.assinatura_cliente_em) : ''}.`} /> : null}
+            {!assinClienteOk ? <Botao titulo="Usar dados do cliente" variante="secundario" onPress={() => { setRespNome(os.clientes.nome ?? ''); setRespErro(null); }} testID="resp-usar-cliente" /> : null}
+            <AssinaturaCanvas titulo="Assinatura do responsável pela retirada" assinada={assinClienteOk} carregando={m.assinatura.isPending} onSalvar={(svg) => { if (respDoc && !cpfValido(respDoc)) { setRespErro('CPF inválido. Corrija ou deixe em branco.'); return; } p.run(() => m.assinatura.mutateAsync({ os: os.id, quem: 'cliente', svg, nome: respNome, doc: respDoc }), estaOnline() ? 'Assinatura do cliente salva.' : 'Assinatura do cliente guardada neste aparelho. Será enviada quando a internet voltar.'); }} />
+            {assinClienteOk ? <Sucesso mensagem={`Assinatura registrada${os.assinatura_cliente_em ? ' em ' + fmt(os.assinatura_cliente_em) : ''}.`} /> : null}
           </Cartao>
           <Cartao testID="assin-tecnico">
             <Texto style={{ fontWeight: '800', fontSize: 16 }}>Assinatura do técnico</Texto>
