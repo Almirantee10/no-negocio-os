@@ -5,7 +5,7 @@ import { Botao, Cartao, Erro, Texto } from './ui';
 import { CamposPagamento } from './CamposPagamento';
 
 // Etapa "Pagamento" (antes da assinatura). Definir as condições não registra recebimento nem gera cobrança.
-export function EtapaPagamento({ total, valor, onChange, onPrevia, carregandoPrevia, erroPrevia }: { total: number; valor: CondPag; onChange: (p: Partial<CondPag>) => void; onPrevia: () => void; carregandoPrevia: boolean; erroPrevia: string | null }) {
+export function EtapaPagamento({ total, valor, onChange, onPrevia, carregandoPrevia, erroPrevia }: { total: number; valor: CondPag; onChange: (p: Partial<CondPag>) => void; onPrevia?: () => void; carregandoPrevia?: boolean; erroPrevia?: string | null }) {
   return (
     <Cartao testID="etapa-pagamento">
       <Texto style={{ fontWeight: '800', fontSize: 18 }}>Pagamento</Texto>
@@ -13,7 +13,7 @@ export function EtapaPagamento({ total, valor, onChange, onPrevia, carregandoPre
       <Texto style={{ fontWeight: '800', fontSize: 24 }} testID="pag-total">{formatBRL(total)}</Texto>
       <CamposPagamento total={total} valor={valor} onChange={onChange} />
       <Texto muted style={{ fontSize: 13 }}>Definir as condições não registra recebimento nem gera cobrança: a conta a receber só é criada ao finalizar a O.S.</Texto>
-      <Botao titulo="Visualizar prévia da O.S. em PDF" variante="secundario" icone="document-text-outline" onPress={onPrevia} carregando={carregandoPrevia} testID="previa-pdf" />
+      {onPrevia ? <Botao titulo="Visualizar prévia da O.S. em PDF" variante="secundario" icone="document-text-outline" onPress={onPrevia} carregando={!!carregandoPrevia} testID="previa-pdf" /> : null}
       {erroPrevia ? <Erro mensagem={erroPrevia} /> : null}
     </Cartao>
   );

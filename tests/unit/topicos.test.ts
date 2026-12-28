@@ -10,6 +10,10 @@ describe('tópicos da O.S.', () => {
   it('valor fechado com registro existente mantém o tópico', () => {
     expect(ids({ tipoNegocio: 'urbano', modalidade: 'valor_fechado', temHoras: true })).toContain('horas');
   });
+  it('interna: Pagamento vem antes do Resumo financeiro e das Assinaturas; outros segmentos mantêm a ordem anterior', () => {
+    const i = ids({ tipoNegocio: 'interna' }); expect(i.slice(-3)).toEqual(['pagamento', 'financeiro', 'assinaturas']);
+    expect(ids({ tipoNegocio: 'urbano' }).slice(-3)).toEqual(['financeiro', 'pagamento', 'assinaturas']);
+  });
   it('interna nunca tem horas/km e tem testes e mão de obra', () => {
     const i = ids({ tipoNegocio: 'interna', modalidade: 'hora_corrida', temHoras: true, temKm: true });
     expect(i).not.toContain('horas'); expect(i).not.toContain('km'); expect(i).toContain('qualidade');

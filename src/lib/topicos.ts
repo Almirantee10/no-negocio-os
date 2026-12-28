@@ -42,7 +42,8 @@ export function topicosDisponiveis(c: CtxTopicos): Topico[] {
   l.push(T.fotos);
   if (!interna) l.push(T.despesas);
   if (interna) l.push(T.qualidade);
-  l.push(T.financeiro, T.pagamento, T.assinaturas);
+  // Assistência interna: Pagamento antes do Resumo financeiro (o resumo já mostra as condições definidas e a prévia do PDF). Demais segmentos: ordem anterior.
+  if (interna) l.push(T.pagamento, T.financeiro, T.assinaturas); else l.push(T.financeiro, T.pagamento, T.assinaturas);
   return l;
 }
 

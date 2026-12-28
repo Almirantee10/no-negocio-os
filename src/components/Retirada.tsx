@@ -17,10 +17,11 @@ import { Botao, Campo, Cartao, Chip, Erro, Sucesso, Texto, Titulo } from './ui';
 const fmt = (v: string) => new Date(v).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 
 // Entrega e retirada da assistência: avisa o cliente que o aparelho está pronto (WhatsApp) e registra quem retirou, com conferência e assinatura opcional.
-export function Retirada({ os, saldo }: { os: { id: string; numero: number; clientes: { nome: string; whatsapp: string | null } }; saldo: number }) {
+// A assinatura do responsável pela retirada é coletada UMA vez, na aba Assinaturas da O.S. (os.assinatura_cliente_*); aqui ela só é reaproveitada.
+export function Retirada({ os, saldo }: { os: { id: string; numero: number; clientes: { nome: string; whatsapp: string | null }; assinatura_cliente_path?: string | null; assinatura_cliente_nome?: string | null; assinatura_cliente_doc?: string | null; assinatura_cliente_em?: string | null }; saldo: number }) {
   const { empresa, pode } = useSessao() as any; const qc = useQueryClient(); const editar = pode('os.editar');
   const q = useQuery({ queryKey: ['retirada', os.id], queryFn: async () => { const { data, error } = await supabase.from('os_retirada').select('pronto_em,retirado_em,retirado_por_nome,retirado_documento,estado_conferido,obs,assinatura_path,assinatura_remota_path,assinatura_remota_nome,assinatura_remota_em').eq('os_id', os.id).maybeSingle(); if (error) throw error; return data as any; } });
-  const [nome, setNome] = useState(''); const [doc, setDoc] = useState(''); const [obs, setObs] = useState(''); const [conf, setConf] = useState(false); const [svg, setSvg] = useState<string | null>(null);
+  const [nome, setNome] = useState(''); const [doc, setDoc] = useState(''); const [obs, setObs] = useState(''); const [conf, setConf] = useState(false);
   const tema = useTheme(); const [link, setLink] = useState<string | null>(null); const [copiado, setCopiado] = useState(false); const [baixando, setBaixando] = useState(false); const [gerando, setGerando] = useState(false); const [aberto, setAberto] = useState(false); const [erro, setErro] = useState<string | null>(null); const [ok, setOk] = useState<string | null>(null);
   const inval = () => { void qc.invalidateQueries({ queryKey: ['retirada-pronto', os.id] }); return qc.invalidateQueries({ queryKey: ['retirada', os.id] }); };
   const msg = mensagemPronto({ cliente: os.clientes.nome, empresa: empresa?.nome, numero: os.numero, saldo, valorFmt: formatBRL(saldo) });
@@ -28,8 +29,8 @@ export function Retirada({ os, saldo }: { os: { id: string; numero: number; clie
     onSuccess: () => { setOk('Aparelho marcado como pronto para retirada.'); void inval(); }, onError: (e: any) => setErro(e.message) });
   const retirar = useMutation({ mutationFn: async () => {
     const v = validarRetirada({ nome, conferido: conf }); if (v) throw new Error(v);
-    let path: string | null = q.data?.assinatura_remota_path ?? null;
-    if (svg) { path = `${empresa.id}/${os.id}/retirada-${Date.now()}.svg`; const up = await supabase.storage.from('midias').upload(path, new Blob([svg], { type: 'image/svg+xml' }), { contentType: 'image/svg+xml' }); if (up.error) throw new Error('Falha ao salvar a assinatura.'); }
+    // Mesma assinatura da aba Assinaturas (mesmo arquivo, sem upload nem novo desenho). Sem ela, usa a recebida por link, se houver.
+    const path: string | null = os.assinatura_cliente_path ?? q.data?.assinatura_remota_path ?? null;
     const { error } = await supabase.from('os_retirada').update({ retirado_em: new Date().toISOString(), retirado_por_nome: nome.trim(), retirado_documento: doc.trim() || null, estado_conferido: conf, obs: obs.trim() || null, assinatura_path: path }).eq('os_id', os.id);
     if (error) throw new Error('Não foi possível registrar a retirada. Tente novamente.'); },
     onSuccess: () => { setOk('Retirada registrada.'); setAberto(false); void inval(); }, onError: (e: any) => setErro(e.message) });
@@ -46,7 +47,7 @@ export function Retirada({ os, saldo }: { os: { id: string; numero: number; clie
       {r?.retirado_em ? <>
         <Texto testID="retirada-feita" style={{ fontWeight: '700' }}>✔ Retirado em {fmt(r.retirado_em)} por {r.retirado_por_nome}</Texto>
         {r.retirado_documento ? <Texto muted>Documento: {r.retirado_documento}</Texto> : null}
-        <Texto muted>Cliente conferiu o aparelho{r.assinatura_path ? ' · assinatura registrada' : ''}</Texto>
+        <Texto muted>Cliente conferiu o aparelho{r.assinatura_path ? ' · assinatura do responsável registrada' : ''}</Texto>
         {r.obs ? <Texto muted>{r.obs}</Texto> : null}
         <AcoesPdf tipo="retirada" id={os.id} rotulo={`Termo de retirada - O.S. #${os.numero}`} whatsapp={os.clientes.whatsapp} cliente={os.clientes.nome} numero={os.numero} empresa={empresa?.nome} />
       </> : !r?.pronto_em ? <>
@@ -57,7 +58,7 @@ export function Retirada({ os, saldo }: { os: { id: string; numero: number; clie
         <Texto testID="retirada-pronto" style={{ fontWeight: '700' }}>Pronto para retirada desde {fmt(r.pronto_em)}</Texto>
         {saldo > 0 ? <Texto muted>Saldo a receber: {formatBRL(saldo)}</Texto> : null}
         {os.clientes.whatsapp ? <Botao titulo="Avisar o cliente no WhatsApp" variante="secundario" icone="logo-whatsapp" testID="retirada-whats" onPress={() => Linking.openURL(whatsappLink(os.clientes.whatsapp!, msg))} /> : <Texto muted>Cliente sem WhatsApp cadastrado.</Texto>}
-        {editar && !aberto ? <Botao titulo="Registrar retirada" onPress={() => { setErro(null); setOk(null); if (!nome && r?.assinatura_remota_nome) setNome(r.assinatura_remota_nome); setAberto(true); }} testID="abrir-retirada" /> : null}
+        {editar && !aberto ? <Botao titulo="Registrar retirada" onPress={() => { setErro(null); setOk(null); if (!nome) { const n = os.assinatura_cliente_nome || r?.assinatura_remota_nome; if (n) setNome(n); } if (!doc && os.assinatura_cliente_doc) setDoc(os.assinatura_cliente_doc); setAberto(true); }} testID="abrir-retirada" /> : null}
         {aberto ? <View style={{ gap: 10 }} testID="form-retirada">
           <Campo rotulo="Quem está retirando? *" value={nome} onChangeText={(v) => { setNome(v); setErro(null); }} testID="ret-nome" />
           <Campo rotulo="Documento (opcional)" value={doc} onChangeText={setDoc} testID="ret-doc" />
@@ -68,19 +69,13 @@ export function Retirada({ os, saldo }: { os: { id: string; numero: number; clie
             <View style={{ flex: 1 }}><Text style={{ color: tema.fg, fontWeight: '800', fontSize: 16 }}>O cliente conferiu o aparelho e recebeu tudo</Text>
               <Text style={{ color: conf ? '#16A34A' : '#B45309', fontSize: 13, marginTop: 2 }}>{conf ? 'Conferência marcada' : 'Obrigatório: toque para marcar antes de confirmar a retirada'}</Text></View>
           </Pressable>
-          <AssinaturaCanvas titulo="Assinatura de quem retirou (opcional)" assinada={!!svg} onSalvar={(s) => setSvg(s)} />
-          {r?.assinatura_remota_em ? <Sucesso mensagem={`Assinatura recebida pelo link${r.assinatura_remota_nome ? ` de ${r.assinatura_remota_nome}` : ''} em ${fmt(r.assinatura_remota_em)}. Ela será usada na retirada.`} /> : null}
-          <Cartao testID="retirada-assin-remota">
-            <Texto style={{ fontWeight: '800' }}>Assinatura por link ou em papel</Texto>
-            {link ? <>
-              <Texto testID="ret-link">{link}</Texto>
-              {os.clientes.whatsapp ? <Botao titulo="Enviar link por WhatsApp" variante="secundario" icone="logo-whatsapp" testID="ret-link-whats" onPress={() => Linking.openURL(whatsappLink(os.clientes.whatsapp!, `Olá, ${os.clientes.nome}! Para confirmar a retirada do aparelho da O.S. #${os.numero}${empresa?.nome ? ` de ${empresa.nome}` : ''}, assine pelo celular: ${link}`))} /> : null}
-              <Botao titulo={copiado ? 'Link copiado' : 'Copiar link'} variante="secundario" icone="copy-outline" testID="ret-link-copiar" onPress={copiar} />
-              <Botao titulo="Já assinou? Atualizar" variante="secundario" testID="ret-link-atualizar" onPress={() => { void inval(); }} />
-            </> : null}
-            <Botao titulo={link ? 'Gerar novo link' : 'Gerar link de assinatura'} variante={link ? 'secundario' : 'primario'} testID="ret-link-gerar" carregando={gerando} onPress={() => void gerarLink()} />
+          {os.assinatura_cliente_path || r?.assinatura_remota_path
+            ? <Sucesso mensagem={`Assinatura do responsável já registrada${os.assinatura_cliente_em ? ' em ' + fmt(os.assinatura_cliente_em) : r?.assinatura_remota_em ? ' em ' + fmt(r.assinatura_remota_em) : ''}. Ela será usada nesta retirada, sem pedir outra.`} />
+            : <Texto testID="retirada-sem-assinatura" muted>Ainda sem assinatura do responsável. Colete na aba Assinaturas da O.S. (na entrega do equipamento) e volte para confirmar a retirada. A assinatura é opcional para confirmar.</Texto>}
+          {!os.assinatura_cliente_path && !r?.assinatura_remota_path ? <Cartao testID="retirada-assin-remota">
+            <Texto style={{ fontWeight: '800' }}>Assinatura em papel</Texto>
             <Botao titulo="Baixar PDF para assinatura manual" variante="secundario" icone="download-outline" testID="ret-pdf-manual" carregando={baixando} onPress={() => void baixarManual()} />
-          </Cartao>
+          </Cartao> : null}
           {erro ? <Erro mensagem={erro} /> : null}
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Botao titulo="Cancelar" variante="secundario" onPress={() => setAberto(false)} style={{ flex: 1 }} />

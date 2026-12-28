@@ -384,10 +384,16 @@ export function FluxoAtendimento(p: Props) {
         <AbaFotosOs osId={os.id} midias={midias} deslocamentos={data.deslocamentos} editavel={editavelOs} />
       </>;
       case 'despesas': return <><SeletorItens itens={itens} onChange={setItens} grupo="despesas" salvar={p.salvarAgora} categoriaId={os.categoria_equipamento_id} /><Cartao><Texto muted>Despesas adicionais {formatBRL(sub(['despesa']))}</Texto></Cartao></>;
-      case 'pagamento': return <EtapaPagamento total={adjR.total} valor={condPag} onChange={mudarPag} onPrevia={() => void verPrevia()} carregandoPrevia={previa} erroPrevia={erroPrevia} />;
+      case 'pagamento': return <EtapaPagamento total={adjR.total} valor={condPag} onChange={mudarPag} {...(interna ? {} : { onPrevia: () => void verPrevia(), carregandoPrevia: previa, erroPrevia })} />;
       case 'financeiro': return <>
         {interna && os.status !== 'cancelada' ? <CampoFotos osId={os.id} midias={midias} editavel={editavelOs} momento="depois" titulo="Fotos de depois" /> : null}
         <ResumoFinanceiro resumo={resumoFin} estimativa={rodando && !!estSeg} />
+        {interna ? <Cartao testID="resumo-pagamento"><Texto style={{ fontWeight: '800' }}>Condições de pagamento</Texto>
+          <Texto>{rotuloForma(condPag.forma)} · {rotuloCondicao(condPag.condicao)}{condPag.condicao === 'a_prazo' || condPag.condicao === 'parcelado' ? ` · vencimento ${condPag.venc}` : ''}{condPag.condicao === 'parcelado' ? ` · ${condPag.parcelas}x` : ''}</Texto>
+          {condPag.obs ? <Texto muted>{condPag.obs}</Texto> : null}
+          <Pressable onPress={() => ir('pagamento')} testID="resumo-editar-pagamento"><Texto style={{ color: tema.primary, fontWeight: '700' }}>Alterar na etapa Pagamento ›</Texto></Pressable>
+          <Botao titulo="Visualizar prévia da O.S. em PDF" variante="secundario" icone="document-text-outline" onPress={() => void verPrevia()} carregando={previa} testID="previa-pdf" />
+          {erroPrevia ? <Erro mensagem={erroPrevia} /> : null}</Cartao> : null}
         {pode('desconto.conceder') || pode('os.editar') ? <View style={{ gap: 8 }} testID="valor-negociado-bloco">
           <Campo rotulo="Valor final negociado (R$)" value={negociado} onChangeText={setNegociado} keyboardType="decimal-pad" placeholder={`Total calculado: ${formatBRL(adjR.subtotal)}`} testID="valor-negociado" />
           {negNum != null ? <>
@@ -412,12 +418,13 @@ export function FluxoAtendimento(p: Props) {
           {!os.assinatura_cliente_path ? <AssinaturaRemota os={os as any} empresa={(emp as any)?.nome} /> : null}
           <Cartao testID="assin-responsavel">
             <Texto style={{ fontWeight: '800', fontSize: 16 }}>Responsável pela retirada</Texto>
-            <Texto muted>Identificação de quem está recebendo o equipamento.</Texto>
+            <Texto muted>Identificação de quem está retirando o equipamento.</Texto>
+            <Texto testID="assin-aviso" style={{ fontWeight: '700' }}>Esta assinatura confirma o recebimento do equipamento e a conclusão da ordem de serviço.</Texto>
             <Campo rotulo="Nome completo (opcional)" value={respNome} onChangeText={setRespNome} placeholder="Informe o nome" editable={!os.assinatura_cliente_path} testID="resp-nome" />
             <Campo rotulo="CPF (opcional)" value={respDoc} onChangeText={(v) => { setRespErro(null); setRespDoc(v.replace(/\D/g, '').slice(0, 11).replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2')); }} placeholder="000.000.000-00" keyboardType="number-pad" editable={!os.assinatura_cliente_path} testID="resp-cpf" />
             {respErro ? <Erro mensagem={respErro} /> : null}
             {!os.assinatura_cliente_path ? <Botao titulo="Usar dados do cliente" variante="secundario" onPress={() => { setRespNome(os.clientes.nome ?? ''); setRespErro(null); }} testID="resp-usar-cliente" /> : null}
-            <AssinaturaCanvas titulo="Assinatura do cliente" assinada={!!os.assinatura_cliente_path} carregando={m.assinatura.isPending} onSalvar={(svg) => { if (respDoc && !cpfValido(respDoc)) { setRespErro('CPF inválido. Corrija ou deixe em branco.'); return; } p.run(() => m.assinatura.mutateAsync({ os: os.id, quem: 'cliente', svg, nome: respNome, doc: respDoc }), estaOnline() ? 'Assinatura do cliente salva.' : 'Assinatura do cliente guardada neste aparelho. Será enviada quando a internet voltar.'); }} />
+            <AssinaturaCanvas titulo="Assinatura do responsável pela retirada" assinada={!!os.assinatura_cliente_path} carregando={m.assinatura.isPending} onSalvar={(svg) => { if (respDoc && !cpfValido(respDoc)) { setRespErro('CPF inválido. Corrija ou deixe em branco.'); return; } p.run(() => m.assinatura.mutateAsync({ os: os.id, quem: 'cliente', svg, nome: respNome, doc: respDoc }), estaOnline() ? 'Assinatura do cliente salva.' : 'Assinatura do cliente guardada neste aparelho. Será enviada quando a internet voltar.'); }} />
             {os.assinatura_cliente_path ? <Sucesso mensagem={`Assinatura registrada${os.assinatura_cliente_em ? ' em ' + fmt(os.assinatura_cliente_em) : ''}.`} /> : null}
           </Cartao>
           <Cartao testID="assin-tecnico">
