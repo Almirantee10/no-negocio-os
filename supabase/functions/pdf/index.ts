@@ -129,13 +129,15 @@ Deno.serve(async (req) => {
         await doc.fotos('Registro fotográfico do deslocamento', itensKm);
         doc.bloco('Deslocamento total', kmTxt(Math.round(totalKm * 10) / 10));
       }
-      // REGISTRO FOTOGRÁFICO DO SERVIÇO: uma só seção, ordenada Antes, Durante e Depois (a antiga finalidade diagnóstico/serviço não divide mais).
-      const ORD: Record<string, number> = { antes: 0, outro: 1, depois: 2 };
-      const fs = midias.slice().sort((a: any, b: any) => (ORD[a.fase] ?? 0) - (ORD[b.fase] ?? 0) || new Date(a.criado_em).getTime() - new Date(b.criado_em).getTime());
-      if (fs.length) {
+      // REGISTRO FOTOGRÁFICO DO SERVIÇO: três grupos independentes (antes, durante, depois); grupo sem fotos não aparece. O limite de 20 fotos vale para o conjunto.
+      const GRUPOS: [string, string][] = [['antes', 'Fotos de antes do serviço'], ['outro', 'Fotos durante o serviço'], ['depois', 'Fotos de depois do serviço']];
+      let restam = 20;
+      for (const [fase, titulo] of GRUPOS) {
+        const fs = midias.filter((m: any) => (fase === 'antes' ? !['outro', 'depois'].includes(m.fase) : m.fase === fase)).sort((a: any, b: any) => new Date(a.criado_em).getTime() - new Date(b.criado_em).getTime()).slice(0, restam);
+        if (!fs.length) continue; restam -= fs.length;
         const itens: { img: any | null; legenda: string }[] = [];
-        for (const m of fs.slice(0, 20)) { const by = await baixarDe(empresaId, m.path); const img = by ? await doc.embutir(by, m.path) : null; itens.push({ img, legenda: `${MOMENTO[m.fase] ?? 'Antes'} · ${dh(m.criado_em)}${m.legenda ? ' · ' + m.legenda : ''}` }); }
-        await doc.fotos('Registro fotográfico do serviço', itens);
+        for (const m of fs) { const by = await baixarDe(empresaId, m.path); const img = by ? await doc.embutir(by, m.path) : null; itens.push({ img, legenda: `${dh(m.criado_em)}${m.legenda ? ' · ' + m.legenda : ''}` }); }
+        await doc.fotos(titulo, itens);
       }
     }
     const assin: any[] = []; const sc = await svgTxt(empresaId, o.assinatura_cliente_path); const st = await svgTxt(empresaId, o.assinatura_tecnico_path);

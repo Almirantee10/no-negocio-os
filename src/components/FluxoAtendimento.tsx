@@ -30,6 +30,7 @@ import { EtapaKmFinal, EtapaKmInicial } from './EtapasKm';
 import { AssinaturaCanvas } from './AssinaturaCanvas';
 import { AssinaturaRemota } from './AssinaturaRemota';
 import { OrcamentoOs } from './OrcamentoOs';
+import { EtapaOrcamento, RefOrcamentoAprovado, useOrcamentoDaOs } from './EtapaOrcamento';
 import { AcoesPdf } from './AcoesPdf';
 import { AntesDepois, FotosFase } from './FotosFase';
 import { AbaFotosOs, BotaoFotoAtendimento, CampoFotos } from './AbaFotosOs';
@@ -225,6 +226,7 @@ export function FluxoAtendimento(p: Props) {
   const sub = (tp: string[], semAuto = false) => itens.filter((i) => tp.includes(i.tipo) && !(semAuto && ehLinhaAuto(i.descricao))).reduce((a, i) => a + i.qtd * i.valor_unit, 0);
   const fgPri = corSobre(tema.primary);
   const interna = os.tipo_negocio === 'interna'; const editavelOs = os.status !== 'concluida' && os.status !== 'cancelada';
+  const orcQ = useOrcamentoDaOs(os.id, interna).data as any; const orcAprovado = !!orcQ && ['aprovado', 'convertido'].includes(orcQ.status); const orcAguardando = !!orcQ && ['enviado', 'visualizado'].includes(orcQ.status);
   const apont = data.apontamentos ?? [];
   async function novoApont() { await p.run(async () => { const loc = usarLoc ? await pegarLocal() : null; await m.novoApontamento.mutateAsync({ id: os.id, lat: loc?.lat, lng: loc?.lng }); setResumo(null); }, 'Novo apontamento iniciado. As horas anteriores foram mantidas.'); }
   const Apontamentos = () => apont.length ? (
@@ -374,6 +376,7 @@ export function FluxoAtendimento(p: Props) {
         <BotaoFotoAtendimento osId={os.id} editavel={editavelOs} momento="antes" />
         <Campo rotulo="Garantia (dias)" value={campos.garantia_dias} onChangeText={(v) => editar({ garantia_dias: v })} keyboardType="number-pad" />
       </>;
+      case 'orcamento': return p.salvarAgora ? <EtapaOrcamento os={os as any} itens={itens} setItens={setItens} desconto={adjR.desconto} editavel={editavelOs} empresaNome={emp?.nome} salvarAgora={p.salvarAgora} diagnostico={campos.diagnostico} defeito={campos.defeito} /> : null;
       case 'fotos': return <>
         {entrada.fotos_obrigatorias ? <Texto muted>Fotos antes e depois são obrigatórias nesta empresa.</Texto> : null}
         <AbaFotosOs osId={os.id} midias={midias} deslocamentos={data.deslocamentos} editavel={editavelOs} />
@@ -394,7 +397,8 @@ export function FluxoAtendimento(p: Props) {
         {ajustesFin.data?.length ? <Cartao testID="historico-ajustes"><Texto style={{ fontWeight: '700' }}>Ajustes do valor final</Texto>
           {ajustesFin.data.map((a) => <Texto key={a.id} muted style={{ fontSize: 13 }}>{fmt(a.criado_em)} · {a.user_id === session?.user.id ? 'Você' : (nomeTec(a.user_id) ?? 'Usuário')} · {a.valor_anterior != null ? formatBRL(Number(a.valor_anterior)) : 'valor calculado'} → {a.valor_novo != null ? formatBRL(Number(a.valor_novo)) : 'valor calculado'}</Texto>)}
         </Cartao> : null}
-        {p.salvarAgora && ((os as any).tipo_negocio === 'interna' || (os as any).modalidade === 'valor_fechado') && os.status !== 'cancelada' ? <OrcamentoOs os={os as any} itens={itens} desconto={adjR.desconto} editavel salvarAgora={p.salvarAgora} empresaNome={emp?.nome} /> : null}
+        {interna ? <RefOrcamentoAprovado osId={os.id} /> : null}
+        {p.salvarAgora && !interna && (os as any).modalidade === 'valor_fechado' && os.status !== 'cancelada' ? <OrcamentoOs os={os as any} itens={itens} desconto={adjR.desconto} editavel salvarAgora={p.salvarAgora} empresaNome={emp?.nome} /> : null}
         {pode('financeiro.ver') ? <Texto muted>Custo interno {formatBRL(t.custo)} · Margem estimada {formatBRL(t.margem)}</Texto> : null}
         <Texto muted>Os valores são atualizados na hora. Você pode consultar sem finalizar a O.S.</Texto>
       </>;
@@ -435,6 +439,7 @@ export function FluxoAtendimento(p: Props) {
       case 'servicos': return tem('servico') ? 'ok' : 'vazio';
       case 'pecas': return tem('peca', 'material') ? 'ok' : 'vazio';
       case 'despesas': return tem('despesa') ? 'ok' : 'vazio';
+      case 'orcamento': return (os as any).orcamento_dispensado_em || orcAprovado ? 'ok' : orcAguardando ? 'pend' : 'vazio';
       case 'diagnostico': return campos.diagnostico.trim() && campos.servico.trim() ? 'ok' : campos.diagnostico.trim() || campos.servico.trim() ? 'pend' : 'vazio';
       case 'fotos': { const a = midias.some((x) => x.tipo === 'foto' && x.fase === 'antes'); const d = midias.some((x) => x.tipo === 'foto' && x.fase === 'depois'); if (os.tipo_negocio === 'interna') return a && d ? 'ok' : a || d ? 'pend' : 'vazio'; return midias.some((x) => x.tipo === 'foto') ? 'ok' : 'vazio'; }
       case 'assinaturas': return os.assinatura_cliente_path && os.assinatura_tecnico_path ? 'ok' : os.assinatura_cliente_path || os.assinatura_tecnico_path ? 'pend' : 'vazio';

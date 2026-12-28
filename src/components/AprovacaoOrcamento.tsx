@@ -21,10 +21,10 @@ export function AprovacaoOrcamento({ orcId, cliente, onFeito }: { orcId: string;
     if (error) throw new Error(error.message.includes('vencido') ? 'O orçamento está vencido.' : error.message.includes('aguardando') ? 'Este orçamento não está mais aguardando aprovação.' : 'Não foi possível registrar a aprovação. Tente novamente.'); },
     onSuccess: () => { setAberto(false); void qc.invalidateQueries({ queryKey: ['orcamento'] }); void qc.invalidateQueries({ queryKey: ['orcamentos'] }); void qc.invalidateQueries({ queryKey: ['os'] }); onFeito('Aprovação registrada.'); },
     onError: (e: any) => setErro(e.message) });
-  if (!aberto) return <Botao titulo="Registrar aprovação (informativo)" variante="secundario" onPress={() => { setErro(null); setAberto(true); }} testID="abrir-aprovacao" />;
+  if (!aberto) return <Botao titulo="Registrar aprovação" variante="secundario" onPress={() => { setErro(null); setAberto(true); }} testID="abrir-aprovacao" />;
   return (
     <Cartao testID="form-aprovacao">
-      <Texto style={{ fontWeight: '800' }}>Aprovação do cliente</Texto><Texto muted>Registro informativo: não é obrigatório para executar a O.S.</Texto>
+      <Texto style={{ fontWeight: '800' }}>Aprovação do cliente</Texto><Texto muted>Registre como o cliente aprovou. Enviar o orçamento por WhatsApp não conta como aprovação.</Texto>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{FORMAS.map((f) => <Chip key={f.id} rotulo={f.rotulo} ativo={forma === f.id} testID={`aprov-${f.id}`} onPress={() => { setForma(f.id); setErro(null); }} />)}</View>
       <Campo rotulo="Quem aprovou? (opcional)" value={nome} onChangeText={(v) => { setNome(v); setErro(null); }} testID="aprov-nome" />
       {forma === 'presencial'

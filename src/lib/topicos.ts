@@ -1,5 +1,5 @@
 // Tópicos da O.S. aberta (central de atendimento com navegação livre). Funções puras, testadas em tests/unit/topicos.test.ts.
-export type TopicoId = 'geral' | 'km' | 'km_ini' | 'km_fim' | 'horas' | 'servicos' | 'pecas' | 'diagnostico' | 'fotos' | 'despesas' | 'financeiro' | 'pagamento' | 'qualidade' | 'assinaturas';
+export type TopicoId = 'geral' | 'km' | 'km_ini' | 'km_fim' | 'horas' | 'servicos' | 'pecas' | 'diagnostico' | 'orcamento' | 'fotos' | 'despesas' | 'financeiro' | 'pagamento' | 'qualidade' | 'assinaturas';
 export type Topico = { id: TopicoId; rotulo: string; icone: string };
 export type CtxTopicos = { tipoNegocio?: string | null; modalidade?: string | null; temHoras?: boolean; temKm?: boolean; temServicos?: boolean; modoKm?: string | null };
 
@@ -12,6 +12,7 @@ const T: Record<TopicoId, Topico> = {
   servicos: { id: 'servicos', rotulo: 'Serviços', icone: 'construct-outline' },
   pecas: { id: 'pecas', rotulo: 'Peças', icone: 'cube-outline' },
   diagnostico: { id: 'diagnostico', rotulo: 'Diagnóstico', icone: 'document-text-outline' },
+  orcamento: { id: 'orcamento', rotulo: 'Orçamento', icone: 'pricetag-outline' },
   fotos: { id: 'fotos', rotulo: 'Fotos', icone: 'camera-outline' },
   despesas: { id: 'despesas', rotulo: 'Despesas', icone: 'receipt-outline' },
   financeiro: { id: 'financeiro', rotulo: 'Resumo', icone: 'cash-outline' },
@@ -33,8 +34,10 @@ export function topicosDisponiveis(c: CtxTopicos): Topico[] {
   if (usaHoras(c)) l.push({ ...T.horas, rotulo: 'Mão de obra', icone: 'hammer-outline' });
   // Hora e KM: a mão de obra vem dos apontamentos, sem lançamento manual de serviços (a aba só aparece se já houver serviço lançado).
   const horaKm = !interna && c.modalidade === 'hora_corrida';
+  // Assistência interna: diagnóstico → orçamento → execução (mão de obra e peças).
+  if (interna) { l.push(T.diagnostico, T.orcamento); }
   if (!horaKm || c.temServicos) l.push(interna ? { ...T.servicos, rotulo: 'Mão de obra' } : T.servicos);
-  l.push(T.pecas, T.diagnostico);
+  l.push(T.pecas); if (!interna) l.push(T.diagnostico);
   if (kmSep) l.push(T.km_fim); else if (kmTotal) l.push(T.km);
   l.push(T.fotos);
   if (!interna) l.push(T.despesas);
