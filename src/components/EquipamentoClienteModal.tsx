@@ -33,7 +33,7 @@ export function EquipamentoClienteModal({ clienteId, aberto, onFechar, onSalvo, 
   return (
     <Modal visible={aberto} transparent animationType="fade" onRequestClose={() => { limpar(); onFechar(); }}>
       <View style={{ flex: 1, backgroundColor: '#000000AA', justifyContent: 'center', padding: 16 }}>
-        <View style={{ maxHeight: '92%', borderRadius: 18, backgroundColor: t.bg, padding: 16, gap: 10, borderWidth: 1, borderColor: t.border }} testID="modal-equipamento">
+        <View style={{ maxHeight: '92%', borderRadius: 18, backgroundColor: t.card, padding: 16, gap: 10, borderWidth: 1, borderColor: t.border }} testID="modal-equipamento">
           <Text style={{ color: t.fg, fontSize: 20, fontWeight: '800' }}>Novo equipamento do cliente</Text>
           <ScrollView contentContainerStyle={{ gap: 10 }} keyboardShouldPersistTaps="handled">
             {catsOk.length ? <Seletor rotulo="Categoria" titulo="Categoria" opcoes={catsOk.map((c) => ({ id: c.id, rotulo: c.nome }))} valor={cat} onChange={(v) => { setCat(v); setTipo(null); setMarca(null); setModelo(null); }} placeholder="Selecionar categoria" testID="neq-categoria" /> : null}

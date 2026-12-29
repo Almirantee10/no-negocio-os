@@ -26,7 +26,7 @@ export function Pagina({ titulo, sub, acoes, children }: { titulo: string; sub?:
 }
 export function Painel({ titulo, direita, children, style }: { titulo?: string; direita?: React.ReactNode; children: React.ReactNode; style?: any }) {
   const t = useTheme();
-  return <View style={[{ borderWidth: 1, borderColor: t.border, borderRadius: 14, padding: 16, gap: 12, backgroundColor: t.bg, minWidth: 0 }, style]}>
+  return <View style={[{ borderWidth: 1, borderColor: t.border, borderRadius: 14, padding: 16, gap: 12, backgroundColor: t.card, minWidth: 0 }, style]}>
     {titulo ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={{ color: t.fg, fontSize: 17, fontWeight: '800', flex: 1 }}>{titulo}</Text>{direita}</View> : null}{children}</View>;
 }
 export function GradeAuto({ children, min = 220, gap = 12 }: { children: React.ReactNode; min?: number; gap?: number }) {
@@ -56,7 +56,7 @@ export function BotaoMini({ titulo, onPress, icone, ativo, perigo, testID }: { t
 export function Caixa({ valor, onChange, placeholder, multiline, rotulo, teclado, testID }: { valor: string; onChange: (v: string) => void; placeholder?: string; multiline?: boolean; rotulo?: string; teclado?: any; testID?: string }) {
   const t = useTheme();
   return <View style={{ gap: 4, flex: 1, minWidth: 140 }}>{rotulo ? <Rotulo>{rotulo}</Rotulo> : null}<TextInput testID={testID} accessibilityLabel={rotulo ?? placeholder} value={valor} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={t.muted} multiline={multiline} keyboardType={teclado}
-    style={{ minHeight: multiline ? 90 : 44, borderWidth: 1, borderColor: t.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: multiline ? 10 : 8, color: t.fg, backgroundColor: t.bg, fontSize: 15, textAlignVertical: multiline ? 'top' : 'center' } as any} /></View>;
+    style={{ minHeight: multiline ? 90 : 44, borderWidth: 1, borderColor: t.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: multiline ? 10 : 8, color: t.fg, backgroundColor: t.card, fontSize: 15, textAlignVertical: multiline ? 'top' : 'center' } as any} /></View>;
 }
 export function Opcoes<T extends string>({ opcoes, valor, onChange }: { opcoes: { id: T; rotulo: string }[]; valor: T | null; onChange: (v: T) => void }) {
   return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{opcoes.map((o) => <BotaoMini key={o.id} titulo={o.rotulo} ativo={valor === o.id} onPress={() => onChange(o.id)} testID={`op-${o.id}`} />)}</View>;
@@ -65,7 +65,7 @@ export function Janela({ titulo, aberto, onFechar, children, largura = 560 }: { 
   const t = useTheme();
   return <Modal visible={aberto} transparent animationType="fade" onRequestClose={onFechar}>
     <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: 12 }}>
-      <Entrada style={{ width: "100%", alignItems: "center" }}><View testID="janela" style={{ width: '100%', maxWidth: largura, maxHeight: '92%', backgroundColor: t.bg, borderRadius: 16, borderWidth: 1, borderColor: t.border }}>
+      <Entrada style={{ width: "100%", alignItems: "center" }}><View testID="janela" style={{ width: '100%', maxWidth: largura, maxHeight: '92%', backgroundColor: t.card, borderRadius: 16, borderWidth: 1, borderColor: t.border }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', padding: 16, paddingBottom: 8 }}><Text accessibilityRole="header" style={{ color: t.fg, fontSize: 19, fontWeight: '800', flex: 1 }}>{titulo}</Text>
           <Pressable accessibilityLabel="Fechar" onPress={onFechar} style={{ minWidth: 40, minHeight: 40, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close" size={24} color={t.fg} /></Pressable></View>
         <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 4, gap: 12 }} keyboardShouldPersistTaps="handled">{children}</ScrollView>

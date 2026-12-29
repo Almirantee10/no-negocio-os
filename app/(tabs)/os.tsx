@@ -176,7 +176,7 @@ export default function PainelOs() {
       {selecionando && modoVis === 'cartoes' ? <AcoesEmLoteOs itens={itensVis.filter((o) => sel.has(o.id))} nomeTec={nomeEq} onSair={sair} /> : null}
       <Modal transparent visible={painelFa} animationType="fade" onRequestClose={() => setPainelFa(false)}>
         <Pressable accessibilityLabel="Fechar filtros" onPress={() => setPainelFa(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end', alignItems: 'center' }}>
-          <Pressable style={{ width: '100%', maxWidth: 520, backgroundColor: t.bg, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 16, paddingBottom: 24, borderWidth: 1, borderColor: t.border, gap: 10 }}>
+          <Pressable style={{ width: '100%', maxWidth: 520, backgroundColor: t.card, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 16, paddingBottom: 24, borderWidth: 1, borderColor: t.border, gap: 10 }}>
             <Text style={{ color: t.fg, fontSize: 18, fontWeight: '800' }}>Filtros</Text>
             <Seletor rotulo="Responsável" opcoes={(eqp.data ?? []).filter((m) => m.ativo).map((m) => ({ id: m.user_id, rotulo: m.nome }))} valor={rascFa.resp} onChange={(v) => setRascFa((x) => ({ ...x, resp: (v as string) || null }))} testID="fa-resp" />
             {pode('financeiro.ver') ? <Seletor rotulo="Situação financeira" opcoes={Object.entries(ROTULO_STATUS_FIN).map(([id, rotulo]) => ({ id, rotulo }))} valor={rascFa.fin} onChange={(v) => setRascFa((x) => ({ ...x, fin: (v as string) || null }))} testID="fa-fin" /> : null}

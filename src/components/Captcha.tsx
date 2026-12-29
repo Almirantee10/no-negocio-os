@@ -27,7 +27,8 @@ export function useCaptcha() {
   return { ativo, token, reiniciar, props: { onToken: setToken, onIndisponivel, versao } };
 }
 
-export function Captcha({ onToken, onIndisponivel, versao }: { onToken: (t: string | null) => void; onIndisponivel: () => void; versao: number }) {
+// discreto: modo oficial "interaction-only" da Cloudflare (o quadro só aparece se a verificação precisar de uma ação do usuário). A validação no servidor continua obrigatória.
+export function Captcha({ onToken, onIndisponivel, versao, discreto, tema }: { onToken: (t: string | null) => void; onIndisponivel: () => void; versao: number; discreto?: boolean; tema?: 'light' | 'dark' }) {
   const ref = useRef<any>(null);
   useEffect(() => {
     if (Platform.OS !== 'web' || !ref.current) return;
@@ -35,7 +36,7 @@ export function Captcha({ onToken, onIndisponivel, versao }: { onToken: (t: stri
     carregarScript().then(() => {
       if (cancelado || !ref.current) return;
       id = (window as any).turnstile.render(ref.current, {
-        sitekey: TURNSTILE_SITE_KEY, language: 'pt-br', theme: 'auto',
+        sitekey: TURNSTILE_SITE_KEY, language: 'pt-br', theme: tema ?? 'auto', ...(discreto ? { appearance: 'interaction-only' } : {}),
         callback: (t: string) => onToken(t),
         'expired-callback': () => onToken(null),
         'timeout-callback': () => onToken(null),
@@ -43,10 +44,10 @@ export function Captcha({ onToken, onIndisponivel, versao }: { onToken: (t: stri
       });
     }).catch(() => { onToken(null); onIndisponivel(); });
     return () => { cancelado = true; try { if (id) (window as any).turnstile?.remove(id); } catch { /* já removido */ } };
-  }, [versao, onToken, onIndisponivel]);
+  }, [versao, onToken, onIndisponivel, discreto, tema]);
   if (Platform.OS !== 'web') return null;
   return (
-    <View style={{ alignItems: 'center', marginVertical: 8, minHeight: 65 }} testID="captcha">
+    <View style={{ alignItems: 'center', marginVertical: discreto ? 0 : 8, minHeight: discreto ? 0 : 65 }} testID="captcha">
       {React.createElement('div', { ref })}
     </View>
   );

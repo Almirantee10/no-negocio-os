@@ -87,7 +87,7 @@ export function RecebimentoInterno({ os, empresaNome, equipamento, editavel, mid
             </Pressable>
             <Modal visible={modalAc} transparent animationType="fade" onRequestClose={() => setModalAc(false)}>
               <View style={{ flex: 1, backgroundColor: '#000000AA', justifyContent: 'center', padding: 16 }}>
-                <View style={{ maxHeight: '88%', borderRadius: 18, backgroundColor: t.bg, padding: 16, gap: 10, borderWidth: 1, borderColor: t.border }}>
+                <View style={{ maxHeight: '88%', borderRadius: 18, backgroundColor: t.card, padding: 16, gap: 10, borderWidth: 1, borderColor: t.border }}>
                   <Text style={{ color: t.fg, fontSize: 20, fontWeight: '800' }}>Acessórios recebidos</Text>
                   <Text style={{ color: t.muted }}>Toque no círculo para marcar o que veio junto. Toque de novo para desmarcar.</Text>
                   <ScrollView contentContainerStyle={{ gap: 8 }}>

@@ -72,7 +72,7 @@ export default function Servicos() {
         lista.map((s) => (
           <View key={s.id} testID={`srv-${s.nome}`} style={{ borderRadius: 14, borderWidth: 1, borderColor: tema.border, backgroundColor: tema.card, padding: 12, gap: 8, opacity: s.ativo ? 1 : 0.7 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: '#9333EA' + (tema.bg === '#FFFFFF' ? '1A' : '33'), alignItems: 'center', justifyContent: 'center' }}><Ionicons name="clipboard-outline" size={22} color="#9333EA" /></View>
+              <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: '#9333EA' + (tema.claro ? '1A' : '33'), alignItems: 'center', justifyContent: 'center' }}><Ionicons name="clipboard-outline" size={22} color="#9333EA" /></View>
               <View style={{ flex: 1 }}><Text style={{ color: tema.fg, fontWeight: '700', fontSize: 17 }}>{s.nome}</Text>
                 <Text style={{ color: s.ativo ? '#16A34A' : tema.muted, fontSize: 14 }}>{s.ativo ? 'Ativo' : 'Inativo'} · {brl(s.valor_padrao)}{s.unidade === 'hora' ? '/h' : ''}{s.garantia_dias ? ` · garantia ${s.garantia_dias} dias` : ''}</Text></View>
               {podeEditar ? <ToggleAtivo ativo={s.ativo} testID={`srv-${s.ativo ? 'desativar' : 'ativar'}-${s.nome}`} rotulo={`${s.ativo ? 'Desativar' : 'Ativar'} ${s.nome}`} onPress={() => alternar(s)} /> : null}

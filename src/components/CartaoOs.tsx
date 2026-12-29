@@ -118,7 +118,7 @@ export function CartaoOs({ o, tecnico, atrasada, onPress, selecao }: { o: any; t
       {erro ? <Text style={{ color: t.danger, fontSize: 13 }}>{erro}</Text> : null}
       <Modal transparent visible={menu} animationType="fade" onRequestClose={() => setMenu(false)}>
         <Pressable accessibilityLabel="Fechar menu" onPress={() => setMenu(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end', alignItems: 'center' }}>
-          <View style={{ width: '100%', maxWidth: 520, backgroundColor: t.bg, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 16, paddingBottom: 24, borderWidth: 1, borderColor: t.border, gap: 4 }}>
+          <View style={{ width: '100%', maxWidth: 520, backgroundColor: t.card, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 16, paddingBottom: 24, borderWidth: 1, borderColor: t.border, gap: 4 }}>
             <Text style={{ color: t.fg, fontSize: 17, fontWeight: '800' }}>O.S. Nº {num}</Text>
             <Text style={{ color: t.muted, fontSize: 14, marginBottom: 8 }}>{o.clientes?.nome}</Text>
             {tela === 'menu' ? ([

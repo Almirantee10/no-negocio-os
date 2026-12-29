@@ -26,7 +26,7 @@ const ICONE_KPI: [RegExp, string, string][] = [
   [/andamento|reparo|atendimento/i, 'play-circle-outline', '#16A34A'], [/abertas|recebidos/i, 'clipboard-outline', '#2563EB'], [/hora|km/i, 'time-outline', '#16A34A'],
 ];
 function Kpi({ rotulo, valor, alerta, onPress, id, i = 0, cor }: { rotulo: string; valor: string; alerta?: boolean; onPress?: () => void; id?: string; i?: number; cor?: string }) {
-  const t = useTheme(); const m = ICONE_KPI.find(([r]) => r.test(rotulo)); const c = alerta ? '#DC2626' : cor ?? m?.[2] ?? '#16A34A'; const claro = t.bg === '#FFFFFF';
+  const t = useTheme(); const m = ICONE_KPI.find(([r]) => r.test(rotulo)); const c = alerta ? '#DC2626' : cor ?? m?.[2] ?? '#16A34A'; const claro = t.claro;
   return (
     <Entrada indice={i} style={{ flexBasis: '47%', flexGrow: 1, minWidth: 150 }}>
       <Pressable testID={id ? `${id}-cartao` : undefined} disabled={!onPress} onPress={onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={`${rotulo}: ${valor}`}

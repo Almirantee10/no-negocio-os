@@ -41,7 +41,7 @@ export function Tabela<T extends { id: string }>({ colunas, linhas, onAbrir, pai
           </Pressable>))}
       </View>
       {painel && sel ? (
-        <View testID="painel-lateral" style={{ width: 340, borderWidth: 1, borderColor: t.border, borderRadius: 12, padding: 14, gap: 10, backgroundColor: t.bg }}>
+        <View testID="painel-lateral" style={{ width: 340, borderWidth: 1, borderColor: t.border, borderRadius: 12, padding: 14, gap: 10, backgroundColor: t.card }}>
           <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}><Pressable accessibilityLabel="Fechar painel" onPress={() => setSelId(null)} style={{ minWidth: 36, minHeight: 36, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close" size={22} color={t.fg} /></Pressable></View>
           {painel(sel)}
           <Botao titulo={rotuloAbrir} onPress={() => onAbrir(sel)} testID="painel-abrir" />

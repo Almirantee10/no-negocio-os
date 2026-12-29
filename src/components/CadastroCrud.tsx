@@ -12,7 +12,7 @@ import { Campo, Carregando, Chip, Erro, Sucesso, Texto } from './ui';
 // Lista padrão dos cadastros (cartões): registros da categoria/escopo, ativar, subir, descer, editar, excluir e adicionar.
 // A ordem definida aqui é a ordem usada na abertura da O.S.
 export function CadastroCrud({ tabela, cor, icone, singular, escopo, tiposVinculo, filtro, titulo }: { tabela: Tabela; cor: string; icone: any; singular: string; escopo?: { col: 'categoria_id' | 'marca_id'; valor: string | null }; tiposVinculo?: CadItem[]; filtro?: (x: CadItem) => boolean; titulo?: string }) {
-  const t = useTheme(); const q = useCadastro(tabela); const m = useCadastroMut(tabela); const claro = t.bg === '#FFFFFF';
+  const t = useTheme(); const q = useCadastro(tabela); const m = useCadastroMut(tabela); const claro = t.claro;
   const [busca, setBusca] = useState(''); const [estado, setEstado] = useState<'todos' | 'ativos' | 'inativos'>('todos');
   const catsQ = useCadastro('categorias_equipamento'); const [catEd, setCatEd] = useState<string | null>(null); const [novo, setNovo] = useState(''); const [novoTipos, setNovoTipos] = useState<string[]>([]); const [edit, setEdit] = useState<string | null>(null); const [nomeEd, setNomeEd] = useState(''); const [tiposEd, setTiposEd] = useState<string[]>([]);
   const [erro, setErro] = useState<string | null>(null); const [ok, setOk] = useState<string | null>(null);

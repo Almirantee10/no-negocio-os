@@ -14,7 +14,7 @@ import { Erro, Texto } from './ui';
 type Item = { id: string; nome: string; ativo: boolean; sub?: string };
 // Seção recolhível (mesmo padrão dos acessórios vinculados): contagem, lista, remover vínculo e adicionar em lote.
 function Secao({ id, titulo, icone, cor, itens, disponiveis, vazio, onAdd, onRemove, onMover, onEditar, extra }: { id: string; titulo: string; icone: any; cor: string; itens: Item[]; disponiveis: Item[]; vazio: string; onAdd: (ids: string[]) => Promise<void>; onRemove: (id: string) => Promise<void>; onMover?: (id: string, dir: -1 | 1) => Promise<void>; onEditar?: (id: string) => void; extra?: React.ReactNode }) {
-  const t = useTheme(); const claro = t.bg === '#FFFFFF'; const tint = cor + (claro ? '14' : '26');
+  const t = useTheme(); const claro = t.claro; const tint = cor + (claro ? '14' : '26');
   const [aberto, setAberto] = useState(false); const [modal, setModal] = useState(false); const [busca, setBusca] = useState(''); const [sel, setSel] = useState<string[]>([]); const [erro, setErro] = useState<string | null>(null);
   const run = async (f: () => Promise<void>) => { setErro(null); try { await f(); } catch (e: any) { setErro(e.message); } };
   const ja = new Set(itens.map((x) => x.id)); const lista = disponiveis.filter((x) => x.ativo && (!busca.trim() || x.nome.toLowerCase().includes(busca.trim().toLowerCase())));

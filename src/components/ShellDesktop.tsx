@@ -48,7 +48,7 @@ export function ShellDesktop({ children }: { children: React.ReactNode }) {
     d.addEventListener('keydown', h); return () => d.removeEventListener('keydown', h);
   }, [recolhido, rotasMenu.join('|')]);
   const n = useNotificacoes(); const novas = (n.data ?? []).filter((x) => !x.lida);
-  const tl = useTemaLocal(); const m = useMarca(); const escuro = t.bg === '#0A0A0A'; void tl; void m;
+  const tl = useTemaLocal(); const m = useMarca(); const escuro = !t.claro; void tl; void m;
   const larg = recolhido ? 72 : 272; const ir = (r: string) => { setAberto(null); router.push(r as any); };
   const res = useQuery({ queryKey: ['busca-global', empresa?.id, busca], enabled: busca.trim().length >= 2, queryFn: async () => {
     const q = busca.trim(); const termo = q.replace(/[%_]/g, '');
@@ -91,7 +91,7 @@ export function ShellDesktop({ children }: { children: React.ReactNode }) {
         </View>
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <View style={{ height: 60, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, borderBottomWidth: 1, borderBottomColor: t.border, backgroundColor: t.bg, zIndex: 20 }} testID="cabecalho-desktop">
+        <View style={{ height: 60, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, borderBottomWidth: 1, borderBottomColor: t.border, backgroundColor: t.card, zIndex: 20 }} testID="cabecalho-desktop">
           <View style={{ flex: 1, maxWidth: 460, zIndex: 30 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: t.border, backgroundColor: t.card }}>
               <Ionicons name="search" size={18} color={t.muted} />

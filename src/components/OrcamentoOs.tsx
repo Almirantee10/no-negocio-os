@@ -27,7 +27,7 @@ export function VincularOrcamento({ osId, clienteId, temItens, onFeito, antes }:
     <Pressable onPress={() => { setErro(null); setConf(null); setAberto(true); }} accessibilityRole="button" testID="vincular-orcamento" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: t.muted, textDecorationLine: 'underline' }}>Vincular orçamento existente</Text></Pressable>
     <Modal visible={aberto} transparent animationType="fade" onRequestClose={() => setAberto(false)}>
       <View style={{ flex: 1, backgroundColor: '#000000AA', justifyContent: 'center', padding: 16 }}>
-        <View style={{ maxHeight: '85%', borderRadius: 18, backgroundColor: t.bg, padding: 16, gap: 10, borderWidth: 1, borderColor: t.border }}>
+        <View style={{ maxHeight: '85%', borderRadius: 18, backgroundColor: t.card, padding: 16, gap: 10, borderWidth: 1, borderColor: t.border }}>
           <Text style={{ color: t.fg, fontSize: 20, fontWeight: '800' }}>Vincular orçamento</Text>
           <Text style={{ color: t.muted }}>Serviços, peças e valores do orçamento escolhido serão importados para esta O.S.</Text>
           {erro ? <Erro mensagem={erro} /> : null}

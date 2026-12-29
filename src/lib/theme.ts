@@ -1,16 +1,22 @@
 export type Palette = {
   bg: string; fg: string; muted: string; primary: string; onPrimary: string;
   card: string; border: string; danger: string;
+  /** true no tema claro. Use no lugar de comparar `bg` com uma cor fixa. */
+  claro: boolean;
+  /** Fundo de campos de preenchimento (neutro, um tom acima/abaixo do cartão). */
+  campo: string;
+  /** Verde Premium: botões principais e áreas de destaque. */
+  premium: string;
 };
 
 export const theme: { light: Palette; dark: Palette } = {
   light: {
-    bg: '#FFFFFF', fg: '#0A0A0A', muted: '#525252', primary: '#166534', onPrimary: '#FFFFFF',
-    card: '#F4F4F5', border: '#D4D4D8', danger: '#B91C1C',
+    bg: '#F5F6F5', fg: '#18251D', muted: '#65736B', primary: '#166534', onPrimary: '#FFFFFF',
+    card: '#FFFFFF', border: '#E0E5E1', danger: '#B91C1C', claro: true, campo: '#FFFFFF', premium: '#143D2C',
   },
   dark: {
-    bg: '#0A0A0A', fg: '#FAFAFA', muted: '#A3A3A3', primary: '#22C55E', onPrimary: '#052E16',
-    card: '#171717', border: '#2E2E2E', danger: '#F87171',
+    bg: '#14251C', fg: '#EEF3EF', muted: '#A4B5AA', primary: '#4ADE80', onPrimary: '#052E16',
+    card: '#1B3024', border: '#2C4636', danger: '#F87171', claro: false, campo: '#20372A', premium: '#143D2C',
   },
 };
 

@@ -23,7 +23,7 @@ export default function TabsLayout() {
           </View>
         </View>)}
       <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: t.primary, tabBarInactiveTintColor: t.muted,
-        tabBarStyle: desktop ? { display: 'none' } : { backgroundColor: t.bg, borderTopColor: t.border, height: 60 + ins.bottom, paddingBottom: ins.bottom + 4, paddingTop: 6 }, tabBarLabelStyle: { fontSize: 11, fontWeight: '600' } }}>
+        tabBarStyle: desktop ? { display: 'none' } : { backgroundColor: t.card, borderTopColor: t.border, height: 60 + ins.bottom, paddingBottom: ins.bottom + 4, paddingTop: 6 }, tabBarLabelStyle: { fontSize: 11, fontWeight: '600' } }}>
         <Tabs.Screen name="mais" options={{ title: 'Mais', tabBarIcon: icone('menu-outline', 'menu'),
           tabBarButton: (props: any) => (
             <Pressable testID="tab-mais" accessibilityRole="button" accessibilityLabel="Mais" onPress={() => setLateral(true)} style={props.style}>

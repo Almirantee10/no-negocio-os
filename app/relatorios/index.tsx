@@ -19,7 +19,7 @@ export default function Relatorios() {
     setOk(null); setErro(null); setOcupado(id);
     try { await salvarTexto(nome, await fn()); setOk('Arquivo gerado. Ele abre no Excel.'); } catch (e: any) { setErro(e.message ?? 'Não foi possível gerar o relatório.'); } finally { setOcupado(null); }
   }
-  const t = useTheme(); const claro = t.bg === '#FFFFFF';
+  const t = useTheme(); const claro = t.claro;
   const Categoria = ({ icone, cor, titulo, sub, children, id }: { icone: string; cor: string; titulo: string; sub: string; children: React.ReactNode; id: string }) => (
     <View testID={`rel-cat-${id}`} style={{ backgroundColor: claro ? '#FFFFFF' : t.card, borderRadius: 16, borderWidth: 1, borderColor: t.border, padding: 14, gap: 10, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>

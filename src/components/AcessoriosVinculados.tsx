@@ -9,7 +9,7 @@ import { Erro, Texto } from './ui';
 
 // Seção recolhível do cartão de tipo de equipamento: acessórios deste equipamento (independentes dos demais).
 export function AcessoriosVinculados({ tipoId, categoriaId }: { tipoId: string; categoriaId: string | null | undefined }) {
-  const t = useTheme(); const claro = t.bg === '#FFFFFF'; const ac = useCadastro('acessorios'); const vq = useVinculos(); const m = useVinculosMut();
+  const t = useTheme(); const claro = t.claro; const ac = useCadastro('acessorios'); const vq = useVinculos(); const m = useVinculosMut();
   const [aberto, setAberto] = useState(false); const [modal, setModal] = useState(false); const [busca, setBusca] = useState(''); const [sel, setSel] = useState<string[]>([]); const [erro, setErro] = useState<string | null>(null);
   const todos = ac.data ?? []; const mine = (vq.data ?? []).filter((v) => v.tipo_id === tipoId).sort((a, b) => a.ordem - b.ordem);
   const linhas = mine.map((v) => ({ v, a: todos.find((x) => x.id === v.acessorio_id) })).filter((x) => x.a) as { v: { acessorio_id: string; ordem: number }; a: { id: string; nome: string; ativo: boolean } }[];

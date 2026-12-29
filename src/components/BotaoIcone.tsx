@@ -8,7 +8,7 @@ export type TipoAcao = 'adicionar' | 'editar' | 'excluir' | 'subir' | 'descer' |
 const ICONE: Record<TipoAcao, any> = { adicionar: 'add', editar: 'create-outline', excluir: 'trash-outline', subir: 'arrow-up', descer: 'arrow-down', vincular: 'link-outline', remover: 'unlink-outline', expandir: 'chevron-down' };
 export const VERDE = '#16A34A'; export const VERMELHO = '#DC2626';
 export function BotaoIcone({ tipo, rotulo, onPress, testID, desabilitado, destaque }: { tipo: TipoAcao; rotulo: string; onPress: () => void; testID?: string; desabilitado?: boolean; destaque?: boolean }) {
-  const t = useTheme(); const claro = t.bg === '#FFFFFF';
+  const t = useTheme(); const claro = t.claro;
   const verde = tipo === 'adicionar'; const perigo = tipo === 'excluir' || tipo === 'remover';
   const fundo = verde ? VERDE : perigo ? VERMELHO + (claro ? '14' : '26') : destaque ? VERDE + (claro ? '1A' : '33') : 'transparent';
   const cor = verde ? '#FFFFFF' : perigo ? VERMELHO : destaque ? VERDE : t.fg;
