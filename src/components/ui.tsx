@@ -9,6 +9,7 @@ import { estiloBotao, type VarianteBotao } from '../lib/estiloBotao';
 import { useLayout } from '../lib/useLayout';
 import { Ionicons } from '@expo/vector-icons';
 import { BannerAssinatura } from './AvisoAssinatura';
+import { Icone } from './Icone';
 
 export function Tela({ children, scroll = true, padding = 16, colunas = false }: { children: React.ReactNode; scroll?: boolean; padding?: number; colunas?: boolean }) {
   const t = useTheme(); const L = useLayout();
@@ -104,13 +105,20 @@ export function EstadoVazio({ titulo, texto, acao }: { titulo: string; texto?: s
     </View>
   );
 }
-// Confirmação discreta: no navegador aparece como aviso flutuante e some sozinha (5 s); no celular fica na tela, sem bloquear nada.
+// Confirmação discreta (toast): no navegador aparece no topo, sobre o conteúdo, e some sozinha em 3 s (toque para fechar); no celular nativo fica na tela, sem bloquear nada.
 export function Sucesso({ mensagem }: { mensagem: string }) {
   const t = useTheme(); const reduzido = useMovimentoReduzido(); const [visivel, setVisivel] = React.useState(true); const op = React.useRef(new Animated.Value(reduzido ? 1 : 0)).current;
-  React.useEffect(() => { setVisivel(true); if (!reduzido) Animated.timing(op, { toValue: 1, duration: 160, useNativeDriver: true }).start(); if (Platform.OS !== 'web') return; const h = setTimeout(() => setVisivel(false), 5000); return () => clearTimeout(h); }, [mensagem, reduzido, op]);
+  React.useEffect(() => { setVisivel(true); if (!reduzido) Animated.timing(op, { toValue: 1, duration: 180, useNativeDriver: true }).start(); if (Platform.OS !== 'web') return; const h = setTimeout(() => setVisivel(false), 3000); return () => clearTimeout(h); }, [mensagem, reduzido, op]);
   if (!visivel) return null;
-  const flutuante = Platform.OS === 'web' ? ({ position: 'fixed', left: 16, right: 16, bottom: 24, maxWidth: 480, alignSelf: 'center', zIndex: 50, pointerEvents: 'none', boxShadow: '0 4px 14px rgba(0,0,0,0.25)' } as any) : null;
-  return <Animated.View accessibilityRole="alert" style={[{ padding: 12, borderRadius: 12, backgroundColor: t.primary, opacity: op, transform: [{ scale: op.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) }] }, flutuante]}><Text style={{ color: t.onPrimary, fontWeight: '700' }}>{mensagem}</Text></Animated.View>;
+  const web = Platform.OS === 'web';
+  const flutuante = web ? ({ position: 'fixed', left: 16, right: 16, top: 'calc(env(safe-area-inset-top, 0px) + 12px)', maxWidth: 480, alignSelf: 'center', zIndex: 60, boxShadow: '0 8px 24px rgba(0,0,0,0.28)' } as any) : null;
+  return (
+    <Animated.View accessibilityRole="alert" style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 12, backgroundColor: t.claro ? t.premium : '#1F3A2A', borderWidth: t.claro ? 0 : 1, borderColor: '#2C4636', opacity: op, transform: [{ translateY: op.interpolate({ inputRange: [0, 1], outputRange: [-8, 0] }) }] }, flutuante]}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Fechar aviso" onPress={() => setVisivel(false)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+        <Icone nome="CheckCircle" tamanho={22} cor="#4ADE80" ativo />
+        <Text style={{ color: '#FFFFFF', fontWeight: '500', fontSize: 15, flex: 1 }}>{mensagem}</Text>
+      </Pressable>
+    </Animated.View>);
 }
 
 import { router } from 'expo-router';
