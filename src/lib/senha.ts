@@ -3,12 +3,21 @@ export const DICA_SENHA = 'Use no mínimo 8 caracteres, com letras e números.';
 
 export const MSG_SENHAS_DIFERENTES = 'As senhas devem ser iguais.';
 
+export const MSG_SENHA_COMUM = 'Essa senha é muito comum e fácil de adivinhar. Escolha outra.';
+// Senhas mais usadas no Brasil e no mundo (o bloqueio automático de senhas vazadas do Supabase é recurso de plano pago).
+const COMUNS = new Set(['senha123', 'senha1234', 'senha12345', 'abc12345', 'abcd1234', 'qwerty123', 'qwerty12', 'qwer1234', 'asdf1234', 'asdfghj1', 'password1', 'password12', 'password123', 'passw0rd', 'p4ssw0rd', 'brasil123', 'brasil12', 'mudar123', 'mudar@123', 'admin123', 'admin1234', 'teste123', 'teste1234', 'welcome1', 'iloveyou1', 'flamengo1', 'corinthians1', 'palmeiras1', 'eduardo123', 'nonegocio1', 'nonegocio123', 'aaaaaaa1', 'a1234567', 'a12345678', '1q2w3e4r', '1qaz2wsx', 'q1w2e3r4', 'a1b2c3d4', 'abc123456', 'minhasenha1', 'minhasenha123']);
+export function senhaComum(s: string): boolean {
+  const k = s.toLowerCase(); if (COMUNS.has(k)) return true;
+  if (/^(.)\1+\d?$/.test(k)) return true;                                   // repetições (aaaaaaaa1)
+  return /^(?:[a-z]{1,4}|\d{1,4})\d{4,8}$/.test(k) && /(?:01234|12345|23456|34567|45678|56789|98765|87654)/.test(k);   // sequências (abc12345, user123456)
+}
+
 export function validarSenha(s: string): string | null {
   const falta: string[] = [];
   if (s.length < 8) falta.push('pelo menos 8 caracteres');
   if (!/[A-Za-z]/.test(s)) falta.push('letras');
   if (!/\d/.test(s)) falta.push('números');
-  if (!falta.length) return null;
+  if (!falta.length) return senhaComum(s) ? MSG_SENHA_COMUM : null;
   const lista = falta.length === 1 ? falta[0] : `${falta.slice(0, -1).join(', ')} e ${falta[falta.length - 1]}`;
   return `A senha precisa ter ${lista}.`;
 }

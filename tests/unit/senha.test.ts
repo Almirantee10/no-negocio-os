@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { erroSenhaSupabase, validarSenha } from '../../src/lib/senha';
+import { erroSenhaSupabase, validarSenha, MSG_SENHA_COMUM } from '../../src/lib/senha';
 
 describe('senha', () => {
   it('aceita letras e números, sem exigir maiúscula', () => { expect(validarSenha('abcdefg1')).toBeNull(); expect(validarSenha('Abcdef12')).toBeNull(); });
@@ -15,5 +15,10 @@ describe('senha', () => {
     expect(erroSenhaSupabase({ code: 'same_password', message: 'x' })).toMatch(/diferente/);
     expect(erroSenhaSupabase({ code: 'weak_password', message: 'x', reasons: ['pwned'] } as any)).toMatch(/vazamentos/);
     expect(erroSenhaSupabase({ message: 'algo estranho' })).toBe('Não foi possível salvar a senha. Tente novamente.');
+  });
+  it('recusa senhas muito comuns, mas aceita senhas normais', () => {
+    expect(validarSenha('senha123')).toBe(MSG_SENHA_COMUM); expect(validarSenha('Password123')).toBe(MSG_SENHA_COMUM); expect(validarSenha('abc12345')).toBe(MSG_SENHA_COMUM);
+    expect(validarSenha('aaaaaaa1')).toBe(MSG_SENHA_COMUM);
+    expect(validarSenha('Cafe7Lua93')).toBeNull(); expect(validarSenha('Abcdef12')).toBeNull();
   });
 });
