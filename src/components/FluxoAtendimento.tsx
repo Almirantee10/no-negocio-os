@@ -7,7 +7,7 @@ import { expandirRelogioFlutuante } from './CronometroFlutuante';
 import { MENU } from '../lib/menuCores';
 import { CampoData } from './CampoData';
 import { useNomesEquipe } from '../lib/queries/equipe';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import * as Location from 'expo-location';
 import type { useOs } from '../lib/queries/os';
@@ -146,6 +146,10 @@ export function FluxoAtendimento(p: Props) {
   const ctx = { tipoNegocio: os.tipo_negocio, modalidade: os.modalidade, temHoras: !!os.iniciado_em || os.horas_manual_seg != null, temKm: data.deslocamentos.length > 0, modoKm: os.modo_km, temServicos: itens.some((i) => i.tipo === 'servico' && !ehLinhaAuto(i.descricao)) };
   const topicos = topicosDisponiveis(ctx); const usaH = ctxHoras(ctx); const usaK = ctxKm(ctx);
   const ir = (t: TopicoId) => { setAviso(null); setFinalizar(false); setTopico(t); };
+  // Faixa de abas (celular): ao mudar de etapa, a aba ativa é levada para o centro, sem precisar arrastar.
+  const faixaRef = useRef<any>(null); const faixaLarg = useRef(0); const abasPos = useRef<Record<string, { x: number; w: number }>>({});
+  const centralizarAba = (id: string) => { const a = abasPos.current[id]; if (!a || !faixaRef.current?.scrollTo) return; faixaRef.current.scrollTo({ x: Math.max(0, a.x + a.w / 2 - faixaLarg.current / 2), animated: true }); };
+  useEffect(() => { const h = setTimeout(() => centralizarAba(topico), 60); return () => clearTimeout(h); }, [topico, finalizar]);
   const tempoSeg = tempoTrabalhadoSeg(os, Date.now());
   const efSeg = horasEfetivasSeg(os, Date.now()); const horasFinais = (os.encerrado_em || os.modo_horas === 'manual_total') ? efSeg : ((os.horas_anteriores_seg ?? 0) > 0 ? os.horas_anteriores_seg! : null);
   const kmSoma = kmTotal(data.deslocamentos); const emp: any = empresa;
@@ -525,6 +529,7 @@ export function FluxoAtendimento(p: Props) {
         {alerta ? <PontoPendente tamanho={9} testID={`pendente-${tp.id}`} /> : <View testID={`status-${tp.id}`} accessibilityLabel={`Etapa ${tp.rotulo}: ${st === 'ok' ? 'preenchida' : st === 'pend' ? 'com pendência' : st === 'verm' ? 'etapa não revisada' : 'não preenchida'}`} style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: COR_STATUS[st] }} />}
       </Pressable>) : (
       <Pressable key={tp.id} onPress={() => ir(tp.id)} accessibilityRole="button" accessibilityLabel={`Tópico ${tp.rotulo}`} testID={`topico-${tp.id}`}
+        onLayout={(e) => { abasPos.current[tp.id] = { x: e.nativeEvent.layout.x, w: e.nativeEvent.layout.width }; if (ativo) centralizarAba(tp.id); }}
         style={{ alignItems: 'center', justifyContent: 'center', minWidth: 78, minHeight: 64, paddingHorizontal: 8, gap: 4, borderBottomWidth: 3, borderBottomColor: ativo ? (tema.claro ? tema.premium : tema.primary) : 'transparent' }}>
         <View style={{ position: 'relative' }}>
           <Ionicons name={tp.icone as any} size={22} color={ativo ? (tema.claro ? tema.premium : tema.primary) : tema.muted} />
@@ -608,7 +613,7 @@ export function FluxoAtendimento(p: Props) {
 
   return (
     <View style={{ gap: 12 }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ backgroundColor: tema.card, borderTopWidth: 1, borderBottomWidth: 1, borderColor: tema.border, borderRadius: 12, flexGrow: 0 }} contentContainerStyle={{ gap: 2, paddingHorizontal: 6 }} testID="topicos">{botoesTopicos}</ScrollView>
+      <ScrollView ref={faixaRef} onLayout={(e) => { faixaLarg.current = e.nativeEvent.layout.width; }} horizontal showsHorizontalScrollIndicator={false} style={{ backgroundColor: tema.card, borderTopWidth: 1, borderBottomWidth: 1, borderColor: tema.border, borderRadius: 12, flexGrow: 0 }} contentContainerStyle={{ gap: 2, paddingHorizontal: 6 }} testID="topicos">{botoesTopicos}</ScrollView>
       <View testID="status-salvamento" accessibilityLabel={salvoTxt} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-end' }}><Ionicons name={p.salvando ? 'sync-outline' : (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'cloud-offline-outline' : 'checkmark-circle-outline'} size={14} color={tema.muted} /><Texto muted style={{ fontSize: 11 }}>{p.salvando ? 'Salvando…' : (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'Sem internet' : p.salvoEm ? `Salvo ${p.salvoEm.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : 'Salvo'}</Texto></View>
       {aviso ? <Erro mensagem={aviso} /> : null}
       {barras}
