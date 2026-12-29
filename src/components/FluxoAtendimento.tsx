@@ -497,8 +497,8 @@ export function FluxoAtendimento(p: Props) {
   const proprioAvanco = topico === 'km_ini' || topico === 'km_fim'; const deslKey = data.deslocamentos.map((d) => `${d.id}:${d.km_ini}:${d.km_fim}:${d.foto_ini_path ? 1 : 0}${d.foto_fim_path ? 1 : 0}`).join('|');
   const navEtapas = !finalizar && os.status !== 'cancelada' ? (
     <View testID="nav-etapas" style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
-      <Botao titulo="Voltar" variante="secundario" icone="arrow-back" onPress={() => { if (anterior) { ir(anterior.id); rolarTopo(); } }} desabilitado={!anterior} testID="etapa-voltar" style={{ flex: 1, minHeight: 52 }} />
-      {proprioAvanco ? null : <Botao titulo={topico === 'financeiro' || topico === 'pagamento' ? 'Salvar e continuar' : proximo ? 'Salvar e avançar' : 'Salvar e revisar'} onPress={() => void salvarEAvancar()} carregando={avancando} testID="etapa-avancar" style={{ flex: 2, minHeight: 52 }} />}
+      <Botao titulo="Voltar" variante="secundario" icone="arrow-back" onPress={() => { if (anterior) { ir(anterior.id); rolarTopo(); } }} desabilitado={!anterior} testID="etapa-voltar" style={{ flex: 1, minHeight: 46 }} />
+      {proprioAvanco ? null : <Botao titulo={topico === 'financeiro' || topico === 'pagamento' ? 'Salvar e continuar' : proximo ? 'Salvar e avançar' : 'Salvar e revisar'} onPress={() => void salvarEAvancar()} carregando={avancando} testID="etapa-avancar" style={{ flex: 2, minHeight: 46 }} />}
     </View>) : null;
   const L = useLayout(); const desk = L.desktop && Platform.OS === 'web';
   const botaoFinal = <Botao titulo={pend.length ? `Finalizar O.S. (${pend.length} pendência${pend.length > 1 ? 's' : ''})` : 'Finalizar O.S.'} onPress={() => setFinalizar(true)} testID="finalizar-os" style={{ minHeight: 56 }} />;
@@ -520,6 +520,21 @@ export function FluxoAtendimento(p: Props) {
         </View>
         <Texto style={{ fontSize: 12, fontWeight: ativo ? '600' : '500', color: ativo ? (tema.claro ? tema.premium : tema.primary) : tema.muted }}>{tp.rotulo}</Texto>
       </Pressable>); });
+  const [pendAberta, setPendAberta] = useState(false);
+  const rodapeFixo = !finalizar && os.status !== 'cancelada' ? (
+    <View testID="rodape-fixo" style={[{ backgroundColor: tema.card, borderTopWidth: 1, borderTopColor: tema.border, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 14, marginHorizontal: -16, gap: 8, zIndex: 10 }, Platform.OS === 'web' ? ({ position: 'sticky', bottom: 0, boxShadow: '0 -4px 12px rgba(0,0,0,0.08)' } as any) : null]}>
+      {pend.length ? <Pressable testID="rodape-pendencias" accessibilityRole="button" accessibilityState={{ expanded: pendAberta }} accessibilityLabel={`${pend.length} pendência${pend.length > 1 ? 's' : ''} para finalizar`} onPress={() => setPendAberta(!pendAberta)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 36 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Ionicons name="warning-outline" size={18} color="#A16207" /><Text style={{ color: '#A16207', fontWeight: '500', fontSize: 14 }}>{pend.length} pendência{pend.length > 1 ? 's' : ''} para finalizar</Text></View>
+        <Ionicons name={pendAberta ? 'chevron-down' : 'chevron-up'} size={18} color="#A16207" />
+      </Pressable> : null}
+      {pend.length && pendAberta ? <View testID="rodape-lista-pendencias">{pend.map((x) => (
+        <Pressable key={x.texto} onPress={() => { setPendAberta(false); ir(x.topico); rolarTopo(); }} accessibilityRole="button" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, minHeight: 40, borderTopWidth: 1, borderTopColor: tema.border }}>
+          <Text style={{ color: tema.danger, fontSize: 14, flex: 1 }}>• {x.texto}</Text><Ionicons name="chevron-forward" size={16} color={tema.muted} />
+        </Pressable>))}</View> : null}
+      {navEtapas}
+      {pend.length ? <Pressable testID="finalizar-os" accessibilityRole="button" onPress={() => setFinalizar(true)} style={{ alignItems: 'center', minHeight: 36, justifyContent: 'center' }}><Text style={{ color: tema.muted, fontSize: 13, fontWeight: '500' }}>Finalizar O.S. ({pend.length} pendência{pend.length > 1 ? 's' : ''})</Text></Pressable>
+        : <Botao titulo="Finalizar O.S." onPress={() => setFinalizar(true)} testID="finalizar-os" icone="checkmark-circle-outline" style={{ minHeight: 46, backgroundColor: '#166534' }} />}
+    </View>) : null;
   const barras = <>
     {emAndamento ? <>
       <BarraTempo os={os} valorHora={cobrarHora && vHora != null ? Number(vHora) : null} ocupado={m.pausar.isPending || m.retomar.isPending} onPausar={(motivo) => p.run(() => m.pausar.mutateAsync({ id: os.id, motivo }), 'Atendimento pausado.')} onRetomar={() => p.run(() => m.retomar.mutateAsync(os.id), 'Atendimento retomado.')} />
@@ -583,7 +598,7 @@ export function FluxoAtendimento(p: Props) {
       <View testID="status-salvamento" accessibilityLabel={salvoTxt} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-end' }}><Ionicons name={p.salvando ? 'sync-outline' : (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'cloud-offline-outline' : 'checkmark-circle-outline'} size={14} color={tema.muted} /><Texto muted style={{ fontSize: 11 }}>{p.salvando ? 'Salvando…' : (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'Sem internet' : p.salvoEm ? `Salvo ${p.salvoEm.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : 'Salvo'}</Texto></View>
       {aviso ? <Erro mensagem={aviso} /> : null}
       {barras}
-      {finalizar ? painelFinal : <><ErroEtapa key={topico}><Chama f={renderConteudo} /></ErroEtapa>{navEtapas}{botaoFinal}</>}
+      {finalizar ? painelFinal : <><ErroEtapa key={topico}><Chama f={renderConteudo} /></ErroEtapa>{rodapeFixo}</>}
     </View>
   );
 }
