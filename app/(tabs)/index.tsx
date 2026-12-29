@@ -132,7 +132,7 @@ function PainelTecnico({ ini, fim }: { ini: string; fim: string }) {
       </ScrollView>
       {tec ? (q.isLoading ? <Carregando /> : q.error || !lin ? <Erro mensagem="Não foi possível carregar o desempenho do técnico." onTentar={() => q.refetch()} /> :
         <Cartao testID="dash-tec-indicadores"><Texto style={{ fontWeight: '800' }}>{lin.nome}{lin.ativo ? '' : ' (desativado)'}</Texto>
-          <Grade min={L.desktop ? 210 : 150} gap={10}>{cols.map((c, i) => <Kpi key={String(c.id)} i={30 + i} rotulo={c.rotulo} valor={fmtDesempenho(c, lin[c.id])} alerta={c.id === 'atrasadas' && lin.atrasadas > 0} onPress={GRUPO_OS[c.id as string] ? () => router.push(`/os?grupo=${GRUPO_OS[c.id as string]}&tec=${lin.user_id}` as any) : undefined} />)}</Grade>
+          <Grade min={L.desktop ? 210 : 150} gap={10}>{cols.map((c, i) => <Kpi key={String(c.id)} i={30 + i} rotulo={c.rotulo} valor={fmtDesempenho(c, lin[c.id])} alerta={c.id === 'atrasadas' && lin.atrasadas > 0} onPress={() => router.push(`/os?${GRUPO_OS[c.id as string] ? `grupo=${GRUPO_OS[c.id as string]}&` : c.tipo === 'int' ? '' : 'grupo=concluidas&'}tec=${lin.user_id}` as any)} />)}</Grade>
         </Cartao>) : null}
     </View>);
 }
