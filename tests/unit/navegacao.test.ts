@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { ITENS_NAV, itemAtivo, menuVisivel } from '../../src/lib/navegacao';
-const TODAS = ['financeiro.ver', 'equipe.gerenciar', 'relatorios.ver', 'config.editar', 'os.ver_todas'];
+const TODAS = ['financeiro.ver', 'equipe.gerenciar', 'relatorios.ver', 'config.editar', 'os.ver_todas', 'os.editar'];
 const nomes = (c: Parameters<typeof menuVisivel>[0]) => menuVisivel(c).flatMap((g) => g.itens.map((i) => i.id));
 describe('navegação central', () => {
   it('proprietário (tudo) vê Financeiro, Equipe, Relatórios e Meu negócio', () => {
     const n = nomes({ pode: (k) => TODAS.includes(k), tipos: ['urbano'] });
     for (const id of ['financeiro', 'equipe', 'relatorios', 'negocio', 'tipos', 'seguranca', 'sair']) expect(n).toContain(id);
+  });
+  it('técnico (os.editar) vê Tipos de atendimento só para consulta, sem Meu negócio', () => {
+    const n = nomes({ pode: (k) => k === 'os.editar', tipos: ['urbano'] }); expect(n).toContain('tipos'); expect(n).not.toContain('negocio');
   });
   it('técnico sem permissões não vê gestão nem configurações da empresa, mas vê o básico', () => {
     const n = nomes({ pode: () => false, tipos: ['urbano'] });
