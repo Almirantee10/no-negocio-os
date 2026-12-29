@@ -11,7 +11,7 @@ import { MENU } from '../../src/lib/menuCores';
 import { useLayout } from '../../src/lib/useLayout';
 
 export default function TabsLayout() {
-  const t = useTheme(); const { desktop } = useLayout(); const ins = useSafeAreaInsets(); const [menu, setMenu] = useState(false); const [lateral, setLateral] = useState(false);
+  const t = useTheme(); const { desktop } = useLayout(); const ins = useSafeAreaInsets(); const folga = Math.max(ins.bottom, 16); /* mínimo de folga: cantos arredondados do celular cortavam os rótulos */ const [menu, setMenu] = useState(false); const [lateral, setLateral] = useState(false);
   const icone = (nome: keyof typeof Ionicons.glyphMap, ativo: keyof typeof Ionicons.glyphMap) => ({ color, focused, size }: any) => <Ionicons name={focused ? ativo : nome} size={size} color={color} />;
   return (
     <View style={{ flex: 1 }}>
@@ -23,7 +23,7 @@ export default function TabsLayout() {
           </View>
         </View>)}
       <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: t.claro ? t.premium : t.primary, tabBarInactiveTintColor: t.muted,
-        tabBarStyle: desktop ? { display: 'none' } : { backgroundColor: t.card, borderTopColor: t.border, height: 60 + ins.bottom, paddingBottom: ins.bottom + 4, paddingTop: 6 }, tabBarLabelStyle: { fontSize: 11, fontWeight: '500' } }}>
+        tabBarStyle: desktop ? { display: 'none' } : { backgroundColor: t.card, borderTopColor: t.border, height: 60 + folga, paddingBottom: folga + 4, paddingTop: 6 }, tabBarLabelStyle: { fontSize: 11, fontWeight: '500' } }}>
         <Tabs.Screen name="mais" options={{ title: 'Mais', tabBarIcon: icone('menu-outline', 'menu'),
           tabBarButton: (props: any) => (
             <Pressable testID="tab-mais" accessibilityRole="button" accessibilityLabel="Mais" onPress={() => setLateral(true)} style={props.style}>
