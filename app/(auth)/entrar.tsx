@@ -35,7 +35,7 @@ export default function Entrar() {
       <AuthCampo rotulo="E-mail ou login" icone="User" placeholder="Digite seu e-mail ou login" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="username" textContentType="username" returnKeyType="next" testID="email" />
       <AuthCampo rotulo="Senha" icone="LockKey" placeholder="Digite sua senha" senha value={senha} onChangeText={setSenha} autoCapitalize="none" autoComplete="current-password" textContentType="password" returnKeyType="go" onSubmitEditing={entrar} testID="senha" />
       <View style={{ marginTop: -2, marginBottom: 14 }}><AuthLink href="/(auth)/recuperar" align="right">Esqueci minha senha</AuthLink></View>
-      {cap.ativo ? <Captcha {...cap.props} discreto tema={t.claro ? 'light' : 'dark'} /> : null}
+      {cap.ativo ? <Captcha {...cap.props} tema={t.claro ? 'light' : 'dark'} /> : null}
       {erro ? <AuthMsg tipo="erro" texto={erro} /> : null}
       <AuthBotao titulo="Entrar" onPress={entrar} carregando={carregando} testID="entrar" seta />
       <AuthDivisor />
