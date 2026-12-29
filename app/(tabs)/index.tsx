@@ -3,13 +3,14 @@ import { useTheme } from '../../src/lib/useTheme';
 import React, { useState } from 'react';
 import { router } from 'expo-router';
 import { Entrada } from '../../src/components/Animacao';
-import { Platform, Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSessao } from '../../src/lib/queries/sessao';
-import { useDashboard, useIndicadoresAssistencia } from '../../src/lib/queries/dashboard';
+import { useDashboard, useIndicadoresAssistencia, useDesempenhoTecnicos } from '../../src/lib/queries/dashboard';
+import { colunasDesempenho, fmtDesempenho } from '../../src/lib/desempenho';
 import { formatBRL } from '../../src/lib/money';
 import { somaDias, ymd } from '../../src/lib/agenda';
-import { useMeuTrabalho, useModoApp, useNotificacoes } from '../../src/lib/queries/equipe';
+import { useEquipe, useMeuTrabalho, useModoApp, useNotificacoes } from '../../src/lib/queries/equipe';
 import { Botao, Cartao, Carregando, Chip, Erro, Grade, Tela, Texto, Titulo } from '../../src/components/ui';
 import { recursosDaEmpresa } from '../../src/lib/recursos';
 import { tiposDaEmpresa } from '../../src/lib/tiposNegocio';
@@ -115,6 +116,27 @@ function MeuTrabalhoPainel({ ini, fim }: { ini: string; fim: string }) {
   );
 }
 
+
+function PainelTecnico({ ini, fim }: { ini: string; fim: string }) {
+  const { empresa, pode } = useSessao(); const t = useTheme(); const L = useLayout(); const eqp = useEquipe(); const [tec, setTec] = useState<string | null>(null);
+  const rec = recursosDaEmpresa(tiposDaEmpresa(empresa)); const tecnicos = (eqp.data ?? []).filter((m) => m.ativo && m.atende);
+  const q = useDesempenhoTecnicos(ini, fim, tec, !!tec); const lin = q.data?.[0];
+  if (tecnicos.length < 2 || !pode('os.ver_todas')) return null;
+  const cols = colunasDesempenho({ financeiro: pode('financeiro.ver'), horas: rec.horas, km: rec.km });
+  return (
+    <View testID="painel-tecnico" style={{ gap: 10 }}>
+      <Text style={{ color: t.fg, fontWeight: '500', fontSize: 14 }}>Técnico</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 8 }}>
+        <Chip testID="dash-tec-todos" rotulo="Todos os técnicos" ativo={!tec} onPress={() => setTec(null)} />
+        {tecnicos.map((m) => <Chip key={m.user_id} testID={`dash-tec-${m.user_id}`} rotulo={m.nome.trim().split(/\s+/)[0] || m.nome} ativo={tec === m.user_id} onPress={() => setTec(m.user_id)} />)}
+      </ScrollView>
+      {tec ? (q.isLoading ? <Carregando /> : q.error || !lin ? <Erro mensagem="Não foi possível carregar o desempenho do técnico." onTentar={() => q.refetch()} /> :
+        <Cartao testID="dash-tec-indicadores"><Texto style={{ fontWeight: '800' }}>{lin.nome}{lin.ativo ? '' : ' (desativado)'}</Texto>
+          <Grade min={L.desktop ? 210 : 150} gap={10}>{cols.map((c, i) => <Kpi key={String(c.id)} i={30 + i} rotulo={c.rotulo} valor={fmtDesempenho(c, lin[c.id])} alerta={c.id === 'atrasadas' && lin.atrasadas > 0} />)}</Grade>
+        </Cartao>) : null}
+    </View>);
+}
+
 export default function Inicio() {
   const { empresa, pode, sair } = useSessao(); const [per, setPer] = useState<string>('mes'); const [ini, fim] = intervalo(per);
   const { data: d, isLoading, error, refetch } = useDashboard(ini, fim);
@@ -126,6 +148,7 @@ export default function Inicio() {
       <AcessoSuporte />
       {podeAlternar ? <View style={{ flexDirection: 'row', gap: 8 }} testID="alternar-modo"><Chip rotulo="Meu trabalho" ativo={modo === 'meu'} onPress={() => setModo('meu')} /><Chip rotulo="Gestão do negócio" ativo={modo === 'gestao'} onPress={() => setModo('gestao')} /></View> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{PERIODOS.map(([id, n]) => <Chip key={id} rotulo={n} ativo={per === id} onPress={() => setPer(id)} />)}</View>
+      {modo === 'gestao' ? <PainelTecnico ini={ini} fim={fim} /> : null}
       {modo === 'meu' ? <MeuTrabalhoPainel ini={ini} fim={fim} /> : isLoading ? <Carregando /> : error || !d ? <Erro mensagem="Não foi possível carregar o painel." onTentar={() => refetch()} /> : <>
         {fin ? <CartaoReceita rotulo="Faturado (O.S. concluídas)" valor={formatBRL(d.faturado!)} onPress={() => router.push('/financeiro')} id="kpi-faturado" /> : null}
         {fin ? <CartaoReceber aReceber={formatBRL(d.a_receber!)} vencido={formatBRL(d.vencido!)} onPress={() => router.push('/financeiro')} /> : null}

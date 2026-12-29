@@ -26,3 +26,17 @@ export function useIndicadoresAssistencia(ini: string, habilitado: boolean) {
     },
   });
 }
+
+import type { LinhaDesempenho } from '../desempenho';
+// Indicadores por técnico (uma linha por técnico). Quem só é técnico recebe apenas a própria linha; o servidor valida a permissão.
+export function useDesempenhoTecnicos(ini: string, fim: string, tecnico?: string | null, habilitado = true) {
+  const { empresa } = useSessao();
+  return useQuery({
+    queryKey: ['desempenho-tecnicos', empresa?.id, ini, fim, tecnico ?? null], enabled: !!empresa && habilitado,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('desempenho_tecnicos', { p_empresa: empresa!.id, p_ini: ini, p_fim: fim, p_tecnico: tecnico ?? null });
+      if (error) throw new Error('Não foi possível carregar o desempenho por técnico.');
+      return (data ?? []) as LinhaDesempenho[];
+    },
+  });
+}

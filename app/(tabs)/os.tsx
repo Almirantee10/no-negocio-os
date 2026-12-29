@@ -56,7 +56,7 @@ import { formatBRL } from '../../src/lib/money';
 import { whatsappLink } from '../../src/lib/schemas/cliente';
 import { Linking } from 'react-native';
 export default function PainelOs() {
-  const t = useTheme(); const { session, empresa, pode } = useSessao() as any; const mostraCobranca = empresaUsaHoraCorrida(tiposDaEmpresa(empresa)); const [modo, setModo] = usePreferencia<Modo>('os_visao', 'kanban'); const { modo: modoApp } = useModoApp(); const params = useLocalSearchParams<{ grupo?: string }>(); const grupo = typeof params.grupo === 'string' ? params.grupo : null; const [f, setF] = useState<FiltrosKanban>(() => ({ ...FILTROS0, atrasadas: grupo === 'atrasadas' })); const meu = modoApp === 'meu';
+  const t = useTheme(); const { session, empresa, pode } = useSessao() as any; const mostraCobranca = empresaUsaHoraCorrida(tiposDaEmpresa(empresa)); const [modo, setModo] = usePreferencia<Modo>('os_visao', 'kanban'); const { modo: modoApp } = useModoApp(); const params = useLocalSearchParams<{ grupo?: string; tec?: string }>(); const grupo = typeof params.grupo === 'string' ? params.grupo : null; const [f, setF] = useState<FiltrosKanban>(() => ({ ...FILTROS0, atrasadas: grupo === 'atrasadas' })); const meu = modoApp === 'meu';
   const q = useKanban(); const tc = useTiposECategorias();
   // Filtro "Não recebidas" (persistido: volta no mesmo filtro/subfiltro ao retornar dos detalhes)
   const podeFin = !!pode('financeiro.ver'); const nrq = useNaoRecebidas(); const [nrSel, setNrSel] = usePreferencia<string>('os_nr', 'off');
@@ -77,6 +77,7 @@ export default function PainelOs() {
   const okAba = (a: (typeof ABAS)[number], o: { id: string; status: string }) => (a.id === 'prontas' ? prontasMap.has(o.id) && o.status !== 'cancelada' : a.ok(o.status));
   const contagem = useMemo(() => { const m: Record<string, number> = {}; for (const a of ABAS) m[a.id] = (q.data ?? []).filter((o: any) => (!fa.resp || o.tecnico_id === fa.resp) && okAba(a, o)).length; return m; }, [q.data, prontasMap, fa.resp]);
   const abaAtual = ABAS.find((a) => a.id === aba) ?? ABAS[0]!; const usaAbas = modoVis === 'cartoes' || (modoVis === 'lista' && !grupo);
+  React.useEffect(() => { if (typeof params.tec === 'string' && params.tec) { setFa((x) => ({ ...x, resp: params.tec as string })); setRascFa((x) => ({ ...x, resp: params.tec as string })); } }, [params.tec]);
   const tecnicosRapido = useMemo(() => { const l = (eqp.data ?? []).filter((m) => m.ativo && m.atende); const pri = (n: string) => (n || '').trim().split(/\s+/)[0] || n; const cont = new Map<string, number>(); for (const m of l) cont.set(pri(m.nome).toLowerCase(), (cont.get(pri(m.nome).toLowerCase()) ?? 0) + 1); return l.map((m) => ({ user_id: m.user_id, rotulo: (cont.get(pri(m.nome).toLowerCase()) ?? 0) > 1 ? m.nome : pri(m.nome) })); }, [eqp.data]);
   const [limite, setLimite] = useState(30); const [selecionando, setSelecionando] = useState(false); const [sel, setSel] = useState<Set<string>>(new Set());
   React.useEffect(() => { setLimite(30); }, [aba, f, fa, ordem, modo, nrSel]);

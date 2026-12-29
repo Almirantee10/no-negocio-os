@@ -9,6 +9,7 @@ import { csvClientes, csvOrdens, csvRecebimentos } from '../../src/lib/queries/r
 import { useSessao } from '../../src/lib/queries/sessao';
 import { useCadastro } from '../../src/lib/queries/cadastros';
 import { catsVisiveis, segDaCat } from '../../src/lib/categoriasSeg';
+import { DesempenhoRelatorio } from '../../src/components/DesempenhoRelatorio';
 import { Botao, Cabecalho, Cartao, Chip, Erro, Sucesso, Tela, Texto } from '../../src/components/ui';
 
 // Exportações para Excel (CSV). Cada usuário exporta apenas o que as permissões dele permitem ver.
@@ -39,6 +40,7 @@ export default function Relatorios() {
         {catsUrb.length ? <><Texto muted>Categoria principal (serviços urbanos):</Texto><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Chip rotulo="Todas" ativo={!catRel} onPress={() => setCatRel(null)} testID="rel-cat-todas" />{catsUrb.map((c: any) => <Chip key={c.id} rotulo={c.nome} ativo={catRel === c.id} onPress={() => setCatRel(c.id)} testID={`rel-cat-${c.nome}`} />)}</View></> : null}
       </Recolhivel>
       {ok ? <Sucesso mensagem={ok} /> : null}{erro ? <Erro mensagem={erro} /> : null}
+      {pode('os.ver_todas') ? <Categoria id="desempenho" icone="people-outline" cor="#0D9488" titulo="Desempenho por técnico" sub="Indicadores de cada técnico e comparativo da equipe"><DesempenhoRelatorio /></Categoria> : null}
       <Categoria id="operacional" icone="clipboard-outline" cor="#2563EB" titulo="Operacional" sub="Atendimentos e ordens de serviço">
         <Exportar id="os" titulo="Exportar O.S. (CSV)" desc="Número, cliente, situação, datas, desconto e total." testID="rel-os" onPress={() => gerar('os', `ordens-de-servico-${ini}-a-${fim}.csv`, () => csvOrdens(ini, fim, catRel))} />
       </Categoria>
