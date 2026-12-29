@@ -5,7 +5,7 @@ import { useTheme } from '../lib/useTheme';
 import { useSessao } from '../lib/queries/sessao';
 import { useEquipe } from '../lib/queries/equipe';
 import { useDesempenhoTecnicos } from '../lib/queries/dashboard';
-import { colunasDesempenho, csvDesempenho, fmtDesempenho, htmlDesempenho, totalDesempenho } from '../lib/desempenho';
+import { GRUPO_OS, colunasDesempenho, csvDesempenho, fmtDesempenho, htmlDesempenho, totalDesempenho } from '../lib/desempenho';
 import { intervalo } from '../lib/periodos';
 import { recursosDaEmpresa } from '../lib/recursos';
 import { tiposDaEmpresa } from '../lib/tiposNegocio';
@@ -15,9 +15,6 @@ import { Botao, Carregando, Chip, Erro } from './ui';
 
 const PER: [string, string][] = [['hoje', 'Hoje'], ['semana', 'Esta semana'], ['mes', 'Este mês'], ['mes_ant', 'Mês anterior'], ['ano', 'Este ano'], ['custom', 'Personalizado']];
 const dBR = (iso: string) => iso.split('-').reverse().join('/');
-// Mapa indicador → situação na lista de O.S. (toque no número abre as O.S. do técnico).
-const GRUPO_OS: Record<string, string> = { responsavel: 'abertas', em_andamento: 'andamento', aguardando_aprovacao: 'aprovacao', atrasadas: 'atrasadas', finalizadas: 'concluidas' };
-
 export function DesempenhoRelatorio() {
   const t = useTheme(); const { empresa, pode } = useSessao(); const eqp = useEquipe();
   const [per, setPer] = useState('mes'); const hoje = intervalo('hoje').ini; const [ci, setCi] = useState(hoje); const [cf, setCf] = useState(hoje);

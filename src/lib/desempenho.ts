@@ -43,3 +43,6 @@ export function htmlDesempenho(l: LinhaDesempenho[], o: OpcoesDesempenho, titulo
   const cols = colunasDesempenho(o); const linhas = [...l, ...(l.length > 1 ? [totalDesempenho(l)] : [])];
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(titulo)}</title><style>body{font-family:Arial,sans-serif;color:#18251D;margin:24px}h1{font-size:20px;margin:0 0 4px}p{margin:0 0 16px;color:#65736B;font-size:13px}table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid #D5DBD7;padding:6px 8px;text-align:right}th:first-child,td:first-child{text-align:left}th{background:#F0F6F2}tr:last-child td{font-weight:700}@page{size:landscape;margin:12mm}</style></head><body><h1>${esc(titulo)}</h1><p>${esc(periodo)}</p><table><thead><tr><th>Técnico</th>${cols.map((c) => `<th>${esc(c.rotulo)}</th>`).join('')}</tr></thead><tbody>${linhas.map((x) => `<tr><td>${esc(x.nome)}${x.user_id !== 'total' && !x.ativo ? ' (desativado)' : ''}</td>${cols.map((c) => `<td>${esc(fmtDesempenho(c, x[c.id]))}</td>`).join('')}</tr>`).join('')}</tbody></table></body></html>`;
 }
+
+// Indicador → grupo da lista de O.S. (toque no número abre as O.S. daquele técnico).
+export const GRUPO_OS: Record<string, string> = { responsavel: 'abertas', em_andamento: 'andamento', aguardando_aprovacao: 'aprovacao', atrasadas: 'atrasadas', finalizadas: 'concluidas' };

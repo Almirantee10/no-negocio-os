@@ -7,7 +7,7 @@ import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSessao } from '../../src/lib/queries/sessao';
 import { useDashboard, useIndicadoresAssistencia, useDesempenhoTecnicos } from '../../src/lib/queries/dashboard';
-import { colunasDesempenho, fmtDesempenho } from '../../src/lib/desempenho';
+import { GRUPO_OS, colunasDesempenho, fmtDesempenho } from '../../src/lib/desempenho';
 import { formatBRL } from '../../src/lib/money';
 import { somaDias, ymd } from '../../src/lib/agenda';
 import { useEquipe, useMeuTrabalho, useModoApp, useNotificacoes } from '../../src/lib/queries/equipe';
@@ -132,7 +132,7 @@ function PainelTecnico({ ini, fim }: { ini: string; fim: string }) {
       </ScrollView>
       {tec ? (q.isLoading ? <Carregando /> : q.error || !lin ? <Erro mensagem="Não foi possível carregar o desempenho do técnico." onTentar={() => q.refetch()} /> :
         <Cartao testID="dash-tec-indicadores"><Texto style={{ fontWeight: '800' }}>{lin.nome}{lin.ativo ? '' : ' (desativado)'}</Texto>
-          <Grade min={L.desktop ? 210 : 150} gap={10}>{cols.map((c, i) => <Kpi key={String(c.id)} i={30 + i} rotulo={c.rotulo} valor={fmtDesempenho(c, lin[c.id])} alerta={c.id === 'atrasadas' && lin.atrasadas > 0} />)}</Grade>
+          <Grade min={L.desktop ? 210 : 150} gap={10}>{cols.map((c, i) => <Kpi key={String(c.id)} i={30 + i} rotulo={c.rotulo} valor={fmtDesempenho(c, lin[c.id])} alerta={c.id === 'atrasadas' && lin.atrasadas > 0} onPress={GRUPO_OS[c.id as string] ? () => router.push(`/os?grupo=${GRUPO_OS[c.id as string]}&tec=${lin.user_id}` as any) : undefined} />)}</Grade>
         </Cartao>) : null}
     </View>);
 }
