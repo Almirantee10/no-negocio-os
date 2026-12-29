@@ -117,6 +117,36 @@ function MeuTrabalhoPainel({ ini, fim }: { ini: string; fim: string }) {
 }
 
 
+const CORES_TEC = ['#16A34A', '#2563EB', '#EA580C', '#7C3AED', '#0D9488', '#DB2777', '#CA8A04', '#475569'];
+// Parâmetro visual entre técnicos: uma barra por técnico em cada indicador (não é ranking, só referência).
+function GraficosTecnicos({ ini, fim, op }: { ini: string; fim: string; op: { financeiro: boolean; horas: boolean; km: boolean } }) {
+  const t = useTheme(); const L = useLayout(); const q = useDesempenhoTecnicos(ini, fim, null, true); const d = (q.data ?? []).filter((x) => x.ativo || x.finalizadas > 0 || x.responsavel > 0);
+  if (q.isLoading) return <Carregando />; if (q.error) return <Erro mensagem="Não foi possível carregar os gráficos." onTentar={() => q.refetch()} />; if (d.length < 2) return null;
+  const def: { titulo: string; k: keyof typeof d[number]; f: (n: number) => string }[] = [
+    { titulo: 'O.S. finalizadas no período', k: 'finalizadas', f: (n) => String(n) },
+    { titulo: 'O.S. sob responsabilidade', k: 'responsavel', f: (n) => String(n) },
+    { titulo: 'O.S. atrasadas', k: 'atrasadas', f: (n) => String(n) },
+    ...(op.horas ? [{ titulo: 'Horas trabalhadas', k: 'horas' as const, f: (n: number) => `${String(Math.round(n * 10) / 10).replace('.', ',')} h` }] : []),
+    ...(op.km ? [{ titulo: 'KM percorridos', k: 'km' as const, f: (n: number) => `${String(Math.round(n)).replace('.', ',')} km` }] : []),
+    ...(op.financeiro ? [{ titulo: 'Valor atendido (O.S. finalizadas)', k: 'valor_total' as const, f: (n: number) => formatBRL(n) }, { titulo: 'Recebido no período', k: 'recebido' as const, f: (n: number) => formatBRL(n) }] : []),
+  ];
+  return (
+    <View testID="graficos-tecnicos" style={{ gap: 10 }}>
+      <Texto style={{ fontWeight: '800' }}>Atendimentos por técnico</Texto>
+      <Grade min={L.desktop ? 340 : 280} gap={10}>
+        {def.map((g) => { const max = Math.max(1, ...d.map((x) => Number(x[g.k] ?? 0))); return (
+          <Cartao key={g.titulo} testID={`graf-${String(g.k)}`}>
+            <Texto style={{ fontWeight: '700' }}>{g.titulo}</Texto>
+            {d.map((x, i) => { const v = Number(x[g.k] ?? 0); return (
+              <View key={x.user_id} style={{ gap: 3 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}><Text style={{ color: t.fg, fontSize: 13, flexShrink: 1 }} numberOfLines={1}>{x.nome}{x.ativo ? '' : ' (desativado)'}</Text><Text style={{ color: t.fg, fontSize: 13, fontWeight: '700' }}>{g.f(v)}</Text></View>
+                <View style={{ height: 10, borderRadius: 5, backgroundColor: t.claro ? '#E9ECEA' : '#20372A' }}><View style={{ height: 10, borderRadius: 5, backgroundColor: CORES_TEC[i % CORES_TEC.length], width: `${(v / max) * 100}%`, minWidth: v > 0 ? 6 : 0 }} /></View>
+              </View>); })}
+          </Cartao>); })}
+      </Grade>
+    </View>);
+}
+
 function PainelTecnico({ ini, fim }: { ini: string; fim: string }) {
   const { empresa, pode } = useSessao(); const t = useTheme(); const L = useLayout(); const eqp = useEquipe(); const [tec, setTec] = useState<string | null>(null);
   const rec = recursosDaEmpresa(tiposDaEmpresa(empresa)); const tecnicos = (eqp.data ?? []).filter((m) => m.ativo && m.atende);
@@ -130,6 +160,7 @@ function PainelTecnico({ ini, fim }: { ini: string; fim: string }) {
         <Chip testID="dash-tec-todos" rotulo="Todos os técnicos" ativo={!tec} onPress={() => setTec(null)} />
         {tecnicos.map((m) => <Chip key={m.user_id} testID={`dash-tec-${m.user_id}`} rotulo={m.nome.trim().split(/\s+/)[0] || m.nome} ativo={tec === m.user_id} onPress={() => setTec(m.user_id)} />)}
       </ScrollView>
+      {!tec ? <GraficosTecnicos ini={ini} fim={fim} op={{ financeiro: pode('financeiro.ver'), horas: rec.horas, km: rec.km }} /> : null}
       {tec ? (q.isLoading ? <Carregando /> : q.error || !lin ? <Erro mensagem="Não foi possível carregar o desempenho do técnico." onTentar={() => q.refetch()} /> :
         <Cartao testID="dash-tec-indicadores"><Texto style={{ fontWeight: '800' }}>{lin.nome}{lin.ativo ? '' : ' (desativado)'}</Texto>
           <Grade min={L.desktop ? 210 : 150} gap={10}>{cols.map((c, i) => <Kpi key={String(c.id)} i={30 + i} rotulo={c.rotulo} valor={fmtDesempenho(c, lin[c.id])} alerta={c.id === 'atrasadas' && lin.atrasadas > 0} onPress={() => router.push(`/os?${GRUPO_OS[c.id as string] ? `grupo=${GRUPO_OS[c.id as string]}&` : c.tipo === 'int' ? '' : 'grupo=concluidas&'}tec=${lin.user_id}` as any)} />)}</Grade>
