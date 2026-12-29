@@ -492,14 +492,28 @@ export function FluxoAtendimento(p: Props) {
   const idxAtual = topicos.findIndex((x) => x.id === topico); const proximo = topicos[idxAtual + 1]; const anterior = topicos[idxAtual - 1];
   const rolarTopo = () => { try { if (typeof window !== 'undefined' && (window as any).scrollTo) (window as any).scrollTo(0, 0); } catch { /* rolagem é opcional */ } };
   const [avancando, setAvancando] = useState(false);
-  const salvarEAvancar = async () => { if (topico === 'pagamento') { const e = validarPagamento(condPag); if (e) { setAviso(e); return; } } setAvancando(true); try { await p.salvarAgora?.(); } catch (e: any) { setAvancando(false); setAviso(e?.message ?? 'Não foi possível salvar esta etapa. Tente novamente.'); return; } try { confirmar(topico); if (proximo) ir(proximo.id); else setFinalizar(true); rolarTopo(); } finally { setAvancando(false); } };
+  const [estSalvar, setEstSalvar] = useState<'normal' | 'salvo' | 'erro'>('normal'); const [msgSalvar, setMsgSalvar] = useState<string | null>(null);
+  const salvarEAvancar = async () => {
+    setMsgSalvar(null); setEstSalvar('normal');
+    if (topico === 'pagamento') { const e = validarPagamento(condPag); if (e) { setAviso(e); setMsgSalvar(e); setEstSalvar('erro'); return; } }
+    setAvancando(true);
+    try { await p.salvarAgora?.(); } catch (e: any) { setAvancando(false); const m = e?.message ?? 'Não foi possível salvar esta etapa. Tente novamente.'; setAviso(m); setMsgSalvar(m); setEstSalvar('erro'); return; }
+    try { confirmar(topico); setEstSalvar('salvo'); await new Promise((r) => setTimeout(r, 1000)); if (proximo) ir(proximo.id); else setFinalizar(true); rolarTopo(); } finally { setAvancando(false); setEstSalvar('normal'); }
+  };
   const continuarEtapa = () => { confirmar(topico); if (proximo) ir(proximo.id); else setFinalizar(true); rolarTopo(); };
   const proprioAvanco = topico === 'km_ini' || topico === 'km_fim'; const deslKey = data.deslocamentos.map((d) => `${d.id}:${d.km_ini}:${d.km_fim}:${d.foto_ini_path ? 1 : 0}${d.foto_fim_path ? 1 : 0}`).join('|');
   const navEtapas = !finalizar && os.status !== 'cancelada' ? (
-    <View testID="nav-etapas" style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
-      <Botao titulo="Voltar" variante="secundario" icone="arrow-back" onPress={() => { if (anterior) { ir(anterior.id); rolarTopo(); } }} desabilitado={!anterior} testID="etapa-voltar" style={{ flex: 1, minHeight: 46 }} />
-      {proprioAvanco ? null : <Botao titulo={topico === 'financeiro' || topico === 'pagamento' ? 'Salvar e continuar' : proximo ? 'Salvar e avançar' : 'Salvar e revisar'} onPress={() => void salvarEAvancar()} carregando={avancando} testID="etapa-avancar" style={{ flex: 2, minHeight: 46 }} />}
-    </View>) : null;
+    <View testID="nav-etapas" style={{ marginTop: 8, gap: 6 }}><View style={{ flexDirection: 'row', gap: 10 }}>
+      <Botao titulo="Voltar" variante="secundario" icone="arrow-back" onPress={() => { if (anterior) { ir(anterior.id); rolarTopo(); } }} desabilitado={!anterior || avancando} testID="etapa-voltar" style={{ flex: 1, minHeight: 46 }} />
+      {proprioAvanco ? null : (() => { const rot = topico === 'financeiro' || topico === 'pagamento' ? 'Salvar e continuar' : proximo ? 'Salvar e avançar' : 'Salvar e revisar'; const salvo = estSalvar === 'salvo'; const erro = estSalvar === 'erro';
+        if (!salvo && !erro) return <Botao titulo={rot} onPress={() => void salvarEAvancar()} carregando={avancando} testID="etapa-avancar" style={{ flex: 2, minHeight: 46 }} />;
+        return (
+          <Pressable testID="etapa-avancar" accessibilityRole="button" accessibilityLabel={salvo ? 'Salvo' : 'Tentar salvar novamente'} accessibilityState={{ busy: salvo }} disabled={salvo} onPress={() => void salvarEAvancar()}
+            style={{ flex: 2, minHeight: 46, borderRadius: 10, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, backgroundColor: salvo ? (tema.claro ? '#E5EFE8' : '#1F3A2A') : tema.card, borderWidth: 1, borderColor: salvo ? (tema.claro ? '#BFD9C8' : '#2C4636') : tema.danger }}>
+            {salvo ? <Ionicons name="checkmark" size={20} color={tema.claro ? '#166534' : '#4ADE80'} /> : null}
+            <Text style={{ color: salvo ? (tema.claro ? '#166534' : '#4ADE80') : tema.danger, fontSize: 15, fontWeight: '600' }}>{salvo ? 'Salvo' : 'Tentar salvar novamente'}</Text>
+          </Pressable>); })()}
+    </View>{estSalvar === 'erro' && msgSalvar ? <View style={{ flexDirection: 'row', gap: 6, alignItems: 'flex-start' }} accessibilityRole="alert"><Ionicons name="warning-outline" size={16} color={tema.danger} /><Text style={{ color: tema.danger, fontSize: 13, flex: 1 }}>{msgSalvar}</Text></View> : null}</View>) : null;
   const L = useLayout(); const desk = L.desktop && Platform.OS === 'web';
   const botaoFinal = <Botao titulo={pend.length ? `Finalizar O.S. (${pend.length} pendência${pend.length > 1 ? 's' : ''})` : 'Finalizar O.S.'} onPress={() => setFinalizar(true)} testID="finalizar-os" style={{ minHeight: 56 }} />;
   const botoesTopicos = topicos.map((tp) => { const ativo = !finalizar && tp.id === topico; const alerta = ((tp.id === 'km' || tp.id === 'km_fim') && kmPend) || (tp.id === 'horas' && emAndamento); const st = statusTopico(tp.id);
