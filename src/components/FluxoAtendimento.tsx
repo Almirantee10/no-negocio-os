@@ -536,7 +536,7 @@ export function FluxoAtendimento(p: Props) {
       </Pressable>); });
   const [pendAberta, setPendAberta] = useState(false);
   const rodapeFixo = !finalizar && os.status !== 'cancelada' ? (
-    <View testID="rodape-fixo" style={[{ backgroundColor: tema.card, borderTopWidth: 1, borderTopColor: tema.border, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 14, marginHorizontal: -16, gap: 8, zIndex: 10 }, Platform.OS === 'web' ? ({ position: 'sticky', bottom: 0, boxShadow: '0 -4px 12px rgba(0,0,0,0.08)' } as any) : null]}>
+    <View testID="rodape-fixo" style={[{ backgroundColor: tema.card, borderTopWidth: 1, borderTopColor: tema.border, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 14, marginHorizontal: -16, marginTop: 8, gap: 8 }]}>
       {pend.length ? <Pressable testID="rodape-pendencias" accessibilityRole="button" accessibilityState={{ expanded: pendAberta }} accessibilityLabel={`${pend.length} pendência${pend.length > 1 ? 's' : ''} para finalizar`} onPress={() => setPendAberta(!pendAberta)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 36 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Ionicons name="warning-outline" size={18} color="#A16207" /><Text style={{ color: '#A16207', fontWeight: '500', fontSize: 14 }}>{pend.length} pendência{pend.length > 1 ? 's' : ''} para finalizar</Text></View>
         <Ionicons name={pendAberta ? 'chevron-down' : 'chevron-up'} size={18} color="#A16207" />

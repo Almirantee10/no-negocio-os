@@ -8,6 +8,7 @@ import { ContatosExtras } from '../../src/components/ContatosExtras';
 import type { ContatoExtra } from '../../src/lib/schemas/contatos';
 import { SeletorTipoNegocio } from '../../src/components/SeletorTipoNegocio';
 import { segmentoInicial } from '../../src/lib/solucoes';
+import { CATEGORIAS_PRINCIPAIS, exigeCategoriaPrincipal, sugerirCategoriasIniciais, validaCategoriasPrincipais, filtrarCategoriasPrincipais } from '../../src/lib/categoriasIniciais';
 import { categoriasSugeridas } from '../../src/lib/sugestoes';
 import { provisionarCatalogo } from '../../src/lib/queries/catalogoServicos';
 import { validaTipos, type TipoNegocio } from '../../src/lib/tiposNegocio';
@@ -20,6 +21,8 @@ export default function Onboarding() {
   const [f, setF] = useState<Record<string, string>>({ nome: '', responsavel: '', doc: '', whatsapp: '', email: '', segmento: '', qtd_funcionarios: '', chave_pix: '', garantia_padrao: '90 dias de garantia sobre o serviço executado, conforme o Código de Defesa do Consumidor.' });
   useEffect(() => { if (pendente && empresa) setF((x) => ({ ...x, responsavel: x.responsavel || empresa.responsavel || '', doc: x.doc || (empresa as any).doc || '', email: x.email || (empresa as any).email || session?.user.email || '' })); }, [pendente, empresa, session]);
   const [tipos, setTipos] = useState<TipoNegocio[]>(inicial ? [inicial] : []);
+  const [princ, setPrinc] = useState<string[]>(() => sugerirCategoriasIniciais(inicial ? [inicial] : [])); const [erroPrinc, setErroPrinc] = useState<string | null>(null);
+  useEffect(() => { if (tipos.includes('agro')) setPrinc((o) => (o.length ? o : ['Agrícola'])); }, [tipos]);
   const [fora, setFora] = useState<string[]>([]); // categorias sugeridas que o cliente desmarcou
   const [urb, setUrb] = useState<string[]>([]); const [erroUrb, setErroUrb] = useState<string | null>(null); const urbano = tipos.includes('urbano'); const tiposLegado = tipos.filter((x) => x !== 'urbano');
   const sugeridas = categoriasSugeridas(tiposLegado); const escolhidas = sugeridas.filter((c) => !fora.includes(c));
@@ -30,13 +33,14 @@ export default function Onboarding() {
   async function salvar() {
     setErro(null);
     const et = validaTipos(tipos); if (et) { setErro(et); return; }
+    setErroPrinc(null); const ep = validaCategoriasPrincipais(tipos, princ); if (ep) { setErroPrinc(ep); setErro(ep); return; }
     setErroUrb(null); if (urbano && !urb.length) { setErroUrb('Escolha pelo menos uma categoria de serviço.'); setErro('Quais serviços sua empresa oferece? Escolha pelo menos uma categoria.'); return; }
     const r = empresaSchema.safeParse({ ...f, contatos });
     if (!r.success) { const e: Record<string, string> = {}; for (const i of r.error.issues) e[i.path.join('.')] = i.message; setErros(e); return; }
     setErros({}); setCarregando(true);
     const { data: id, error } = await supabase.rpc('criar_empresa', { p: r.data });
     if (error || !id) { setCarregando(false); const dup = (error as any)?.code === '23505' || /empresas_doc_uq|duplicate key/i.test(error?.message ?? ''); if (dup) setErros({ doc: 'CPF ou CNPJ já cadastrado em outra conta.' }); setErro(dup ? 'Este CPF ou CNPJ já está cadastrado em outra conta. Entre com a conta que já existe ou confira o número digitado.' : 'Não foi possível criar a empresa. Tente novamente.'); return; }
-    await supabase.from('empresas').update({ tipos_negocio: tipos }).eq('id', id as string);
+    await supabase.from('empresas').update({ tipos_negocio: tipos, categorias_principais_iniciais: exigeCategoriaPrincipal(tipos) ? filtrarCategoriasPrincipais(princ) : null }).eq('id', id as string);
     if (r.data.contatos.length) await supabase.from('empresas').update({ contatos: r.data.contatos }).eq('id', id as string);
     const cats = categoriasPorSegmento(r.data.segmento).map((nome) => ({ empresa_id: id as string, nome }));
     await supabase.from('categorias_servico').upsert(cats, { onConflict: 'empresa_id,nome', ignoreDuplicates: true });
@@ -55,6 +59,14 @@ export default function Onboarding() {
       <Texto style={{ fontWeight: '800', fontSize: 18 }}>Qual é o seu tipo de negócio?</Texto>
       <Texto muted>{inicial ? 'Já deixamos marcado o que você escolheu no site. Pode alterar ou somar outros tipos.' : 'Escolha um ou mais.'} Você também pode mudar depois em Meu negócio.</Texto>
       <SeletorTipoNegocio valor={tipos} onChange={setTipos} />
+      {exigeCategoriaPrincipal(tipos) ? <>
+        <Texto style={{ fontWeight: '800', fontSize: 18 }}>Qual é a sua categoria principal?</Texto>
+        <Texto muted>Só as categorias escolhidas já ficam ativas no sistema. Pode ativar outras depois em Cadastros.</Texto>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }} testID="categorias-principais">
+          {CATEGORIAS_PRINCIPAIS.map((c) => <Chip key={c} testID={`principal-${c}`} rotulo={c} ativo={princ.includes(c)} onPress={() => { setErroPrinc(null); setPrinc((o) => (o.includes(c) ? o.filter((x) => x !== c) : [...o, c])); }} />)}
+        </View>
+        {erroPrinc ? <Erro mensagem={erroPrinc} /> : null}
+      </> : null}
       {urbano ? <>
         <Texto style={{ fontWeight: '800', fontSize: 18 }}>Quais serviços sua empresa oferece?</Texto>
         <Texto muted>Escolha uma ou várias categorias. Já deixamos equipamentos, marcas, tipos de atendimento e serviços prontos para elas; você pode mudar depois em Cadastros.</Texto>

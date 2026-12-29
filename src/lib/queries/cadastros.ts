@@ -39,6 +39,12 @@ export function useSemearCadastros() {
       else { const r3 = await supabase.rpc('cadastros_semear_v3', { p_empresa: empresa.id, p_dados: montarSementeV3(), p_nova: false }); if (r3.error) { feito.current = false; return; } }
       // categorias do segmento urbano (empresas já existentes começam com todas desativadas até escolherem; as novas escolhem no cadastro)
       if (vu) { const ru = await supabase.rpc('cadastros_semear_urbano', { p_empresa: empresa.id, p_dados: montarSementeUrbano(), p_ativas: [] }); if (ru.error) { feito.current = false; return; } }
+      // categorias principais escolhidas no cadastro: só elas ficam ativas (uma única vez; depois a escolha é limpa)
+      const ini = ((empresa as any).categorias_principais_iniciais ?? []) as string[];
+      if (ini.length) {
+        const ativar = await supabase.from('categorias_equipamento').update({ ativo: true }).eq('empresa_id', empresa.id).in('nome', ini);
+        if (!ativar.error) { await supabase.from('categorias_equipamento').update({ ativo: false }).eq('empresa_id', empresa.id).eq('segmento', 'interna').not('nome', 'in', `(${ini.map((n) => `"${n}"`).join(',')})`); await supabase.from('empresas').update({ categorias_principais_iniciais: null }).eq('id', empresa.id); }
+      }
       await recarregar(); void qc.invalidateQueries({ queryKey: ['cad'] }); void qc.invalidateQueries({ queryKey: ['checklist-modelos'] }); void qc.invalidateQueries({ queryKey: ['tipos-cat'] }); void qc.invalidateQueries({ queryKey: ['estrutura-cat'] });
     })();
   }, [empresa?.id, empresa?.cadastros_semeados_em, empresa?.cadastros_v2_em, empresa?.cadastros_v3_em, empresa?.cadastros_urbano_em, (empresa as any)?.tipos_negocio?.join(',')]);
