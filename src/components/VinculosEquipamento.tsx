@@ -13,7 +13,7 @@ import { Erro, Texto } from './ui';
 
 type Item = { id: string; nome: string; ativo: boolean; sub?: string };
 // Seção recolhível (mesmo padrão dos acessórios vinculados): contagem, lista, remover vínculo e adicionar em lote.
-function Secao({ id, titulo, icone, cor, itens, disponiveis, vazio, onAdd, onRemove, onMover, onEditar, extra }: { id: string; titulo: string; icone: any; cor: string; itens: Item[]; disponiveis: Item[]; vazio: string; onAdd: (ids: string[]) => Promise<void>; onRemove: (id: string) => Promise<void>; onMover?: (id: string, dir: -1 | 1) => Promise<void>; onEditar?: (id: string) => void; extra?: React.ReactNode }) {
+function Secao({ id, titulo, icone, cor, itens, disponiveis, vazio, onAdd, onRemove, onMover, onEditar, extra, leitura }: { leitura?: boolean; id: string; titulo: string; icone: any; cor: string; itens: Item[]; disponiveis: Item[]; vazio: string; onAdd: (ids: string[]) => Promise<void>; onRemove: (id: string) => Promise<void>; onMover?: (id: string, dir: -1 | 1) => Promise<void>; onEditar?: (id: string) => void; extra?: React.ReactNode }) {
   const t = useTheme(); const claro = t.claro; const tint = cor + (claro ? '14' : '26');
   const [aberto, setAberto] = useState(false); const [modal, setModal] = useState(false); const [busca, setBusca] = useState(''); const [sel, setSel] = useState<string[]>([]); const [erro, setErro] = useState<string | null>(null);
   const run = async (f: () => Promise<void>) => { setErro(null); try { await f(); } catch (e: any) { setErro(e.message); } };
@@ -27,23 +27,23 @@ function Secao({ id, titulo, icone, cor, itens, disponiveis, vazio, onAdd, onRem
         <View style={{ backgroundColor: tint, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 2 }}><Text style={{ color: cor, fontWeight: '800', fontSize: 13 }}>{itens.length}</Text></View>
         <Ionicons name={aberto ? 'chevron-up' : 'chevron-down'} size={18} color={t.muted} />
       </Pressable>
-        <BotaoIcone tipo="adicionar" testID={`vs-add-topo-${id}`} rotulo={`Adicionar em ${titulo}`} onPress={() => { setSel([]); setBusca(''); setModal(true); }} />
+        {leitura ? null : <BotaoIcone tipo="adicionar" testID={`vs-add-topo-${id}`} rotulo={`Adicionar em ${titulo}`} onPress={() => { setSel([]); setBusca(''); setModal(true); }} />}
       </View>
       {aberto ? (<View style={{ gap: 2, paddingBottom: 6 }}>
         {erro ? <Erro mensagem={erro} /> : null}
         {!itens.length ? <Texto muted>{vazio}</Texto> : itens.map((x, pos) => (
           <View key={x.id} testID={`vs-${id}-${x.nome}`} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, opacity: x.ativo ? 1 : 0.55 }}>
             <View style={{ flex: 1 }}><Text style={{ color: t.fg, fontSize: 16 }}>{x.nome}{x.ativo ? '' : ' (inativo)'}</Text>{x.sub ? <Text style={{ color: t.muted, fontSize: 13 }}>{x.sub}</Text> : null}</View>
-            {onMover && itens.length > 1 ? (<>
+            {!leitura && onMover && itens.length > 1 ? (<>
               <BotaoIcone tipo="subir" testID={`vs-sobe-${id}-${x.nome}`} rotulo={`Subir ${x.nome}`} desabilitado={pos === 0} onPress={() => run(() => onMover(x.id, -1))} />
               <BotaoIcone tipo="descer" testID={`vs-desce-${id}-${x.nome}`} rotulo={`Descer ${x.nome}`} desabilitado={pos === itens.length - 1} onPress={() => run(() => onMover(x.id, 1))} />
             </>) : null}
-            <BotaoIcone tipo="editar" testID={`vs-editar-${id}-${x.nome}`} rotulo={`Editar ${x.nome}`} onPress={() => onEditar?.(x.id)} />
-            {id.startsWith('modelos') || id.startsWith('chk') ? null : <BotaoIcone tipo="remover" testID={`vs-remover-${id}-${x.nome}`} rotulo={`Remover vínculo ${x.nome}`} onPress={() => run(() => onRemove(x.id))} />}
+            {leitura && !onEditar ? null : <BotaoIcone tipo="editar" testID={`vs-editar-${id}-${x.nome}`} rotulo={`Editar ${x.nome}`} onPress={() => onEditar?.(x.id)} />}
+            {leitura || id.startsWith('modelos') || id.startsWith('chk') ? null : <BotaoIcone tipo="remover" testID={`vs-remover-${id}-${x.nome}`} rotulo={`Remover vínculo ${x.nome}`} onPress={() => run(() => onRemove(x.id))} />}
           </View>))}
         {extra}
-        <Pressable testID={`vs-add-${id}`} accessibilityRole="button" onPress={() => { setSel([]); setBusca(''); setModal(true); }} style={{ minHeight: 44, borderRadius: 999, borderWidth: 1, borderColor: t.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 4 }}>
-          <Ionicons name="add" size={20} color={t.fg} /><Text style={{ color: t.fg, fontWeight: '600' }}>Adicionar</Text></Pressable>
+        {leitura ? null : <Pressable testID={`vs-add-${id}`} accessibilityRole="button" onPress={() => { setSel([]); setBusca(''); setModal(true); }} style={{ minHeight: 44, borderRadius: 999, borderWidth: 1, borderColor: t.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 4 }}>
+          <Ionicons name="add" size={20} color={t.fg} /><Text style={{ color: t.fg, fontWeight: '600' }}>Adicionar</Text></Pressable>}
       </View>) : null}
       <Modal visible={modal} transparent animationType="fade" onRequestClose={() => setModal(false)}>
         <View style={{ flex: 1, backgroundColor: '#0008', justifyContent: 'center', padding: 16 }}>
@@ -93,6 +93,27 @@ export function VinculosEquipamento({ tipoId, tipoNome, categoriaId }: { tipoId:
         onAdd={(ids) => mS.mutateAsync({ tipoId, linhas: porId(dosSv, ids), add: true })} onRemove={(id) => mS.mutateAsync({ tipoId, linhas: porId(dosSv, [id]), add: false })} onMover={(id, dir) => vS.mutateAsync({ lista: svV, id, dir })} />
       <Secao id={`chk-${tipoId}`} onEditar={() => router.push({ pathname: '/cadastros/checklists' as any, params: categoriaId ? { cat: categoriaId } : {} })} titulo="Checklists vinculados" icone="checkbox-outline" cor="#2563EB" itens={ETAPAS.filter(([k]) => cfgChk.has(k)).map(([k, n]) => ({ id: k, nome: n, ativo: true, sub: 'Modelo configurado' }))} disponiveis={[]} vazio="Nenhum checklist configurado para este equipamento. Crie na aba Checklist."
         onAdd={async () => { router.push({ pathname: '/cadastros/checklists' as any, params: categoriaId ? { cat: categoriaId } : {} }); }} onRemove={async () => { router.push({ pathname: '/cadastros/checklists' as any, params: categoriaId ? { cat: categoriaId } : {} }); }} />
+    </View>
+  );
+}
+
+// Mesma apresentação do atendimento urbano, para o agro. Só leitura: mostra o que já vale hoje (nada é vinculado nem alterado aqui);
+// cada item tem o botão Editar que abre a aba correspondente. Atendimentos e serviços sem vínculo com equipamento valem para todos.
+export function VinculosAgro({ tipoId, tipoNome, categoriaId }: { tipoId: string; tipoNome: string; categoriaId: string | null | undefined }) {
+  const marcas = useCadastro('marcas_equipamento'); const modelos = useCadastro('modelos_equipamento'); const atend = useVincTab('tipos_atendimento'); const serv = useVincTab('servicos_catalogo');
+  const ir = (rota: string) => () => router.push({ pathname: rota as any, params: categoriaId ? { cat: categoriaId } : {} });
+  const doAgro = (l: LinhaVinc[]) => l.filter((x) => (x.segmentos ?? []).includes('agro') && (!(x.tipos_equipamento_ids ?? []).length || (x.tipos_equipamento_ids ?? []).includes(tipoId)));
+  const marcasV = (marcas.data ?? []).filter((m: any) => m.categoria_id === categoriaId && (!(m.tipos_ids ?? []).length || (m.tipos_ids ?? []).includes(tipoId)));
+  const modelosV = (modelos.data ?? []).filter((mo: any) => marcasV.some((m: any) => m.id === mo.marca_id));
+  const atV = doAgro(atend.data ?? []); const svV = doAgro(serv.data ?? []); const nada = async () => {};
+  const it = (l: { id: string; nome: string; ativo: boolean }[], sub?: (x: any) => string | undefined): Item[] => l.map((x) => ({ id: x.id, nome: x.nome, ativo: x.ativo, sub: sub?.(x) }));
+  const nMod = (id: string) => (modelos.data ?? []).filter((mo: any) => mo.marca_id === id).length;
+  return (
+    <View testID={`vinculos-${tipoNome}`}>
+      <Secao leitura id={`marcas-${tipoId}`} onEditar={ir('/cadastros/marcas')} titulo="Marcas" icone="pricetag-outline" cor="#7C3AED" itens={it(marcasV as any, (m) => { const n = nMod(m.id); return n ? `${n} modelo${n > 1 ? 's' : ''}` : undefined; })} disponiveis={[]} vazio="Nenhuma marca cadastrada." onAdd={nada} onRemove={nada} />
+      <Secao leitura id={`modelos-${tipoId}`} onEditar={ir('/cadastros/marcas')} titulo="Modelos cadastrados (pelas marcas)" icone="phone-portrait-outline" cor="#0284C7" itens={it(modelosV as any, (mo) => (marcasV as any[]).find((m) => m.id === mo.marca_id)?.nome)} disponiveis={[]} vazio="Nenhum modelo cadastrado." onAdd={nada} onRemove={nada} />
+      <Secao leitura id={`atend-${tipoId}`} onEditar={ir('/cadastros/tipos')} titulo="Tipos de atendimento" icone="construct-outline" cor="#D97706" itens={it(atV)} disponiveis={[]} vazio="Nenhum tipo de atendimento agrícola cadastrado." onAdd={nada} onRemove={nada} />
+      <Secao leitura id={`serv-${tipoId}`} onEditar={ir('/cadastros/servicos')} titulo="Serviços específicos" icone="clipboard-outline" cor="#9333EA" itens={it(svV)} disponiveis={[]} vazio="Nenhum serviço específico agrícola cadastrado." onAdd={nada} onRemove={nada} />
     </View>
   );
 }

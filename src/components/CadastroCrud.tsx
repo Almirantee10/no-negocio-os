@@ -6,13 +6,15 @@ import { BotaoIcone, ToggleAtivo, type TipoAcao } from './BotaoIcone';
 import { useCadastro, useCadastroMut, type Tabela } from '../lib/queries/cadastros';
 import { filtrarCad, mover, normNome, type CadItem } from '../lib/cadastros';
 import { AcessoriosVinculados } from './AcessoriosVinculados';
-import { VinculosEquipamento } from './VinculosEquipamento';
+import { VinculosAgro, VinculosEquipamento } from './VinculosEquipamento';
+import { useSessao } from '../lib/queries/sessao';
+import { modoAgro } from '../lib/categoriasSeg';
 import { Campo, Carregando, Chip, Erro, Sucesso, Texto } from './ui';
 
 // Lista padrão dos cadastros (cartões): registros da categoria/escopo, ativar, subir, descer, editar, excluir e adicionar.
 // A ordem definida aqui é a ordem usada na abertura da O.S.
 export function CadastroCrud({ tabela, cor, icone, singular, escopo, tiposVinculo, filtro, titulo }: { tabela: Tabela; cor: string; icone: any; singular: string; escopo?: { col: 'categoria_id' | 'marca_id'; valor: string | null }; tiposVinculo?: CadItem[]; filtro?: (x: CadItem) => boolean; titulo?: string }) {
-  const t = useTheme(); const q = useCadastro(tabela); const m = useCadastroMut(tabela); const claro = t.claro;
+  const { empresa } = useSessao(); const agro = modoAgro(empresa as any); const t = useTheme(); const q = useCadastro(tabela); const m = useCadastroMut(tabela); const claro = t.claro;
   const [busca, setBusca] = useState(''); const [estado, setEstado] = useState<'todos' | 'ativos' | 'inativos'>('todos');
   const catsQ = useCadastro('categorias_equipamento'); const [catEd, setCatEd] = useState<string | null>(null); const [novo, setNovo] = useState(''); const [novoTipos, setNovoTipos] = useState<string[]>([]); const [edit, setEdit] = useState<string | null>(null); const [nomeEd, setNomeEd] = useState(''); const [tiposEd, setTiposEd] = useState<string[]>([]);
   const [erro, setErro] = useState<string | null>(null); const [ok, setOk] = useState<string | null>(null);
@@ -62,7 +64,7 @@ export function CadastroCrud({ tabela, cor, icone, singular, escopo, tiposVincul
               ['excluir', 'Excluir', () => run(() => m.excluir.mutateAsync(x.id), 'Cadastro excluído.')],
             ] as [TipoAcao, string, () => void][]).map(([tp, rot, fn]) => <BotaoIcone key={rot} tipo={tp} testID={`cad-${rot.toLowerCase()}-${x.nome}`} rotulo={`${rot} ${x.nome}`} onPress={fn} />)}
           </View>)}
-          {tabela === 'tipos_equipamento' && edit !== x.id ? <><VinculosEquipamento tipoId={x.id} tipoNome={x.nome} categoriaId={x.categoria_id} /><AcessoriosVinculados tipoId={x.id} categoriaId={x.categoria_id} /></> : null}
+          {tabela === 'tipos_equipamento' && edit !== x.id ? (agro ? <VinculosAgro tipoId={x.id} tipoNome={x.nome} categoriaId={x.categoria_id} /> : <><VinculosEquipamento tipoId={x.id} tipoNome={x.nome} categoriaId={x.categoria_id} /><AcessoriosVinculados tipoId={x.id} categoriaId={x.categoria_id} /></>) : null}
         </View>))}
       {!semEscopo ? (<View style={{ gap: 8 }}>
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>

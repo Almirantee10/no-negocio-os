@@ -24,3 +24,6 @@ export function filtrarPorCategoria<T extends { categorias_ids?: string[] }>(l: 
   if (!categoriaId) return ok;
   return [...ok.filter((p) => (p.categorias_ids ?? []).includes(categoriaId)), ...ok.filter((p) => !(p.categorias_ids ?? []).includes(categoriaId))];
 }
+
+// Empresa só do agro: usa os mesmos cadastros em abas (equipamentos, marcas, atendimentos, serviços) da categoria Agrícola, sem escolher categoria.
+export const modoAgro = (empresa?: { tipos_negocio?: string[] | null } | null) => { const t = tiposDaEmpresa(empresa); return t.includes('agro') && !t.includes('urbano') && !t.includes('interna'); };

@@ -34,3 +34,10 @@ describe('navegação central', () => {
     expect(menuVisivel({ pode: () => true, tipos: ['urbano'], plano: 'empresa' }, it)).toHaveLength(1);
   });
 });
+
+describe('cadastros do agro', () => {
+  it('empresa só agro vê Equipamentos e Marcas e modelos nos cadastros; urbano não vê Marcas e modelos', () => {
+    const ag = nomes({ pode: (k) => TODAS.includes(k), tipos: ['agro'] }); expect(ag).toContain('tipos-equip'); expect(ag).toContain('marcas-modelos');
+    expect(nomes({ pode: (k) => TODAS.includes(k), tipos: ['urbano'] })).not.toContain('marcas-modelos');
+  });
+});

@@ -8,7 +8,7 @@ import { supabase } from '../../src/lib/supabase';
 import { useSessao } from '../../src/lib/queries/sessao';
 import { useCadastro } from '../../src/lib/queries/cadastros';
 import { tiposDaEmpresa } from '../../src/lib/tiposNegocio';
-import { usaCategorias, segDaCat } from '../../src/lib/categoriasSeg';
+import { modoAgro, usaCategorias, segDaCat } from '../../src/lib/categoriasSeg';
 import { CadastrosCabecalho, useCategoriaSel } from '../../src/components/CadastrosCabecalho';
 import { Botao, Cabecalho, Campo, Cartao, Carregando, Chip, Erro, Sucesso, Tela, Texto } from '../../src/components/ui';
 
@@ -23,7 +23,7 @@ export default function Atendimentos() {
   const refresh = () => { void qc.invalidateQueries({ queryKey: ['cad'] }); void qc.invalidateQueries({ queryKey: ['tipos-cat'] }); void qc.invalidateQueries({ queryKey: ['estrutura-cat'] }); void qc.invalidateQueries({ queryKey: ['cad-vinc'] }); };
   // Cadastro antigo do segmento urbano sem categoria aparece em todas, marcado, para o usuário vincular manualmente (nada é vinculado sozinho).
   const semCat = (i: Item) => catSeg === 'urbano' && (i.segmentos ?? []).includes('urbano') && !(i.categorias_ids ?? []).length;
-  const lista = (data ?? []).filter((i) => !porCat || !catId || !(i.segmentos ?? []).includes(catSeg) || i.categorias_ids.includes(catId) || semCat(i));
+  const lista = (data ?? []).filter((i) => (!modoAgro(empresa as any) || !(i.segmentos ?? []).length || (i.segmentos ?? []).includes('agro')) && (!porCat || !catId || !(i.segmentos ?? []).includes(catSeg) || i.categorias_ids.includes(catId) || semCat(i)));
   const tiposDaCat = (tiposEq.data ?? []).filter((t) => t.ativo && (!porCat || t.categoria_id === catId));
   async function salvar() {
     setErro(null); setOk(null); const n = nome.trim();
@@ -40,7 +40,7 @@ export default function Atendimentos() {
   async function mover(i: Item, d: -1 | 1) { const l = lista; const k = l.findIndex((x) => x.id === i.id); const o = l[k + d]; if (!o) return; await supabase.from('tipos_atendimento').update({ ordem: o.ordem }).eq('id', i.id); await supabase.from('tipos_atendimento').update({ ordem: i.ordem }).eq('id', o.id); refresh(); }
   return (
     <Tela>
-      {porCat ? <CadastrosCabecalho aba="tipos" /> : <Cabecalho titulo="Cadastros" />}
+      {porCat || modoAgro(empresa as any) ? <CadastrosCabecalho aba="tipos" /> : <Cabecalho titulo="Cadastros" />}
       <Texto muted>{porCat ? 'Tipos de atendimento da categoria. Cada um vale só para os equipamentos vinculados e define quais serviços específicos aparecem na O.S.' : 'Tipos de atendimento usados na abertura da O.S.'}</Texto>
       {podeEditar ? <Cartao><Campo rotulo="Novo tipo de atendimento" value={nome} onChangeText={setNome} testID="cad-nome" placeholder="Nome" />
         {erro ? <Erro mensagem={erro} /> : null}{ok ? <Sucesso mensagem={ok} /> : null}

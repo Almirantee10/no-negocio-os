@@ -27,7 +27,8 @@ export const ITENS_NAV: ItemNav[] = [
   { id: 'tipos', nome: 'Tipos de atendimento', icone: 'pricetags-outline', rota: '/cadastros/tipos', categoria: 'Cadastros', perm: 'os.editar' },
   { id: 'servicos-cat', nome: 'Serviços específicos', icone: 'construct-outline', rota: '/cadastros/servicos', categoria: 'Cadastros', perm: 'catalogo.gerenciar' },
   { id: 'fornecedores', nome: 'Fornecedores', icone: 'business-outline', rota: '/cadastros/fornecedores', categoria: 'Cadastros', perm: 'catalogo.gerenciar' },
-  { id: 'tipos-equip', nome: 'Tipos de equipamento', icone: 'hardware-chip-outline', rota: '/cadastros/equipamentos', categoria: 'Cadastros', perm: 'config.editar', segmentos: ['interna'] },
+  { id: 'tipos-equip', nome: 'Tipos de equipamento', icone: 'hardware-chip-outline', rota: '/cadastros/equipamentos', categoria: 'Cadastros', perm: 'config.editar', segmentos: ['interna', 'agro'] },
+  { id: 'marcas-modelos', nome: 'Marcas e modelos', icone: 'pricetag-outline', rota: '/cadastros/marcas', categoria: 'Cadastros', perm: 'config.editar', segmentos: ['agro'] },
   { id: 'acessorios', nome: 'Acessórios recebidos', icone: 'flash-outline', rota: '/cadastros/acessorios', categoria: 'Cadastros', perm: 'config.editar', segmentos: ['interna'] },
   { id: 'checklists', nome: 'Modelos de checklist', icone: 'checkbox-outline', rota: '/cadastros/checklists', categoria: 'Cadastros', perm: 'config.editar', segmentos: ['interna'] },
 

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { catsVisiveis, segDaCat, usaCategorias } from '../../src/lib/categoriasSeg';
+import { catsVisiveis, modoAgro, segDaCat, usaCategorias } from '../../src/lib/categoriasSeg';
 import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../src/lib/useTheme';
@@ -46,7 +46,7 @@ export default function Servicos() {
   async function sugerir() { setErro(null); setOk(null); try { const r = await prov.mutateAsync({ tipos: tiposEmp }); setOk(`Sugestões adicionadas: ${r.tipos} tipos, ${r.categorias} categorias, ${r.servicos} serviços. O que já existia foi mantido.`); } catch (x: any) { setErro(x.message); } }
   return (
     <Tela>
-      {porCat ? <CadastrosCabecalho aba="servicos" /> : <Cabecalho titulo="Serviços específicos" />}
+      {porCat || modoAgro(empresa as any) ? <CadastrosCabecalho aba="servicos" /> : <Cabecalho titulo="Serviços específicos" />}
       <Texto muted>Serviços que você mais executa. Ao escolher um deles na O.S., descrição, valor e garantia já vêm preenchidos (você pode alterar).</Texto>
       <Campo rotulo="Buscar serviço" value={busca} onChangeText={setBusca} testID="srv-busca" />
       <Seletor rotulo="Equipamento" valor={cat} onChange={setCat} opcoes={(tiposEqQ.data ?? []).filter((c) => c.ativo && (!porCat || !catId || c.categoria_id === catId)).map((c) => ({ id: c.id, rotulo: c.nome }))} placeholder="Todos os equipamentos" testID="srv-filtro-eq" />
