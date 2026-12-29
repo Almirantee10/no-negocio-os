@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { MSG_SENHAS_DIFERENTES, DICA_SENHA, erroSenhaSupabase, validarSenha } from '../src/lib/senha';
+import { MSG_SENHAS_DIFERENTES, DICA_SENHA, erroSenhaSupabase, validarSenha, validarSenhaCompleta } from '../src/lib/senha';
 import { router } from 'expo-router';
 import { supabase } from '../src/lib/supabase';
 import { useSessao } from '../src/lib/queries/sessao';
@@ -14,7 +14,7 @@ export default function DefinirSenha() {
   const [s1, setS1] = useState(''); const [s2, setS2] = useState(''); const [erro, setErro] = useState<string | null>(null); const [carregando, setCarregando] = useState(false); const [ver, setVer] = useState(false); const [pedeAtual, setPedeAtual] = useState(false); const [atual, setAtual] = useState('');
   async function salvar() {
     setErro(null);
-    const inv = validarSenha(s1); if (inv) return setErro(inv);
+    const inv = await validarSenhaCompleta(s1); if (inv) return setErro(inv);
     if (s1 !== s2) return setErro(MSG_SENHAS_DIFERENTES);
     if (pedeAtual && !atual) return setErro('Informe a senha atual (a provisória que você recebeu).');
     setCarregando(true);

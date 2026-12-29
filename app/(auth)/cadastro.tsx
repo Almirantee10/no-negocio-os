@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { MSG_SENHAS_DIFERENTES, DICA_SENHA, erroSenhaSupabase, validarSenha } from '../../src/lib/senha';
+import { MSG_SENHAS_DIFERENTES, DICA_SENHA, erroSenhaSupabase, validarSenha, validarSenhaCompleta } from '../../src/lib/senha';
 import { View } from 'react-native';
 import { Captcha, useCaptcha } from '../../src/components/Captcha';
 import { erroCaptcha } from '../../src/lib/captcha';
@@ -21,7 +21,7 @@ export default function Cadastro() {
     setErro(null);
     if (!cadastroAberto()) return setErro(MSG_CADASTRO_FECHADO);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setErro('Informe um e-mail válido.');
-    const inv = validarSenha(senha); if (inv) return setErro(inv);
+    const inv = await validarSenhaCompleta(senha); if (inv) return setErro(inv);
     if (senha !== conf) return setErro(MSG_SENHAS_DIFERENTES);
     setCarregando(true);
     const { data, error } = await supabase.auth.signUp({ email: email.trim(), password: senha, options: { ...(seg ? { data: { tipo_negocio_inicial: seg } } : {}), ...(cap.token ? { captchaToken: cap.token } : {}) } });

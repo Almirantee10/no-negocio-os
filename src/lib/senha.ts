@@ -37,3 +37,26 @@ export function erroSenhaSupabase(e: { message?: string; code?: string; reasons?
   if (/session|jwt|expired|not authenticated|missing/i.test(msg)) return 'O link expirou ou a sessão terminou. Peça um novo link e tente de novo.';
   return padrao;
 }
+
+export const MSG_SENHA_VAZADA = 'Essa senha já apareceu em vazamentos de dados na internet. Escolha outra.';
+const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('').toUpperCase();
+
+/** Consulta a base HaveIBeenPwned (k-anonymity): só os 5 primeiros caracteres do hash SHA-1 saem do aparelho; a senha nunca é enviada.
+ *  Se a consulta falhar (sem internet, bloqueio, tempo esgotado), NÃO bloqueia o cadastro. */
+export async function senhaVazada(s: string, buscar: typeof fetch = fetch): Promise<boolean> {
+  try {
+    const sub = (globalThis as any).crypto?.subtle; if (!sub) return false;
+    const h = hex(await sub.digest('SHA-1', new TextEncoder().encode(s)));
+    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null; const to = ctl ? setTimeout(() => ctl.abort(), 4000) : null;
+    const r = await buscar(`https://api.pwnedpasswords.com/range/${h.slice(0, 5)}`, { headers: { 'Add-Padding': 'true' }, signal: ctl?.signal }); if (to) clearTimeout(to);
+    if (!r.ok) return false;
+    const sufixo = h.slice(5);
+    return (await r.text()).split('\n').some((l) => { const [x, n] = l.trim().split(':'); return x === sufixo && Number(n) > 0; });
+  } catch { return false; }
+}
+
+/** Regras locais + consulta de vazamentos. Devolve a mensagem de erro ou null se a senha serve. */
+export async function validarSenhaCompleta(s: string, buscar: typeof fetch = fetch): Promise<string | null> {
+  const local = validarSenha(s); if (local) return local;
+  return (await senhaVazada(s, buscar)) ? MSG_SENHA_VAZADA : null;
+}

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { MSG_SENHAS_DIFERENTES, DICA_SENHA, erroSenhaSupabase, validarSenha } from '../src/lib/senha';
+import { MSG_SENHAS_DIFERENTES, DICA_SENHA, erroSenhaSupabase, validarSenha, validarSenhaCompleta } from '../src/lib/senha';
 import { supabase } from '../src/lib/supabase';
 import { Botao, Cabecalho, Campo, Erro, Sucesso, Tela, Texto } from '../src/components/ui';
 
@@ -9,7 +9,7 @@ export default function Seguranca() {
   async function salvar() {
     setErro(null); setOk(null);
     if (!atual) return setErro('Informe a sua senha atual.');
-    const inv = validarSenha(s1); if (inv) return setErro(inv);
+    const inv = await validarSenhaCompleta(s1); if (inv) return setErro(inv);
     if (s1 === atual) return setErro('A nova senha precisa ser diferente da senha atual.');
     if (s1 !== s2) return setErro(MSG_SENHAS_DIFERENTES);
     setCarregando(true); const { error } = await supabase.auth.updateUser({ password: s1, current_password: atual }); setCarregando(false);
