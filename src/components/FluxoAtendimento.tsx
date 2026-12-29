@@ -511,9 +511,14 @@ export function FluxoAtendimento(p: Props) {
         {alerta ? <PontoPendente tamanho={9} testID={`pendente-${tp.id}`} /> : <View testID={`status-${tp.id}`} accessibilityLabel={`Etapa ${tp.rotulo}: ${st === 'ok' ? 'preenchida' : st === 'pend' ? 'com pendência' : st === 'verm' ? 'etapa não revisada' : 'não preenchida'}`} style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: COR_STATUS[st] }} />}
       </Pressable>) : (
       <Pressable key={tp.id} onPress={() => ir(tp.id)} accessibilityRole="button" accessibilityLabel={`Tópico ${tp.rotulo}`} testID={`topico-${tp.id}`}
-        style={{ alignItems: 'center', justifyContent: 'center', minWidth: 76, minHeight: 60, paddingHorizontal: 10, borderRadius: 14, gap: 3, backgroundColor: ativo ? tema.primary : tema.card, borderWidth: 1, borderColor: alerta ? '#f59e0b' : ativo ? tema.primary : tema.border }}>
-        <Ionicons name={tp.icone as any} size={20} color={ativo ? fgPri : tema.fg} />
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Texto style={{ fontSize: 12, fontWeight: ativo ? '800' : '600', color: ativo ? fgPri : tema.fg }}>{tp.rotulo}</Texto>{alerta ? <PontoPendente tamanho={8} testID={`pendente-${tp.id}`} /> : <View testID={`status-${tp.id}`} accessibilityLabel={`Etapa ${tp.rotulo}: ${st === 'ok' ? 'preenchida' : st === 'pend' ? 'com pendência' : st === 'verm' ? 'etapa não revisada' : 'não preenchida'}`} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: ativo ? fgPri : COR_STATUS[st] }} />}</View>
+        style={{ alignItems: 'center', justifyContent: 'center', minWidth: 78, minHeight: 64, paddingHorizontal: 8, gap: 4, borderBottomWidth: 3, borderBottomColor: ativo ? (tema.claro ? tema.premium : tema.primary) : 'transparent' }}>
+        <View style={{ position: 'relative' }}>
+          <Ionicons name={tp.icone as any} size={22} color={ativo ? (tema.claro ? tema.premium : tema.primary) : tema.muted} />
+          <View style={{ position: 'absolute', top: -5, right: -9, borderRadius: 7, borderWidth: 2, borderColor: tema.card, padding: 0 }}>
+            {alerta ? <PontoPendente tamanho={9} testID={`pendente-${tp.id}`} /> : <View testID={`status-${tp.id}`} accessibilityLabel={`Etapa ${tp.rotulo}: ${st === 'ok' ? 'preenchida' : st === 'pend' ? 'com pendência' : st === 'verm' ? 'etapa não revisada' : 'não preenchida'}`} style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: COR_STATUS[st] }} />}
+          </View>
+        </View>
+        <Texto style={{ fontSize: 12, fontWeight: ativo ? '600' : '500', color: ativo ? (tema.claro ? tema.premium : tema.primary) : tema.muted }}>{tp.rotulo}</Texto>
       </Pressable>); });
   const barras = <>
     {emAndamento ? <>
@@ -574,7 +579,7 @@ export function FluxoAtendimento(p: Props) {
 
   return (
     <View style={{ gap: 12 }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }} testID="topicos">{botoesTopicos}</ScrollView>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ backgroundColor: tema.card, borderTopWidth: 1, borderBottomWidth: 1, borderColor: tema.border, borderRadius: 12, flexGrow: 0 }} contentContainerStyle={{ gap: 2, paddingHorizontal: 6 }} testID="topicos">{botoesTopicos}</ScrollView>
       <View testID="status-salvamento" accessibilityLabel={salvoTxt} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-end' }}><Ionicons name={p.salvando ? 'sync-outline' : (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'cloud-offline-outline' : 'checkmark-circle-outline'} size={14} color={tema.muted} /><Texto muted style={{ fontSize: 11 }}>{p.salvando ? 'Salvando…' : (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'Sem internet' : p.salvoEm ? `Salvo ${p.salvoEm.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : 'Salvo'}</Texto></View>
       {aviso ? <Erro mensagem={aviso} /> : null}
       {barras}

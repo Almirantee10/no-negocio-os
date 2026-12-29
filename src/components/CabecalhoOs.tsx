@@ -26,17 +26,16 @@ export function CabecalhoOs({ os, conta, tipo, endereco }: { os: any; conta: any
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: aberto }} accessibilityLabel="Mostrar ou ocultar informações da O.S." testID="os-expandir" onPress={() => setAberto(!aberto)}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }}>
         <View style={{ flex: 1 }}>
-          <Text style={{ color: t.fg, fontWeight: '800', fontSize: 20 }} numberOfLines={1}>{os.clientes.nome}</Text>
+          <Text style={{ color: t.fg, fontWeight: '700', fontSize: 20, letterSpacing: -0.2 }} numberOfLines={1}>{os.clientes.nome}</Text>
           {equip ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Ionicons name="hardware-chip-outline" size={14} color={t.muted} /><Text style={{ color: t.muted }} numberOfLines={1}>{equip}</Text></View> : null}
         </View>
-        <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: c.cor }} accessibilityLabel={ROTULO_STATUS[os.status as StatusOs]} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} accessibilityLabel={ROTULO_STATUS[os.status as StatusOs]}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.cor }} /><Text style={{ color: c.cor, fontWeight: '600', fontSize: 13 }}>{ROTULO_STATUS[os.status as StatusOs] ?? os.status}</Text></View>
         <Ionicons name={aberto ? 'chevron-up' : 'chevron-down'} size={22} color={t.muted} />
       </Pressable>
       {aberto ? (
         <Animated.View testID="os-detalhes" style={{ opacity: op, gap: 6 }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-            <View style={{ backgroundColor: c.fundo, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}><Text style={{ color: c.cor, fontWeight: '700' }}>{ROTULO_STATUS[os.status as StatusOs] ?? os.status}</Text></View>
-            <Texto muted>Prioridade {os.prioridade}</Texto>
+                        <Texto muted>Prioridade {os.prioridade}</Texto>
           </View>
           {pode('financeiro.ver') ? <Texto muted testID="status-financeiro">Situação financeira: {ROTULO_STATUS_FIN[statusFinDaConta(conta, os.status)] ?? '—'}</Texto> : null}
           {tipo ? <Texto>Tipo de atendimento: {tipo}</Texto> : null}
