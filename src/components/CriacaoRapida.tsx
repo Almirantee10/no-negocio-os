@@ -9,7 +9,7 @@ import { useSessao } from '../lib/queries/sessao';
 export const BASE_BOTAO = 64;
 export type Acao = { id: string; rotulo: string; icone: keyof typeof Ionicons.glyphMap; rota: string; perm?: string };
 export const ACOES: Acao[] = [
-  { id: 'tipo', rotulo: 'Novo tipo de atendimento', icone: 'pricetags-outline', rota: '/cadastros/tipos', perm: 'config.editar' },
+  { id: 'tipo', rotulo: 'Novo tipo de atendimento', icone: 'pricetags-outline', rota: '/cadastros/tipos', perm: 'catalogo.gerenciar' },
   { id: 'orc', rotulo: 'Novo orçamento', icone: 'document-text-outline', rota: '/orcamentos/novo', perm: 'orcamento.criar' },
   { id: 'os', rotulo: 'Nova ordem de serviço', icone: 'construct-outline', rota: '/os/nova', perm: 'os.criar' },
   { id: 'cli', rotulo: 'Novo cliente', icone: 'person-add-outline', rota: '/clientes/novo', perm: 'cliente.gerenciar' },
