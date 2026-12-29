@@ -8,7 +8,7 @@ async function ids(page, desk) {
   const sel = desk ? '[data-testid="sidebar"] [data-testid^="menu-"]' : '[data-testid="menu-lateral"] [data-testid^="menu-"]';
   return (await page.locator(sel).evaluateAll((els) => els.map((e) => e.getAttribute('data-testid').slice(5))));
 }
-async function abrirMenu(page, desk) { if (!desk) { await page.getByTestId('tab-mais').click(); await page.getByTestId('menu-lateral').waitFor(); await page.waitForTimeout(400); } else await page.getByTestId('sidebar').waitFor(); }
+async function abrirMenu(page, desk) { if (!desk) { await page.getByTestId('tab-mais').click(); await page.getByTestId('menu-lateral').waitFor(); await page.waitForTimeout(400); /* gaveta: só Operacional abre sozinha; abre as demais categorias */ for (const c of ['Gestão', 'Cadastros', 'Configurações']) { const b = page.getByTestId(`alternar-${c}`); if (await b.count() && (await b.getAttribute('aria-expanded')) !== 'true') await b.click(); } await page.waitForTimeout(250); } else await page.getByTestId('sidebar').waitFor(); }
 async function fecharMenu(page, desk) { if (!desk) { await page.getByTestId('fechar-menu').click(); await page.waitForTimeout(300); } }
 const sair = (l) => l.filter((x) => x !== 'sair');
 try {
