@@ -2,7 +2,7 @@ import { PendentesEnvio } from '../../src/components/PendentesEnvio';
 import React, { useMemo, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useModoApp } from '../../src/lib/queries/equipe';
-import { ScrollView, Text, View } from 'react-native';
+import { Platform, ScrollView, Text, TextInput, View } from 'react-native';
 import { useKanban, useNaoRecebidas, usePreferencia, useTiposECategorias } from '../../src/lib/queries/os';
 import { useSessao } from '../../src/lib/queries/sessao';
 import { empresaUsaHoraCorrida, tiposDaEmpresa } from '../../src/lib/tiposNegocio';
@@ -151,10 +151,17 @@ export default function PainelOs() {
       <Titulo>Ordens de serviço</Titulo>
       <PendentesEnvio />
       {grupo && GRUPOS[grupo] ? <View style={{ flexDirection: 'row' }}><Chip testID="filtro-grupo" rotulo={`Filtro: ${GRUPOS[grupo].rotulo} ✕`} ativo onPress={() => router.replace('/os')} /></View> : null}
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        {([['cartoes', 'Cartões'], ['lista', 'Lista'], ['kanban', 'Kanban'], ['calendario', 'Calendário']] as const).map(([id, r]) => <Chip key={id} rotulo={r} ativo={modo === id} onPress={() => void setModo(id)} />)}
+      <View accessibilityRole="tablist" testID="os-modos" style={{ flexDirection: 'row', backgroundColor: t.claro ? '#E9ECEA' : '#20372A', borderRadius: 10, padding: 3 }}>
+        {([['cartoes', 'Cartões'], ['lista', 'Lista'], ['kanban', 'Kanban'], ['calendario', 'Calendário']] as const).map(([id, r]) => { const on = modo === id; return (
+          <Pressable key={id} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={r} onPress={() => void setModo(id)} style={{ flex: 1, minHeight: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: on ? t.card : 'transparent' }}>
+            <Text style={{ color: on ? (t.claro ? t.premium : t.primary) : t.muted, fontSize: 13, fontWeight: on ? '600' : '500' }}>{r}</Text>
+          </Pressable>); })}
       </View>
-      <Campo rotulo="Buscar: nº, cliente, equipamento, marca, modelo, série, técnico…" value={f.busca} onChangeText={(v) => set({ busca: v })} testID="os-busca" />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: t.border, backgroundColor: t.campo }}>
+        <Ionicons name="search" size={18} color={t.muted} />
+        <TextInput testID="os-busca" accessibilityLabel="Buscar: nº, cliente, equipamento, marca, modelo, série, técnico…" placeholder="Buscar cliente, nº ou equipamento" placeholderTextColor={t.muted} value={f.busca} onChangeText={(v) => set({ busca: v })} maxLength={300}
+          style={[{ flex: 1, color: t.fg, fontSize: 15, height: 44 }, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : null]} />
+      </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
         <Chip rotulo="Minhas O.S." ativo={f.minhas || meu} onPress={() => { if (!meu) set({ minhas: !f.minhas }); }} />
         {podeFin ? <Pressable testID="filtro-nao-recebidas" accessibilityRole="button" accessibilityState={{ selected: nrOn }} accessibilityLabel={`Não recebidas, ${cntNr.todas}`} onPress={() => void setNrSel(nrOn ? 'off' : 'todas')} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: nrOn ? '#EF4444' : '#DC262655', backgroundColor: nrOn ? '#EF4444' : '#DC26261A' }}>
@@ -204,10 +211,10 @@ export default function PainelOs() {
           <Text style={{ color: ativo ? t.onPrimary : t.fg, fontWeight: '700', fontSize: 14 }}>{r}</Text>
           <View style={{ minWidth: 24, paddingHorizontal: 6, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: ativo ? 'rgba(255,255,255,0.25)' : t.border }}><Text style={{ color: ativo ? t.onPrimary : t.fg, fontWeight: '800', fontSize: 12 }}>{cntNr[id]}</Text></View>
         </Pressable>); })}</ScrollView> : null}
-      {usaAbas && !nrOn && q.data?.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} testID="os-abas">{ABAS.filter((a) => a.id !== 'prontas' || temInterna).map((a) => { const ativo = a.id === abaAtual.id; return (
-        <Pressable key={a.id} testID={`aba-${a.id}`} accessibilityRole="tab" accessibilityState={{ selected: ativo }} accessibilityLabel={`${a.rotulo}, ${contagem[a.id]}`} onPress={() => setAba(a.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 14, borderRadius: 999, backgroundColor: ativo ? t.primary : t.card, borderWidth: 1, borderColor: ativo ? t.primary : t.border }}>
-          <Text style={{ color: ativo ? t.onPrimary : t.fg, fontWeight: '700', fontSize: 14 }}>{a.rotulo}</Text>
-          <View style={{ minWidth: 24, paddingHorizontal: 6, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: ativo ? 'rgba(255,255,255,0.25)' : t.border }}><Text style={{ color: ativo ? t.onPrimary : t.fg, fontWeight: '800', fontSize: 12 }}>{contagem[a.id]}</Text></View>
+      {usaAbas && !nrOn && q.data?.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 20, paddingHorizontal: 2 }} style={{ borderBottomWidth: 1, borderBottomColor: t.border, flexGrow: 0 }} testID="os-abas">{ABAS.filter((a) => a.id !== 'prontas' || temInterna).map((a) => { const ativo = a.id === abaAtual.id; return (
+        <Pressable key={a.id} testID={`aba-${a.id}`} accessibilityRole="tab" accessibilityState={{ selected: ativo }} accessibilityLabel={`${a.rotulo}, ${contagem[a.id]}`} onPress={() => setAba(a.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 42, borderBottomWidth: 2, borderBottomColor: ativo ? (t.claro ? t.premium : t.primary) : 'transparent', marginBottom: -1 }}>
+          <Text style={{ color: ativo ? (t.claro ? t.premium : t.primary) : t.muted, fontWeight: ativo ? '600' : '500', fontSize: 14 }}>{a.rotulo}</Text>
+          <View style={{ minWidth: 24, paddingHorizontal: 6, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: ativo ? (t.claro ? t.premium : t.primary) : (t.claro ? '#E9ECEA' : '#20372A') }}><Text style={{ color: ativo ? (t.claro ? '#FFFFFF' : t.onPrimary) : t.muted, fontWeight: '600', fontSize: 11 }}>{contagem[a.id]}</Text></View>
         </Pressable>); })}</ScrollView> : null}
       {q.isLoading ? <EsqueletoCartoesOs /> : q.error && !q.data ? <EstadoLista testID="os-erro" icone="alert-circle-outline" titulo="Não foi possível carregar as informações." texto="Tente novamente em instantes." acao="Tentar novamente" onAcao={() => q.refetch()} /> :
         !(q.data?.length) ? <EstadoLista testID="os-vazio" icone="clipboard-outline" titulo="Nenhuma ordem de serviço cadastrada" texto="Crie sua primeira ordem de serviço e comece a organizar seus atendimentos." acao="Nova ordem de serviço" onAcao={() => router.push('/os/nova')} /> :
