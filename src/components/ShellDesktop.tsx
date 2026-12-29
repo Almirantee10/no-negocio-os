@@ -20,7 +20,7 @@ import { LISTA_ATALHOS, resolverAtalho } from '../lib/atalhos';
 // Estrutura do computador (>= 1024 px): menu lateral fixo e recolhível, cabeçalho com busca, ações rápidas, notificações e tema.
 export function ShellDesktop({ children }: { children: React.ReactNode }) {
   const t = useTheme(); const L = useLayout(); const { empresa, pode, sair, session } = useSessao(); const { grupos } = useMenu(); const pathname = usePathname(); const params = useGlobalSearchParams() as any;
-  const [fechados, setFechados] = useState<string[]>(() => { try { return JSON.parse((globalThis as any).localStorage?.getItem('menu_fechados') ?? '[]'); } catch { return []; } });
+  const [fechados, setFechados] = useState<string[]>(() => { try { const v = (globalThis as any).localStorage?.getItem('menu_fechados'); return v ? JSON.parse(v) : ['Gestão', 'Cadastros', 'Configurações']; } catch { return []; } });
   const alternaGrupo = (g: string) => setFechados((l) => { const n = l.includes(g) ? l.filter((x) => x !== g) : [...l, g]; try { (globalThis as any).localStorage?.setItem('menu_fechados', JSON.stringify(n)); } catch { /* sem armazenamento */ } return n; });
   const [recolhido, setRecolhidoEstado] = useState<boolean>(() => { try { return (globalThis as any).localStorage?.getItem('menu_recolhido') === '1'; } catch { return false; } });
   const setRecolhido = (v: boolean) => { setRecolhidoEstado(v); try { (globalThis as any).localStorage?.setItem('menu_recolhido', v ? '1' : '0'); } catch { /* sem armazenamento */ } };
@@ -60,7 +60,7 @@ export function ShellDesktop({ children }: { children: React.ReactNode }) {
   } });
   const item = (key: string, rotulo: string, icone: any, onPress: () => void, sel?: boolean, cor?: string) => (
     <Pressable key={key} accessibilityRole="button" accessibilityLabel={rotulo} testID={`menu-${key}`} onPress={onPress} {...({ title: rotulo } as any)}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: recolhido ? 0 : 12, justifyContent: recolhido ? 'center' : 'flex-start', minHeight: 42, borderRadius: 10, backgroundColor: sel ? MENU.sel : 'transparent' }}>
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: recolhido ? 0 : 12, justifyContent: recolhido ? 'center' : 'flex-start', minHeight: 44, borderRadius: 10, backgroundColor: sel ? MENU.sel : 'transparent' }}>
       <Ionicons name={icone} size={20} color={sel ? MENU.verde : cor ?? MENU.texto} />
       {recolhido ? null : <Text numberOfLines={1} style={{ color: sel ? MENU.verde : cor ?? MENU.texto, fontWeight: sel ? '800' : '600', fontSize: 15, flex: 1 }}>{rotulo}</Text>}
     </Pressable>);

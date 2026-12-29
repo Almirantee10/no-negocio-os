@@ -25,20 +25,54 @@ const ICONE_KPI: [RegExp, string, string][] = [
   [/faturad|recebido|lucro|ticket/i, 'trending-up-outline', '#16A34A'], [/conclu|finaliz|entregues|prontos/i, 'checkmark-circle-outline', '#15803D'],
   [/andamento|reparo|atendimento/i, 'play-circle-outline', '#16A34A'], [/abertas|recebidos/i, 'clipboard-outline', '#2563EB'], [/hora|km/i, 'time-outline', '#16A34A'],
 ];
+const SUAVE: Record<string, [string, string]> = { // [fundo claro, fundo escuro] por cor-base
+  '#DC2626': ['#F4E9E7', '#3A2422'], '#7C3AED': ['#EDEAF2', '#2B2640'], '#CA8A04': ['#FAF5E9', '#3A3220'], '#EA580C': ['#FAF0E6', '#3A2B1D'],
+  '#0284C7': ['#E8EEF4', '#1F3040'], '#2563EB': ['#E8EEF4', '#1F3040'], '#16A34A': ['#E5EFE8', '#1F3A2A'], '#15803D': ['#E5EFE8', '#1F3A2A'],
+};
 function Kpi({ rotulo, valor, alerta, onPress, id, i = 0, cor }: { rotulo: string; valor: string; alerta?: boolean; onPress?: () => void; id?: string; i?: number; cor?: string }) {
-  const t = useTheme(); const m = ICONE_KPI.find(([r]) => r.test(rotulo)); const c = alerta ? '#DC2626' : cor ?? m?.[2] ?? '#16A34A'; const claro = t.claro;
+  const t = useTheme(); const m = ICONE_KPI.find(([r]) => r.test(rotulo)); const c = alerta ? '#DC2626' : cor ?? m?.[2] ?? '#16A34A';
+  const suave = (SUAVE[c] ?? SUAVE['#16A34A'])[t.claro ? 0 : 1]; const cIcone = t.claro ? c : '#E7F5EC';
   return (
     <Entrada indice={i} style={{ flexBasis: '47%', flexGrow: 1, minWidth: 150 }}>
       <Pressable testID={id ? `${id}-cartao` : undefined} disabled={!onPress} onPress={onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={`${rotulo}: ${valor}`}
-        style={({ pressed }: any) => [{ backgroundColor: c + (claro ? '14' : '26'), borderRadius: 16, borderWidth: 1, borderColor: c + '33', padding: 14, gap: 4, opacity: pressed ? 0.9 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] }, Platform.OS === 'web' ? ({ transitionProperty: 'transform, opacity', transitionDuration: '120ms', cursor: onPress ? 'pointer' : 'default' } as any) : null]}>
+        style={({ pressed }: any) => [{ backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: alerta ? c + '55' : t.border, padding: 14, gap: 10, opacity: pressed ? 0.92 : 1 }]}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Ionicons name={(m?.[1] ?? 'stats-chart-outline') as any} size={22} color={c} />
-          {onPress ? <Ionicons name="arrow-up-outline" size={14} color={c} style={{ transform: [{ rotate: '45deg' }] }} /> : null}
+          <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: suave, alignItems: 'center', justifyContent: 'center' }}><Ionicons name={(m?.[1] ?? 'stats-chart-outline') as any} size={19} color={cIcone} /></View>
+          {onPress ? <Ionicons name="chevron-forward" size={15} color={t.muted} /> : null}
         </View>
-        <View testID={id}><Text style={{ fontSize: 26, fontWeight: '800', color: c }} numberOfLines={1} adjustsFontSizeToFit>{valor}</Text></View>
-        <Text style={{ color: c, fontSize: 14 }} numberOfLines={2}>{rotulo}</Text>
+        <View testID={id}><Text style={{ fontSize: 24, fontWeight: '700', color: alerta ? c : t.fg, fontVariant: ['tabular-nums'], letterSpacing: -0.3 }} adjustsFontSizeToFit minimumFontScale={0.7} numberOfLines={1}>{valor}</Text></View>
+        <Text style={{ color: t.muted, fontSize: 13, lineHeight: 17 }} numberOfLines={2}>{rotulo}</Text>
       </Pressable>
     </Entrada>);
+}
+/** Cartão de receita em destaque: largura total, verde Premium. */
+function CartaoReceita({ rotulo, valor, onPress, id }: { rotulo: string; valor: string; onPress?: () => void; id?: string }) {
+  const t = useTheme();
+  return (
+    <Pressable testID={id ? `${id}-cartao` : undefined} onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={`${rotulo}: ${valor}`}
+      style={{ backgroundColor: t.premium, borderRadius: 14, padding: 18, gap: 6, borderWidth: t.claro ? 0 : 1, borderColor: '#2C4636' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Text style={{ color: '#CFE3D6', fontSize: 14, fontWeight: '500' }}>{rotulo}</Text>
+        <Ionicons name="trending-up-outline" size={20} color="#86EFAC" />
+      </View>
+      <View testID={id}><Text style={{ color: '#FFFFFF', fontSize: 32, fontWeight: '700', fontVariant: ['tabular-nums'], letterSpacing: -0.6 }} adjustsFontSizeToFit minimumFontScale={0.7} numberOfLines={1}>{valor}</Text></View>
+    </Pressable>);
+}
+/** A receber e vencido lado a lado, no mesmo cartão (com divisória). */
+function CartaoReceber({ aReceber, vencido, onPress }: { aReceber: string; vencido: string; onPress?: () => void }) {
+  const t = useTheme(); const venc = vencido !== formatBRL(0);
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`A receber ${aReceber}. Vencido ${vencido}`} style={{ backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border, flexDirection: 'row' }}>
+      <View style={{ flex: 1, padding: 14, gap: 4 }}>
+        <Text style={{ color: t.muted, fontSize: 13 }}>A receber</Text>
+        <Text style={{ color: t.fg, fontSize: 20, fontWeight: '700', fontVariant: ['tabular-nums'] }} adjustsFontSizeToFit minimumFontScale={0.7} numberOfLines={1}>{aReceber}</Text>
+      </View>
+      <View style={{ width: 1, backgroundColor: t.border, marginVertical: 12 }} />
+      <View style={{ flex: 1, padding: 14, gap: 4 }}>
+        <Text style={{ color: t.muted, fontSize: 13 }}>Vencido</Text>
+        <Text style={{ color: venc ? t.danger : t.fg, fontSize: 20, fontWeight: '700', fontVariant: ['tabular-nums'] }} adjustsFontSizeToFit minimumFontScale={0.7} numberOfLines={1}>{vencido}</Text>
+      </View>
+    </Pressable>);
 }
 function Barras({ dados }: { dados: { rotulo: string; a: number; b: number }[] }) {
   const t = useTheme(); const max = Math.max(1, ...dados.flatMap((d) => [d.a, d.b]));
@@ -93,15 +127,12 @@ export default function Inicio() {
       {podeAlternar ? <View style={{ flexDirection: 'row', gap: 8 }} testID="alternar-modo"><Chip rotulo="Meu trabalho" ativo={modo === 'meu'} onPress={() => setModo('meu')} /><Chip rotulo="Gestão do negócio" ativo={modo === 'gestao'} onPress={() => setModo('gestao')} /></View> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{PERIODOS.map(([id, n]) => <Chip key={id} rotulo={n} ativo={per === id} onPress={() => setPer(id)} />)}</View>
       {modo === 'meu' ? <MeuTrabalhoPainel ini={ini} fim={fim} /> : isLoading ? <Carregando /> : error || !d ? <Erro mensagem="Não foi possível carregar o painel." onTentar={() => refetch()} /> : <>
+        {fin ? <CartaoReceita rotulo="Faturado (O.S. concluídas)" valor={formatBRL(d.faturado!)} onPress={() => router.push('/financeiro')} id="kpi-faturado" /> : null}
+        {fin ? <CartaoReceber aReceber={formatBRL(d.a_receber!)} vencido={formatBRL(d.vencido!)} onPress={() => router.push('/financeiro')} /> : null}
         <Grade min={minKpi} gap={10}>
           <Kpi i={10} rotulo="Agendadas hoje" cor="#7C3AED" valor={String(d.agendadas_hoje)} onPress={() => router.push('/agenda')} />
           <Kpi i={11} rotulo="O.S. abertas" cor="#2563EB" valor={String(d.os_abertas)} onPress={() => router.push('/os?grupo=abertas')} id="kpi-abertas" />
           <Kpi i={12} rotulo="O.S. atrasadas" valor={String(d.os_atrasadas)} alerta={d.os_atrasadas > 0} onPress={() => router.push('/os?grupo=atrasadas')} />
-          {fin ? <>
-            <Kpi i={13} rotulo="Faturado (O.S. concluídas)" valor={formatBRL(d.faturado!)} cor="#15803D" onPress={() => router.push('/financeiro')} id="kpi-faturado" />
-            <Kpi i={14} rotulo="A receber" cor="#2563EB" valor={formatBRL(d.a_receber!)} onPress={() => router.push('/financeiro')} />
-            <Kpi i={15} rotulo="Vencido" valor={formatBRL(d.vencido!)} alerta={d.vencido! > 0} onPress={() => router.push('/financeiro')} />
-          </> : null}
         </Grade>
         <Recolhivel titulo="Mais indicadores" aberto={L.desktop} testID="mais-indicadores">
           <Grade min={minKpi} gap={10}>
