@@ -118,7 +118,7 @@ export function useOs(id?: string) {
   return useQuery({
     queryKey: ['os', id], enabled: !!id,
     queryFn: async () => {
-      const [o, it, tot, hist, mid, pa, aj, ver, alt, des, apo] = await Promise.all([
+      const [o, it, tot, hist, mid, pa, aj, ver, alt, des, apo, tt] = await Promise.all([
         supabase.from('ordens_servico').select('*, clientes(id,nome,whatsapp), equipamentos(nome,marca,modelo)').eq('id', id!).single(),
         supabase.from('os_itens').select('*').eq('os_id', id!).order('criado_em'),
         supabase.from('os_totais').select('*').eq('os_id', id!).single(),
@@ -129,7 +129,8 @@ export function useOs(id?: string) {
         supabase.from('os_versoes').select('id,versao,motivo,em').eq('os_id', id!).order('versao', { ascending: false }),
         supabase.from('os_alteracoes').select('id,campo,antes,depois,justificativa,em,user_id').eq('os_id', id!).order('em', { ascending: false }),
         supabase.from('os_deslocamentos').select('id,veiculo,km_ini,km_fim,km_total,valor_km,obs,criado_em,foto_ini_path,foto_ini_em,foto_fim_path,foto_fim_em').eq('os_id', id!).order('criado_em'),
-        supabase.from('os_apontamentos').select('id,inicio,fim,pausa_seg,trabalhado_seg,tipo,valor_hora,obs').eq('os_id', id!).order('inicio'),
+        supabase.from('os_apontamentos').select('id,inicio,fim,pausa_seg,trabalhado_seg,tipo,valor_hora,obs,user_id').eq('os_id', id!).order('inicio'),
+        supabase.from('os_tempos_tecnico').select('tecnico_id').eq('os_id', id!),
       ]);
       if (o.error) throw o.error;
       const osd = o.data as any;
@@ -143,7 +144,8 @@ export function useOs(id?: string) {
         conta = c.data;
         if (conta) conta.parcelas = [...(conta.parcelas ?? [])].sort((a: any, b: any) => a.numero - b.numero);
       }
-      return { os: o.data as any as Os & { clientes: { id: string; nome: string; whatsapp: string | null }; equipamentos: { nome: string; marca: string | null; modelo: string | null } | null }, itens: (it.data ?? []) as any[], totais: tot.data as any, historico: (hist.data ?? []) as any[], midias: juntarFotos((mid.data ?? []) as any[], (des.data ?? []) as any[]) as any[], conta, apontamentos: (apo.data ?? []) as Apontamento[], pausas: (pa.data ?? []) as Pausa[], ajustes: (aj.data ?? []) as Ajuste[], alteracoes: (alt.data ?? []) as Alteracao[], deslocamentos: ((des.data ?? []) as any[]).map((d) => ({ ...d, km_ini: d.km_ini === null ? null : Number(d.km_ini), km_fim: d.km_fim === null ? null : Number(d.km_fim), km_total: Number(d.km_total) })) as Deslocamento[], versoes: (ver.data ?? []) as { id: string; versao: number; motivo: string; em: string }[], tipo: (tp.data as any)?.nome as string | undefined, endereco: en.data as { logradouro: string | null; numero: string | null; complemento: string | null; bairro: string | null; cidade: string | null; uf: string | null } | null };
+      const participantes = [...new Set([...(tt.data ?? []).map((x: any) => x.tecnico_id), ...(apo.data ?? []).map((x: any) => x.user_id)].filter(Boolean))] as string[];
+      return { participantes, os: o.data as any as Os & { clientes: { id: string; nome: string; whatsapp: string | null }; equipamentos: { nome: string; marca: string | null; modelo: string | null } | null }, itens: (it.data ?? []) as any[], totais: tot.data as any, historico: (hist.data ?? []) as any[], midias: juntarFotos((mid.data ?? []) as any[], (des.data ?? []) as any[]) as any[], conta, apontamentos: (apo.data ?? []) as Apontamento[], pausas: (pa.data ?? []) as Pausa[], ajustes: (aj.data ?? []) as Ajuste[], alteracoes: (alt.data ?? []) as Alteracao[], deslocamentos: ((des.data ?? []) as any[]).map((d) => ({ ...d, km_ini: d.km_ini === null ? null : Number(d.km_ini), km_fim: d.km_fim === null ? null : Number(d.km_fim), km_total: Number(d.km_total) })) as Deslocamento[], versoes: (ver.data ?? []) as { id: string; versao: number; motivo: string; em: string }[], tipo: (tp.data as any)?.nome as string | undefined, endereco: en.data as { logradouro: string | null; numero: string | null; complemento: string | null; bairro: string | null; cidade: string | null; uf: string | null } | null };
     },
   });
 }
