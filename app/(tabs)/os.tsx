@@ -18,6 +18,7 @@ import { Botao, Campo, Cartao, Chip, Tela, Texto, Titulo } from '../../src/compo
 import { EsqueletoCartoesOs, EstadoLista } from '../../src/components/EstadosOs';
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable } from 'react-native';
+import { Icone } from '../../src/components/Icone';
 import { classificarNaoRecebida, contarSub, noSub, type SubNr } from '../../src/lib/naoRecebidas';
 
 const GRUPOS: Record<string, { rotulo: string; ok: (s: string) => boolean }> = {
@@ -64,18 +65,19 @@ export default function PainelOs() {
   const hojeIso = new Date().toISOString().slice(0, 10);
   const classeNr = useMemo(() => { const m = new Map<string, ReturnType<typeof classificarNaoRecebida>>(); if (!podeFin) return m; for (const o of fonte) m.set(o.id, classificarNaoRecebida(o as any, nrq.data?.info ?? {}, hojeIso)); return m; }, [fonte, nrq.data, podeFin, hojeIso]); const L = useLayout();
   const nomeEq = useNomesEquipe(); const [ordem, setOrdem] = usePreferencia<string>('os_ordem', 'recentes');
-  const itensBase = useMemo(() => filtrar(nrOn ? fonte : (q.data ?? []), { ...f, minhas: f.minhas || meu }, session?.user?.id, Date.now(), nomeEq), [nrOn, fonte, q.data, f, meu, session?.user?.id, nomeEq]);
-  const itens = useMemo(() => { const g = GRUPOS[grupo ?? '']; return g ? itensBase.filter((o) => g.ok(o.status)) : itensBase; }, [itensBase, grupo]);
-  const modoVis: Modo = grupo ? 'lista' : nrOn && (modo === 'kanban' || modo === 'calendario') ? 'cartoes' : modo; const [aba, setAba] = useState('todas'); const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine !== false));
-  React.useEffect(() => { if (typeof window === 'undefined' || !window.addEventListener) return; const on = () => setOnline(true), off = () => setOnline(false); window.addEventListener('online', on); window.addEventListener('offline', off); return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); }; }, []);
-  const prq = useProntasRetirada(); const prontasMap = prq.data ?? new Map<string, string>(); const temInterna = tiposDaEmpresa(empresa).includes('interna' as any);
-  const okAba = (a: (typeof ABAS)[number], o: { id: string; status: string }) => (a.id === 'prontas' ? prontasMap.has(o.id) && o.status !== 'cancelada' : a.ok(o.status));
-  const contagem = useMemo(() => { const m: Record<string, number> = {}; for (const a of ABAS) m[a.id] = (q.data ?? []).filter((o) => okAba(a, o)).length; return m; }, [q.data, prontasMap]);
-  const abaAtual = ABAS.find((a) => a.id === aba) ?? ABAS[0]!; const usaAbas = modoVis === 'cartoes' || (modoVis === 'lista' && !grupo);
   type FA = { resp: string | null; fin: string | null; cliente: string; equip: string; pend: string | null };
   const FA0: FA = { resp: null, fin: null, cliente: '', equip: '', pend: null };
   const [fa, setFa] = useState<FA>(FA0); const [painelFa, setPainelFa] = useState(false); const [rascFa, setRascFa] = useState<FA>(FA0); const eqp = useEquipe();
   const nFa = [fa.resp, fa.fin, fa.cliente.trim(), fa.equip.trim(), fa.pend].filter(Boolean).length;
+  const itensBase = useMemo(() => filtrar(nrOn ? fonte : (q.data ?? []), { ...f, minhas: f.minhas || meu }, session?.user?.id, Date.now(), nomeEq), [nrOn, fonte, q.data, f, meu, session?.user?.id, nomeEq]);
+  const itens = useMemo(() => { const g = GRUPOS[grupo ?? '']; const b = g ? itensBase.filter((o) => g.ok(o.status)) : itensBase; return fa.resp ? b.filter((o: any) => o.tecnico_id === fa.resp) : b; }, [itensBase, grupo, fa.resp]);
+  const modoVis: Modo = grupo ? 'lista' : nrOn && (modo === 'kanban' || modo === 'calendario') ? 'cartoes' : modo; const [aba, setAba] = useState('todas'); const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine !== false));
+  React.useEffect(() => { if (typeof window === 'undefined' || !window.addEventListener) return; const on = () => setOnline(true), off = () => setOnline(false); window.addEventListener('online', on); window.addEventListener('offline', off); return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); }; }, []);
+  const prq = useProntasRetirada(); const prontasMap = prq.data ?? new Map<string, string>(); const temInterna = tiposDaEmpresa(empresa).includes('interna' as any);
+  const okAba = (a: (typeof ABAS)[number], o: { id: string; status: string }) => (a.id === 'prontas' ? prontasMap.has(o.id) && o.status !== 'cancelada' : a.ok(o.status));
+  const contagem = useMemo(() => { const m: Record<string, number> = {}; for (const a of ABAS) m[a.id] = (q.data ?? []).filter((o: any) => (!fa.resp || o.tecnico_id === fa.resp) && okAba(a, o)).length; return m; }, [q.data, prontasMap, fa.resp]);
+  const abaAtual = ABAS.find((a) => a.id === aba) ?? ABAS[0]!; const usaAbas = modoVis === 'cartoes' || (modoVis === 'lista' && !grupo);
+  const tecnicosRapido = useMemo(() => { const l = (eqp.data ?? []).filter((m) => m.ativo && m.atende); const pri = (n: string) => (n || '').trim().split(/\s+/)[0] || n; const cont = new Map<string, number>(); for (const m of l) cont.set(pri(m.nome).toLowerCase(), (cont.get(pri(m.nome).toLowerCase()) ?? 0) + 1); return l.map((m) => ({ user_id: m.user_id, rotulo: (cont.get(pri(m.nome).toLowerCase()) ?? 0) > 1 ? m.nome : pri(m.nome) })); }, [eqp.data]);
   const [limite, setLimite] = useState(30); const [selecionando, setSelecionando] = useState(false); const [sel, setSel] = useState<Set<string>>(new Set());
   React.useEffect(() => { setLimite(30); }, [aba, f, fa, ordem, modo, nrSel]);
   const cntNr = useMemo(() => contarSub(itensBase.map((o) => classeNr.get(o.id) ?? null)), [itensBase, classeNr]);
@@ -211,6 +213,13 @@ export default function PainelOs() {
           <Text style={{ color: ativo ? t.onPrimary : t.fg, fontWeight: '700', fontSize: 14 }}>{r}</Text>
           <View style={{ minWidth: 24, paddingHorizontal: 6, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: ativo ? 'rgba(255,255,255,0.25)' : t.border }}><Text style={{ color: ativo ? t.onPrimary : t.fg, fontWeight: '800', fontSize: 12 }}>{cntNr[id]}</Text></View>
         </Pressable>); })}</ScrollView> : null}
+      {tecnicosRapido.length >= 2 && pode('os.ver_todas') ? <View testID="os-tecnicos" style={{ gap: 6 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icone nome="UsersThree" tamanho={18} cor={t.muted} /><Text style={{ color: t.fg, fontWeight: '500', fontSize: 14 }}>Técnico responsável</Text></View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingRight: 8 }}>
+          <Chip testID="tec-todos" rotulo="Todos" ativo={!fa.resp} onPress={() => { setFa((x) => ({ ...x, resp: null })); setRascFa((x) => ({ ...x, resp: null })); }} />
+          {tecnicosRapido.map((m) => <Chip key={m.user_id} testID={`tec-${m.user_id}`} rotulo={m.rotulo} ativo={fa.resp === m.user_id} onPress={() => { setFa((x) => ({ ...x, resp: m.user_id })); setRascFa((x) => ({ ...x, resp: m.user_id })); }} />)}
+        </ScrollView>
+      </View> : null}
       {usaAbas && !nrOn && q.data?.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 20, paddingHorizontal: 2 }} style={{ borderBottomWidth: 1, borderBottomColor: t.border, flexGrow: 0 }} testID="os-abas">{ABAS.filter((a) => a.id !== 'prontas' || temInterna).map((a) => { const ativo = a.id === abaAtual.id; return (
         <Pressable key={a.id} testID={`aba-${a.id}`} accessibilityRole="tab" accessibilityState={{ selected: ativo }} accessibilityLabel={`${a.rotulo}, ${contagem[a.id]}`} onPress={() => setAba(a.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 42, borderBottomWidth: 2, borderBottomColor: ativo ? (t.claro ? t.premium : t.primary) : 'transparent', marginBottom: -1 }}>
           <Text style={{ color: ativo ? (t.claro ? t.premium : t.primary) : t.muted, fontWeight: ativo ? '600' : '500', fontSize: 14 }}>{a.rotulo}</Text>
