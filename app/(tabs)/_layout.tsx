@@ -22,8 +22,8 @@ export default function TabsLayout() {
             <Logo variante="icone" largura={30} /><Text style={{ color: MENU.texto, fontWeight: '800', flex: 1 }}>NO NEGÓCIO O.S.</Text>
           </View>
         </View>)}
-      <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: t.primary, tabBarInactiveTintColor: t.muted,
-        tabBarStyle: desktop ? { display: 'none' } : { backgroundColor: t.card, borderTopColor: t.border, height: 60 + ins.bottom, paddingBottom: ins.bottom + 4, paddingTop: 6 }, tabBarLabelStyle: { fontSize: 11, fontWeight: '600' } }}>
+      <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: t.claro ? t.premium : t.primary, tabBarInactiveTintColor: t.muted,
+        tabBarStyle: desktop ? { display: 'none' } : { backgroundColor: t.card, borderTopColor: t.border, height: 60 + ins.bottom, paddingBottom: ins.bottom + 4, paddingTop: 6 }, tabBarLabelStyle: { fontSize: 11, fontWeight: '500' } }}>
         <Tabs.Screen name="mais" options={{ title: 'Mais', tabBarIcon: icone('menu-outline', 'menu'),
           tabBarButton: (props: any) => (
             <Pressable testID="tab-mais" accessibilityRole="button" accessibilityLabel="Mais" onPress={() => setLateral(true)} style={props.style}>
@@ -33,8 +33,8 @@ export default function TabsLayout() {
         <Tabs.Screen name="nova-os" options={{ title: '',
           tabBarButton: () => (
             <Pressable testID="botao-criar" accessibilityRole="button" accessibilityLabel="Criar novo" onPress={() => setMenu(true)} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-              <View style={{ width: BASE_BOTAO, height: BASE_BOTAO, borderRadius: BASE_BOTAO / 2, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center', marginTop: -22, borderWidth: 4, borderColor: t.bg }}>
-                <Ionicons name="add" size={36} color={t.onPrimary} />
+              <View style={{ width: BASE_BOTAO, height: BASE_BOTAO, borderRadius: BASE_BOTAO / 2, backgroundColor: t.claro ? t.premium : t.primary, alignItems: 'center', justifyContent: 'center', marginTop: -22, borderWidth: 4, borderColor: t.card }}>
+                <Ionicons name="add" size={34} color={t.claro ? '#FFFFFF' : t.onPrimary} />
               </View>
             </Pressable>) }} />
         <Tabs.Screen name="os" options={{ title: 'O.S.', tabBarIcon: icone('construct-outline', 'construct') }} />

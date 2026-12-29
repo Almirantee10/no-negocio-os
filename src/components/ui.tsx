@@ -24,7 +24,7 @@ export function Tela({ children, scroll = true, padding = 16, colunas = false }:
 
 export function Titulo({ children }: { children: React.ReactNode }) {
   const t = useTheme();
-  return <Text style={{ color: t.fg, fontSize: 24, fontWeight: '800' }}>{children}</Text>;
+  return <Text style={{ color: t.fg, fontSize: 24, fontWeight: '700', letterSpacing: -0.3 }}>{children}</Text>;
 }
 export function Texto({ children, muted, style, testID }: { children: React.ReactNode; muted?: boolean; style?: any; testID?: string }) {
   const t = useTheme();
@@ -38,8 +38,8 @@ export function Botao({ titulo, onPress, variante = 'primario', carregando, desa
   const t = useTheme(); const reduzido = useMovimentoReduzido(); const m = useMarca(); const p = superficie === 'clara' ? paletaComMarca(theme.light, m, false) : t;
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={titulo} accessibilityState={{ disabled: !!(carregando || desabilitado), busy: !!carregando }} disabled={carregando || desabilitado} onPress={onPress}
-      style={({ pressed, hovered }: any) => { const e = estiloBotao(variante, p, { desabilitado: !!desabilitado }); return [{ minHeight: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, flexDirection: 'row', gap: 8, backgroundColor: e.bg, borderWidth: e.larguraBorda, borderColor: e.borda, opacity: pressed ? 0.8 : hovered && !desabilitado ? 0.92 : 1, transform: [{ scale: pressed && !reduzido ? 0.98 : 1 }] } as ViewStyle, Platform.OS === 'web' && !reduzido ? ({ transitionProperty: 'opacity, transform', transitionDuration: '120ms' } as any) : null, style]; }}>
-      {({ pressed: _ }) => { const e = estiloBotao(variante, p, { desabilitado: !!desabilitado }); return carregando ? <ActivityIndicator color={e.fg} /> : <>{icone ? <Ionicons name={icone} size={20} color={e.fg} /> : null}<Text style={{ color: e.fg, fontSize: 17, fontWeight: '700' }}>{titulo}</Text></>; }}
+      style={({ pressed, hovered }: any) => { const e = estiloBotao(variante, p, { desabilitado: !!desabilitado }); return [{ minHeight: 46, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, flexDirection: 'row', gap: 8, backgroundColor: e.bg, borderWidth: e.larguraBorda, borderColor: e.borda, opacity: pressed ? 0.8 : hovered && !desabilitado ? 0.92 : 1, transform: [{ scale: pressed && !reduzido ? 0.98 : 1 }] } as ViewStyle, Platform.OS === 'web' && !reduzido ? ({ transitionProperty: 'opacity, transform', transitionDuration: '120ms' } as any) : null, style]; }}>
+      {({ pressed: _ }) => { const e = estiloBotao(variante, p, { desabilitado: !!desabilitado }); return carregando ? <ActivityIndicator color={e.fg} /> : <>{icone ? <Ionicons name={icone} size={20} color={e.fg} /> : null}<Text style={{ color: e.fg, fontSize: 15, fontWeight: '600' }}>{titulo}</Text></>; }}
     </Pressable>
   );
 }
@@ -48,11 +48,11 @@ export function Campo({ rotulo, erro, secureTextEntry, mascara, onChangeText, ..
   const t = useTheme(); const [ver, setVer] = React.useState(false);
   const input = (
     <TextInput accessibilityLabel={rotulo} placeholderTextColor={t.muted} secureTextEntry={secureTextEntry && !ver} maxLength={rest.multiline ? 4000 : 300}
-      style={{ minHeight: 50, borderRadius: 12, borderWidth: 1.5, borderColor: erro ? t.danger : t.border, backgroundColor: t.card, color: t.fg, paddingHorizontal: 14, paddingRight: secureTextEntry ? 54 : 14, fontSize: 16 }} onChangeText={mascara && onChangeText ? (v: string) => onChangeText(aplicarMascara(mascara, v)) : onChangeText} {...rest} />
+      style={{ minHeight: 46, borderRadius: 8, borderWidth: 1, borderColor: erro ? t.danger : t.border, backgroundColor: t.card, color: t.fg, paddingHorizontal: 12, paddingRight: secureTextEntry ? 54 : 12, fontSize: 15 }} onChangeText={mascara && onChangeText ? (v: string) => onChangeText(aplicarMascara(mascara, v)) : onChangeText} {...rest} />
   );
   return (
     <View style={{ gap: 6 }}>
-      <Text style={{ color: t.fg, fontWeight: '600' }}>{rotulo}</Text>
+      <Text style={{ color: t.fg, fontWeight: '500', fontSize: 14 }}>{rotulo}</Text>
       {secureTextEntry ? (
         <View style={{ justifyContent: 'center' }}>
           {input}
@@ -69,7 +69,7 @@ export function Campo({ rotulo, erro, secureTextEntry, mascara, onChangeText, ..
 
 export function Cartao({ children, onPress, style, testID }: { testID?: string; children: React.ReactNode; onPress?: () => void; style?: ViewStyle }) {
   const t = useTheme();
-  const base: ViewStyle = { backgroundColor: t.card, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: t.border, gap: 4 };
+  const base: ViewStyle = { backgroundColor: t.card, borderRadius: 12, padding: 16, borderWidth: 1, borderColor: t.border, gap: 4 };
   return onPress ? <Pressable testID={testID} onPress={onPress} style={({ pressed }: any) => [base, style, { opacity: pressed ? 0.9 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] }, Platform.OS === 'web' ? ({ transitionProperty: 'transform, opacity', transitionDuration: '120ms', transitionTimingFunction: 'ease-out' } as any) : null]}>{children}</Pressable> : <View testID={testID} style={[base, style]}>{children}</View>;
 }
 
