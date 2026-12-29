@@ -12,11 +12,11 @@ export function EsqueletoCartoesOs({ quantidade = 3 }: { quantidade?: number }) 
     if (reduzido) { op.setValue(0.7); return; }
     const a = Animated.loop(Animated.sequence([Animated.timing(op, { toValue: 1, duration: 600, useNativeDriver: true }), Animated.timing(op, { toValue: 0.55, duration: 600, useNativeDriver: true })])); a.start(); return () => a.stop();
   }, [reduzido, op]);
-  const B = ({ w, h = 12, r = 6 }: { w: number | string; h?: number; r?: number }) => <View style={{ width: w as any, height: h, borderRadius: r, backgroundColor: t.border }} />;
+  const B = ({ w, h = 12, r = 6 }: { w: number | string; h?: number; r?: number }) => <View style={{ width: w as any, height: h, borderRadius: r, backgroundColor: t.claro ? '#E9ECEA' : '#20372A' }} />;
   return (
     <View accessibilityRole="progressbar" accessibilityLabel="Carregando" testID="esqueleto-os" style={{ gap: 12 }}>
       {Array.from({ length: quantidade }, (_, i) => (
-        <Animated.View key={i} style={{ opacity: op, backgroundColor: t.card, borderRadius: 16, borderWidth: 1, borderColor: t.border, padding: 14, gap: 12 }}>
+        <Animated.View key={i} style={{ opacity: op, backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border, padding: 14, gap: 12 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><B w={110} h={22} r={11} /><B w={70} /></View>
           <View style={{ height: 1, backgroundColor: t.border }} />
           <B w={170} h={20} />
@@ -34,10 +34,14 @@ export function EsqueletoCartoesOs({ quantidade = 3 }: { quantidade?: number }) 
 // Estado vazio / sem resultado / erro: ícone, título, descrição e (opcional) uma ação.
 export function EstadoLista({ icone, titulo, texto, acao, onAcao, testID }: { icone: string; titulo: string; texto?: string; acao?: string; onAcao?: () => void; testID?: string }) {
   const t = useTheme();
+  // Círculo suave pela natureza do estado: erro (vermelho), busca (azul) e vazio (verde).
+  const tipo = /alert|warning|close|cloud-offline/.test(icone) ? 'erro' : /search/.test(icone) ? 'busca' : 'vazio';
+  const suave = { erro: t.claro ? '#F4E9E7' : '#3A2422', busca: t.claro ? '#E8EEF4' : '#1F3040', vazio: t.claro ? '#E5EFE8' : '#1F3A2A' }[tipo];
+  const corIcone = { erro: t.danger, busca: t.claro ? '#1D4ED8' : '#93C5FD', vazio: t.claro ? '#166534' : '#4ADE80' }[tipo];
   return (
     <View testID={testID} style={{ alignItems: 'center', gap: 8, paddingVertical: 28, paddingHorizontal: 16 }}>
-      <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: t.card, borderWidth: 1, borderColor: t.border, alignItems: 'center', justifyContent: 'center' }}><Ionicons name={icone as any} size={28} color={t.muted} /></View>
-      <Text style={{ color: t.fg, fontSize: 18, fontWeight: '800', textAlign: 'center' }}>{titulo}</Text>
+      <View style={{ width: 60, height: 60, borderRadius: 30, backgroundColor: suave, alignItems: 'center', justifyContent: 'center' }}><Ionicons name={icone as any} size={28} color={corIcone} /></View>
+      <Text style={{ color: t.fg, fontSize: 17, fontWeight: '700', textAlign: 'center' }}>{titulo}</Text>
       {texto ? <Text style={{ color: t.muted, fontSize: 14, textAlign: 'center', maxWidth: 360 }}>{texto}</Text> : null}
       {acao && onAcao ? <Botao titulo={acao} onPress={onAcao} style={{ marginTop: 6 }} /> : null}
     </View>
