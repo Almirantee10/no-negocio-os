@@ -29,7 +29,7 @@ export function AuthCampo({ rotulo, senha, ...rest }: TextInputProps & { rotulo:
     <View style={{ marginBottom: 14 }}>
       <Text style={{ color: t.fg, fontSize: 14, fontWeight: '600', marginBottom: 6 }}>{rotulo}</Text>
       <View style={{ justifyContent: 'center' }}>
-        <TextInput accessibilityLabel={rotulo} placeholderTextColor={t.muted} secureTextEntry={senha && !ver} {...rest}
+        <TextInput accessibilityLabel={rotulo} placeholderTextColor={t.muted} secureTextEntry={senha && !ver} maxLength={300} {...rest}
           style={[{ height: 46, borderRadius: 10, borderWidth: 1, borderColor: t.border, backgroundColor: t.bg, color: t.fg, paddingHorizontal: 14, paddingRight: senha ? 46 : 14, fontSize: 15 }, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : null]} />
         {senha ? <Pressable accessibilityRole="button" accessibilityLabel={ver ? 'Ocultar senha' : 'Mostrar senha'} onPress={() => setVer(!ver)} hitSlop={8} style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: 46, alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name={ver ? 'eye-off-outline' : 'eye-outline'} size={20} color={t.muted} />

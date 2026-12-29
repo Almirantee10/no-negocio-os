@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+const trava = { v: false };   // trava clique duplo nos botões do cronômetro (uma ação por vez)
 import { PanResponder, Platform, Pressable, View, useWindowDimensions } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter, usePathname } from 'expo-router';
@@ -50,7 +51,7 @@ export function CartaoCronometro() {
   useEffect(() => { setAgora(Date.now()); }, [o?.pausado_em, o?.id]);
   if (!o) return null;
   const total = horasEfetivasSeg(o as any, agora) ?? tempoTrabalhadoSeg(o as any, agora); const vh = o.valor_hora ?? (empresa as any)?.valor_hora_padrao ?? null;
-  const agir = async (f: () => Promise<any>) => { setErro(null); try { await f(); await qc.invalidateQueries({ queryKey: CHAVE_TIMER }); await qc.invalidateQueries({ queryKey: ['os'] }); } catch (e: any) { setErro(e.message ?? 'Não foi possível concluir.'); } };
+  const agir = async (f: () => Promise<any>) => { if (trava.v) return; trava.v = true; setErro(null); try { await f(); await qc.invalidateQueries({ queryKey: CHAVE_TIMER }); await qc.invalidateQueries({ queryKey: ['os'] }); } catch (e: any) { setErro(e.message ?? 'Não foi possível concluir.'); } finally { trava.v = false; } };
   const Btn = ({ t, onPress, id, forte }: { t: string; onPress: () => void; id: string; forte?: boolean }) => <Pressable testID={id} accessibilityRole="button" onPress={onPress} style={{ flex: 1, minHeight: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: forte ? MENU.verde : MENU.sel }}><Texto style={{ color: forte ? MENU.sobreVerde : MENU.texto, fontWeight: '800' }}>{t}</Texto></Pressable>;
   return (
     <View testID="cartao-cronometro" style={{ backgroundColor: MENU.fundo, borderRadius: 16, padding: 16, gap: 12, alignItems: 'center' }}>
@@ -95,7 +96,7 @@ export function CronometroFlutuante() {
   const acumulado = vh ? valorMaoObra(total, Number(vh)) : null;
   const alterna = (v: boolean) => { setMin(v); gravarLS(CHAVE_MIN, v ? '1' : '0'); };
   const apos = () => qc.invalidateQueries({ queryKey: CHAVE_TIMER }).then(() => qc.invalidateQueries({ queryKey: ['os'] }));
-  const agir = async (f: () => Promise<any>) => { setErro(null); try { await f(); await apos(); } catch (e: any) { setErro(e.message ?? 'Não foi possível concluir.'); } };
+  const agir = async (f: () => Promise<any>) => { if (trava.v) return; trava.v = true; setErro(null); try { await f(); await apos(); } catch (e: any) { setErro(e.message ?? 'Não foi possível concluir.'); } finally { trava.v = false; } };
   const caixa: any = { position: Platform.OS === 'web' ? 'fixed' : 'absolute', left: x, top: y, width: LARG, zIndex: 40, backgroundColor: MENU.fundo, borderRadius: min ? 60 : 22, borderWidth: 1, borderColor: MENU.linha, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 8 };
   const Btn = ({ t, onPress, id, forte, ic, perigo }: { t: string; onPress: () => void; id: string; forte?: boolean; ic?: any; perigo?: boolean }) => <Pressable testID={id} accessibilityRole="button" onPress={onPress} style={{ flex: 1, minHeight: 46, borderRadius: 23, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: forte ? MENU.verde : 'transparent', borderWidth: forte ? 0 : 1.5, borderColor: perigo ? '#EF4444' : MENU.linha }}>{ic ? <Ionicons name={ic} size={18} color={forte ? MENU.sobreVerde : perigo ? '#EF4444' : MENU.texto} /> : null}<Texto style={{ color: forte ? MENU.sobreVerde : perigo ? '#EF4444' : MENU.texto, fontWeight: '800', fontSize: 15 }}>{t}</Texto></Pressable>;
   return (

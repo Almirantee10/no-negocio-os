@@ -19,7 +19,8 @@ export function CadastroCrud({ tabela, cor, icone, singular, escopo, tiposVincul
   const doEscopo = (q.data ?? []).filter((x) => !escopo || (x as any)[escopo.col] === escopo.valor); // ordem e posições valem dentro do escopo
   const lista = filtrarCad(doEscopo.filter((x) => !filtro || filtro(x)), busca, estado);
   const semEscopo = !!escopo && !escopo.valor;
-  const run = async (f: () => Promise<any>, msg?: string) => { setErro(null); setOk(null); try { await f(); if (msg) setOk(msg); } catch (e: any) { setErro(e.message); } };
+  const emAcao = React.useRef(false);   // trava clique duplo: ignora novos toques enquanto uma ação está em andamento
+  const run = async (f: () => Promise<any>, msg?: string) => { if (emAcao.current) return; emAcao.current = true; setErro(null); setOk(null); try { await f(); if (msg) setOk(msg); } catch (e: any) { setErro(e.message); } finally { emAcao.current = false; } };
   const alt = (l: string[], id: string) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]);
   const nomesTipos = (ids?: string[]) => (ids ?? []).map((i) => tiposVinculo?.find((x) => x.id === i)?.nome).filter(Boolean).join(', ');
   const Vinculo = ({ sel, onChange }: { sel: string[]; onChange: (v: string[]) => void }) => tiposVinculo?.length ? (

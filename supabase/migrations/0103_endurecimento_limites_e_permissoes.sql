@@ -1,0 +1,5 @@
+-- Aplicado via MCP (apply_migration "endurecimento_limites_e_permissoes"):
+-- 1) CHECK de tamanho (lim_<coluna>) em textos livres das tabelas de dados (nome/email/endereço 300; telefone/whatsapp 40; descrição/observações/notas 5000).
+-- 2) orcamentos.aprovado_valor >= 0.
+-- 3) REVOKE EXECUTE de anon/public nas funções admin_* e tg_* (security definer); tg_* também de authenticated.
+-- 4) gerar_protocolo com search_path fixo.
