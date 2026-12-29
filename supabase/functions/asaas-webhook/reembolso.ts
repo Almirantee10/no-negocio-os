@@ -11,7 +11,7 @@ function corpo(titulo: string, linhas: string[]) {
 <tr><td style="padding:14px 28px 22px;font-size:12px;color:#a1a1aa;text-align:center;border-top:1px solid #e4e4e7">No Negócio O.S. · Seu serviço organizado, seu negócio no controle.</td></tr></table></td></tr></table></body></html>`;
 }
 async function enviar(to: string, assunto: string, html: string) {
-  const chave = Deno.env.get('RESEND_API_KEY'); if (!chave) return;
+  const chave = Deno.env.get('RESEND_API_KEY')?.trim(); if (!chave) return;
   try { await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${chave}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ from: Deno.env.get('EMAIL_REMETENTE') ?? 'No Negócio O.S. <ativacao@nonegocioos.com.br>', to: [to], subject: assunto, html }) }); } catch { /* o status já está salvo; o e-mail pode ser reenviado pela administração */ }
 }
 

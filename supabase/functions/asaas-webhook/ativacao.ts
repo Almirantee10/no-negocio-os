@@ -53,7 +53,7 @@ export async function enviarAtivacao(db: SupabaseClient, ct: Ct): Promise<{ ok: 
     const { data: au } = await db.auth.admin.getUserById(ct.user_id!);
     const confirmado = !!au?.user?.email_confirmed_at && au.user.user_metadata?.precisa_senha !== true;
     let via = 'supabase';
-    const chave = Deno.env.get('RESEND_API_KEY');
+    const chave = Deno.env.get('RESEND_API_KEY')?.trim();
     if (chave) {
       let link: string | undefined;
       if (!confirmado) { const r = await db.auth.admin.generateLink({ type: 'invite', email: ct.email, options: { redirectTo: APP(), data: dadosConvite } }); link = r.data?.properties?.action_link; }
@@ -74,7 +74,7 @@ export async function enviarAtivacao(db: SupabaseClient, ct: Ct): Promise<{ ok: 
     await db.rpc('integ_log', { p_origem: 'email', p_evento: 'ativacao_enviada', p_ok: true, p_detalhe: `E-mail de ativação enviado (${via}).`, p_contratacao: ct.id });
     return { ok: true, via };
   } catch (x) {
-    const msg = (x as Error).message.slice(0, 300);
+    const msg = (x as Error).message.replace(/re_[A-Za-z0-9_]{16,}/g, '[chave oculta]').slice(0, 300);
     await db.from('contratacoes').update({ email_status: 'falhou', email_erro: msg, atualizado_em: agora }).eq('id', ct.id);
     await db.rpc('integ_log', { p_origem: 'email', p_evento: 'ativacao_falhou', p_ok: false, p_detalhe: msg, p_contratacao: ct.id });
     return { ok: false, via: 'erro', erro: msg };
