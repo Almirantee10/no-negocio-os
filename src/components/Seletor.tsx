@@ -29,7 +29,7 @@ export function Seletor(p: Props) {
     <View style={{ gap: 6 }}>
       <Text style={{ color: t.fg, fontWeight: '500', fontSize: 14 }}>{p.rotulo}{p.obrigatorio ? ' *' : ''}</Text>
       <Pressable testID={p.testID} accessibilityRole="button" accessibilityLabel={p.rotulo} onPress={p.travado ? undefined : abrir} disabled={p.travado}
-        style={{ minHeight: 46, borderRadius: 8, borderWidth: 1, borderColor: p.erro ? t.danger : t.border, backgroundColor: t.card, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        style={{ minHeight: 46, borderRadius: 8, borderWidth: 1, borderColor: p.erro ? t.danger : t.bordaCampo, backgroundColor: t.card, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Text style={{ flex: 1, color: nomes.length ? t.fg : t.muted, fontSize: 16 }} numberOfLines={1}>{nomes.length ? nomes.join(', ') : (p.placeholder ?? 'Selecionar')}</Text>
         <Ionicons name={p.travado ? 'lock-closed' : 'chevron-down'} size={p.travado ? 18 : 20} color={t.muted} />
       </Pressable>
@@ -44,7 +44,7 @@ export function Seletor(p: Props) {
               <Pressable onPress={fechar} accessibilityRole="button" accessibilityLabel="Fechar painel" hitSlop={10}><Ionicons name="close" size={26} color={t.fg} /></Pressable>
             </View>
             <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 10, borderWidth: 1, borderColor: t.border, backgroundColor: t.campo, paddingHorizontal: 12 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 10, borderWidth: 1, borderColor: t.bordaCampo, backgroundColor: t.campo, paddingHorizontal: 12 }}>
                 <Ionicons name="search" size={18} color={t.muted} />
                 <TextInput value={busca} onChangeText={setBusca} placeholder="Pesquisar" placeholderTextColor={t.muted} accessibilityLabel="Pesquisar" autoCapitalize="none" style={{ flex: 1, minHeight: 44, color: t.fg, fontSize: 16 }} />
               </View>

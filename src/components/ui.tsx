@@ -49,7 +49,7 @@ export function Campo({ rotulo, erro, secureTextEntry, mascara, onChangeText, ..
   const t = useTheme(); const [ver, setVer] = React.useState(false);
   const input = (
     <TextInput accessibilityLabel={rotulo} placeholderTextColor={t.muted} secureTextEntry={secureTextEntry && !ver} maxLength={rest.multiline ? 4000 : 300}
-      style={{ minHeight: 46, borderRadius: 8, borderWidth: 1, borderColor: erro ? t.danger : t.border, backgroundColor: t.card, color: t.fg, paddingHorizontal: 12, paddingRight: secureTextEntry ? 54 : 12, fontSize: 15 }} onChangeText={mascara && onChangeText ? (v: string) => onChangeText(aplicarMascara(mascara, v)) : onChangeText} {...rest} />
+      style={{ minHeight: 46, borderRadius: 8, borderWidth: 1, borderColor: erro ? t.danger : t.bordaCampo, backgroundColor: t.card, color: t.fg, paddingHorizontal: 12, paddingRight: secureTextEntry ? 54 : 12, fontSize: 15 }} onChangeText={mascara && onChangeText ? (v: string) => onChangeText(aplicarMascara(mascara, v)) : onChangeText} {...rest} />
   );
   return (
     <View style={{ gap: 6 }}>

@@ -45,7 +45,7 @@ export function AuthCampo({ rotulo, senha, icone, ...rest }: TextInputProps & { 
         {icone ? <View pointerEvents="none" style={{ position: 'absolute', left: 12, zIndex: 1 }}><Icone nome={icone} tamanho={18} cor={foco ? t.primary : t.muted} /></View> : null}
         <TextInput accessibilityLabel={rotulo} placeholderTextColor={t.muted} secureTextEntry={senha && !ver} maxLength={300} {...rest}
           onFocus={(e) => { setFoco(true); rest.onFocus?.(e); }} onBlur={(e) => { setFoco(false); rest.onBlur?.(e); }}
-          style={[{ height: ALTURA, borderRadius: RAIO, borderWidth: 1, borderColor: foco ? t.primary : t.border, backgroundColor: t.campo, color: t.fg, paddingLeft: icone ? 38 : 12, paddingRight: senha ? 44 : 12, fontSize: 15, fontWeight: '400' }, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : null]} />
+          style={[{ height: ALTURA, borderRadius: RAIO, borderWidth: 1, borderColor: foco ? t.primary : t.bordaCampo, backgroundColor: t.campo, color: t.fg, paddingLeft: icone ? 38 : 12, paddingRight: senha ? 44 : 12, fontSize: 15, fontWeight: '400' }, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : null]} />
         {senha ? <Pressable accessibilityRole="button" accessibilityLabel={ver ? 'Ocultar senha' : 'Mostrar senha'} onPress={() => setVer(!ver)} hitSlop={8} style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: 44, alignItems: 'center', justifyContent: 'center' }}>
           <Icone nome={ver ? 'EyeSlash' : 'Eye'} tamanho={19} cor={t.muted} />
         </Pressable> : null}

@@ -5,6 +5,8 @@ export type Palette = {
   claro: boolean;
   /** Fundo de campos de preenchimento (neutro, um tom acima/abaixo do cartão). */
   campo: string;
+  /** Borda de campos de formulário (contraste ≥ 3:1 com o fundo do campo). */
+  bordaCampo: string;
   /** Verde Premium: botões principais e áreas de destaque. */
   premium: string;
 };
@@ -12,11 +14,11 @@ export type Palette = {
 export const theme: { light: Palette; dark: Palette } = {
   light: {
     bg: '#F5F6F5', fg: '#18251D', muted: '#65736B', primary: '#166534', onPrimary: '#FFFFFF',
-    card: '#FFFFFF', border: '#E0E5E1', danger: '#B91C1C', claro: true, campo: '#FFFFFF', premium: '#143D2C',
+    card: '#FFFFFF', border: '#E0E5E1', danger: '#B91C1C', claro: true, campo: '#FFFFFF', bordaCampo: '#7A8A80', premium: '#143D2C',
   },
   dark: {
     bg: '#14251C', fg: '#EEF3EF', muted: '#A4B5AA', primary: '#4ADE80', onPrimary: '#052E16',
-    card: '#1B3024', border: '#2C4636', danger: '#F87171', claro: false, campo: '#20372A', premium: '#143D2C',
+    card: '#1B3024', border: '#2C4636', danger: '#F87171', claro: false, campo: '#20372A', bordaCampo: '#6F8F7C', premium: '#143D2C',
   },
 };
 
