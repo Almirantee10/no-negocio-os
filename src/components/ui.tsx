@@ -86,13 +86,22 @@ export function Chip({ rotulo, ativo, onPress, testID, indicador }: { rotulo: st
 
 // Carregamento interno (listas, cartões, gráficos): esqueleto. Páginas inteiras usam <TelaCarregando />.
 export function Carregando({ texto: _texto }: { texto?: string }) { return <Esqueleto />; }
+// Erro: visual de toast (cartão claro, faixa vermelha, ícone, "Tentar novamente" e fechar). Sem ação de nova tentativa = aviso flutuante no topo (web), que fica até fechar;
+// com nova tentativa (falha de carregar) = mesmo visual fixo na página, para a tela não ficar vazia se o aviso fosse fechado.
 export function Erro({ mensagem, onTentar }: { mensagem: string; onTentar?: () => void }) {
-  const t = useTheme();
+  const t = useTheme(); const [visivel, setVisivel] = React.useState(true);
+  React.useEffect(() => { setVisivel(true); }, [mensagem]);
+  if (!visivel) return null;
+  const flutuante = Platform.OS === 'web' && !onTentar ? ({ position: 'fixed', left: 16, right: 16, top: 'calc(env(safe-area-inset-top, 0px) + 12px)', maxWidth: 480, alignSelf: 'center', zIndex: 60, boxShadow: '0 8px 24px rgba(0,0,0,0.28)' } as any) : null;
   return (
-    <View style={{ padding: 16, borderRadius: 12, borderWidth: 1.5, borderColor: t.danger, gap: 8 }}>
-      <Text style={{ color: t.danger, fontWeight: '600' }}>{mensagem}</Text>
-      {onTentar ? <Texto muted>Tente novamente em instantes.</Texto> : null}
-      {onTentar ? <Botao titulo="Tentar novamente" variante="secundario" onPress={onTentar} testID="tentar-novamente" /> : null}
+    <View accessibilityRole="alert" style={[{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 12, backgroundColor: t.card, borderWidth: 1, borderColor: t.border, borderLeftWidth: 4, borderLeftColor: t.danger }, flutuante]}>
+      <Icone nome="WarningCircle" tamanho={22} cor={t.danger} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={{ color: t.fg, fontWeight: '600', fontSize: 15 }}>{mensagem}</Text>
+        {onTentar ? <Text style={{ color: t.muted, fontSize: 13 }}>Tente novamente em instantes.</Text> : null}
+        {onTentar ? <Pressable testID="tentar-novamente" accessibilityRole="button" accessibilityLabel="Tentar novamente" onPress={onTentar} hitSlop={8} style={{ minHeight: 36, justifyContent: 'center', alignSelf: 'flex-start' }}><Text style={{ color: t.claro ? '#166534' : t.primary, fontWeight: '600', fontSize: 14 }}>Tentar novamente</Text></Pressable> : null}
+      </View>
+      {!onTentar ? <Pressable accessibilityRole="button" accessibilityLabel="Fechar aviso" onPress={() => setVisivel(false)} hitSlop={10}><Icone nome="X" tamanho={18} cor={t.muted} /></Pressable> : null}
     </View>
   );
 }
