@@ -27,9 +27,9 @@ export function Seletor(p: Props) {
   const marcados = p.multiplo ? rasc : sel;
   return (
     <View style={{ gap: 6 }}>
-      <Text style={{ color: t.fg, fontWeight: '600', fontSize: 14 }}>{p.rotulo}{p.obrigatorio ? ' *' : ''}</Text>
+      <Text style={{ color: t.fg, fontWeight: '500', fontSize: 14 }}>{p.rotulo}{p.obrigatorio ? ' *' : ''}</Text>
       <Pressable testID={p.testID} accessibilityRole="button" accessibilityLabel={p.rotulo} onPress={p.travado ? undefined : abrir} disabled={p.travado}
-        style={{ minHeight: 48, borderRadius: 12, borderWidth: 1.5, borderColor: p.erro ? t.danger : t.border, backgroundColor: t.card, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        style={{ minHeight: 46, borderRadius: 8, borderWidth: 1, borderColor: p.erro ? t.danger : t.border, backgroundColor: t.card, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Text style={{ flex: 1, color: nomes.length ? t.fg : t.muted, fontSize: 16 }} numberOfLines={1}>{nomes.length ? nomes.join(', ') : (p.placeholder ?? 'Selecionar')}</Text>
         <Ionicons name={p.travado ? 'lock-closed' : 'chevron-down'} size={p.travado ? 18 : 20} color={t.muted} />
       </Pressable>
@@ -40,11 +40,11 @@ export function Seletor(p: Props) {
           {desk ? <Pressable style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as any} onPress={fechar} accessibilityLabel="Fechar" /> : <Pressable style={{ flex: 1 }} onPress={fechar} accessibilityLabel="Fechar" />}
           <View testID="seletor-painel" style={{ backgroundColor: t.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, ...(desk ? { borderBottomLeftRadius: 20, borderBottomRightRadius: 20, borderWidth: 1, borderColor: t.border } : {}), maxHeight: height * 0.8, paddingBottom: ins.bottom + 12, width: '100%', maxWidth: desk ? 520 : 720, alignSelf: 'center' }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', padding: 16, paddingBottom: 8 }}>
-              <Text style={{ flex: 1, color: t.fg, fontSize: 18, fontWeight: '800' }}>{p.titulo ?? p.rotulo}</Text>
+              <Text style={{ flex: 1, color: t.fg, fontSize: 18, fontWeight: '700' }}>{p.titulo ?? p.rotulo}</Text>
               <Pressable onPress={fechar} accessibilityRole="button" accessibilityLabel="Fechar painel" hitSlop={10}><Ionicons name="close" size={26} color={t.fg} /></Pressable>
             </View>
             <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, borderWidth: 1, borderColor: t.border, backgroundColor: t.card, paddingHorizontal: 12 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 10, borderWidth: 1, borderColor: t.border, backgroundColor: t.campo, paddingHorizontal: 12 }}>
                 <Ionicons name="search" size={18} color={t.muted} />
                 <TextInput value={busca} onChangeText={setBusca} placeholder="Pesquisar" placeholderTextColor={t.muted} accessibilityLabel="Pesquisar" autoCapitalize="none" style={{ flex: 1, minHeight: 44, color: t.fg, fontSize: 16 }} />
               </View>
@@ -52,17 +52,17 @@ export function Seletor(p: Props) {
             <ScrollView keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }}>
               {p.carregando ? <Texto muted>Carregando…</Texto> : null}
               {lista.map((o) => { const on = marcados.includes(o.id); return (
-                <Pressable key={o.id} accessibilityRole="button" accessibilityLabel={o.rotulo} onPress={() => escolher(o.id)} style={{ paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: 1, borderTopColor: t.border, backgroundColor: on ? t.card : 'transparent' }}>
-                  <View style={{ flex: 1 }}><Text style={{ color: t.fg, fontSize: 16, fontWeight: on ? '700' : '500' }}>{o.rotulo}</Text>{o.sub ? <Text style={{ color: t.muted, fontSize: 13 }}>{o.sub}</Text> : null}</View>
-                  {on ? <Ionicons name="checkmark-circle" size={22} color={t.primary} /> : p.multiplo ? <Ionicons name="ellipse-outline" size={22} color={t.border} /> : null}
+                <Pressable key={o.id} accessibilityRole="button" accessibilityLabel={o.rotulo} onPress={() => escolher(o.id)} style={{ paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: 1, borderTopColor: t.border, backgroundColor: on ? (t.claro ? '#F0F6F2' : '#20372A') : 'transparent' }}>
+                  <View style={{ flex: 1 }}><Text style={{ color: t.fg, fontSize: 16, fontWeight: on ? '600' : '400' }}>{o.rotulo}</Text>{o.sub ? <Text style={{ color: t.muted, fontSize: 13 }}>{o.sub}</Text> : null}</View>
+                  {on ? <Ionicons name="checkmark-circle" size={24} color={t.claro ? '#166534' : t.primary} /> : <Ionicons name="ellipse-outline" size={24} color={t.border} />}
                 </Pressable>); })}
               {!lista.length && !p.carregando ? <View style={{ padding: 16 }}><Texto muted>Nenhum item encontrado.</Texto></View> : null}
             </ScrollView>
-            <View style={{ paddingHorizontal: 16, paddingTop: 10, gap: 8 }}>
-              {p.onNovo ? <Pressable accessibilityRole="button" onPress={() => { fechar(); p.onNovo!(); }} style={{ minHeight: 46, borderRadius: 12, borderWidth: 1.5, borderColor: t.primary, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 }}>
+            <View style={{ paddingHorizontal: 16, paddingTop: p.onNovo || p.multiplo ? 10 : 0, gap: 8, borderTopWidth: p.onNovo || p.multiplo ? 1 : 0, borderTopColor: t.border }}>
+              {p.onNovo ? <Pressable accessibilityRole="button" onPress={() => { fechar(); p.onNovo!(); }} style={{ minHeight: 46, borderRadius: 10, borderWidth: 1, borderColor: t.claro ? '#166534' : t.primary, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 }}>
                 <Ionicons name="add" size={20} color={t.primary} /><Text style={{ color: t.primary, fontWeight: '700' }}>{p.rotuloNovo ?? 'Cadastrar novo'}</Text></Pressable> : null}
-              {p.multiplo ? <Pressable accessibilityRole="button" onPress={() => { p.onChange(rasc); fechar(); }} style={{ minHeight: 48, borderRadius: 12, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ color: t.onPrimary, fontWeight: '800', fontSize: 16 }}>Confirmar{rasc.length ? ` (${rasc.length})` : ''}</Text></Pressable> : null}
+              {p.multiplo ? <Pressable accessibilityRole="button" onPress={() => { p.onChange(rasc); fechar(); }} style={{ minHeight: 46, borderRadius: 10, backgroundColor: t.claro ? t.premium : t.primary, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ color: t.claro ? '#FFFFFF' : t.onPrimary, fontWeight: '600', fontSize: 15 }}>Confirmar{rasc.length ? ` (${rasc.length})` : ''}</Text></Pressable> : null}
             </View>
           </View>
         </View>
