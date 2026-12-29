@@ -118,7 +118,7 @@ export default function PainelOs() {
   const LinhaCompacta = ({ o }: { o: (typeof itens)[number] }) => { const c = corStatus(o.status); return (
     <Pressable testID={`os-linha-${o.numero}`} accessibilityRole="button" accessibilityLabel={`Abrir O.S. ${o.numero}`} onPress={() => router.push(`/os/${o.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border, paddingHorizontal: 12, paddingVertical: 10 }}>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={{ color: t.fg, fontWeight: '800', fontSize: 15 }}>#{String(o.numero).padStart(6, '0')} · {o.clientes?.nome}</Text>
+        <Text style={{ color: t.fg, fontWeight: '700', fontSize: 15 }}>#{String(o.numero).padStart(6, '0')} · {o.clientes?.nome}</Text>
         <Text style={{ color: t.muted, fontSize: 13 }} numberOfLines={1}>{[o.equipamentos?.nome, o.tecnico_id === session?.user?.id ? 'Você' : nomeEq(o.tecnico_id)].filter(Boolean).join(' · ') || '—'}</Text>
       </View>
       <View style={{ backgroundColor: c.fundo, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 }}><Text style={{ color: c.cor, fontWeight: '700', fontSize: 12 }}>{ROTULO_STATUS[o.status as StatusOs] ?? o.status}</Text></View>
@@ -137,7 +137,7 @@ export default function PainelOs() {
       ]}
       painel={(o: any) => (
         <View style={{ gap: 6 }}>
-          <Text style={{ color: t.fg, fontSize: 18, fontWeight: '800' }}>O.S. #{o.numero}</Text>
+          <Text style={{ color: t.fg, fontSize: 18, fontWeight: '700' }}>O.S. #{o.numero}</Text>
           <Texto style={{ fontWeight: '700' }}>{o.clientes?.nome}</Texto>
           {o.descricao ? <Texto>{o.descricao}</Texto> : null}
           <Texto muted>Status: {ROTULO_STATUS[o.status as StatusOs] ?? o.status}</Texto>
@@ -177,7 +177,7 @@ export default function PainelOs() {
       <Modal transparent visible={painelFa} animationType="fade" onRequestClose={() => setPainelFa(false)}>
         <Pressable accessibilityLabel="Fechar filtros" onPress={() => setPainelFa(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end', alignItems: 'center' }}>
           <Pressable style={{ width: '100%', maxWidth: 520, backgroundColor: t.card, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 16, paddingBottom: 24, borderWidth: 1, borderColor: t.border, gap: 10 }}>
-            <Text style={{ color: t.fg, fontSize: 18, fontWeight: '800' }}>Filtros</Text>
+            <Text style={{ color: t.fg, fontSize: 18, fontWeight: '700' }}>Filtros</Text>
             <Seletor rotulo="Responsável" opcoes={(eqp.data ?? []).filter((m) => m.ativo).map((m) => ({ id: m.user_id, rotulo: m.nome }))} valor={rascFa.resp} onChange={(v) => setRascFa((x) => ({ ...x, resp: (v as string) || null }))} testID="fa-resp" />
             {pode('financeiro.ver') ? <Seletor rotulo="Situação financeira" opcoes={Object.entries(ROTULO_STATUS_FIN).map(([id, rotulo]) => ({ id, rotulo }))} valor={rascFa.fin} onChange={(v) => setRascFa((x) => ({ ...x, fin: (v as string) || null }))} testID="fa-fin" /> : null}
             <Seletor rotulo="Pendências" opcoes={[{ id: 'atrasada', rotulo: 'Atendimento atrasado' }, { id: 'hora', rotulo: 'Hora técnica em andamento' }, { id: 'sem_resp', rotulo: 'Sem responsável' }]} valor={rascFa.pend} onChange={(v) => setRascFa((x) => ({ ...x, pend: (v as string) || null }))} testID="fa-pend" />
