@@ -22,7 +22,7 @@ const PRIO: Record<string, { rotulo: string; cor: string; fundo: string }> = {
 
 function Campo2({ rotulo, valor }: { rotulo: string; valor?: string | null }) {
   const t = useTheme(); if (!valor) return null;
-  return <View style={{ gap: 2 }}><Text style={{ color: t.muted, fontSize: 12 }}>{rotulo}</Text><Text style={{ color: t.fg, fontSize: 15, fontWeight: '700' }}>{valor}</Text></View>;
+  return <View style={{ gap: 2 }}><Text style={{ color: t.muted, fontSize: 12 }}>{rotulo}</Text><Text style={{ color: t.fg, fontSize: 14, fontWeight: '600' }}>{valor}</Text></View>;
 }
 
 const brl = (n: number) => 'R$ ' + Number(n).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
@@ -68,7 +68,7 @@ export function CartaoOs({ o, tecnico, atrasada, onPress, selecao }: { o: any; t
   const selecionando = !!selecao?.ativo;
   const abrir = () => { setMenu(false); onPress(); };
   return (
-    <Pressable testID={`os-card-${o.numero}`} disabled={!selecionando} accessibilityRole={selecionando ? 'checkbox' : undefined} accessibilityState={selecionando ? { checked: !!selecao?.marcado } : undefined} onPress={selecao?.alternar} onLongPress={selecao && !selecionando ? selecao.iniciar : undefined} style={{ backgroundColor: t.card, borderRadius: 16, borderWidth: selecao?.marcado ? 2 : 1, borderColor: selecao?.marcado ? t.primary : t.border, padding: 14, gap: 12 }}>
+    <Pressable testID={`os-card-${o.numero}`} disabled={!selecionando} accessibilityRole={selecionando ? 'checkbox' : undefined} accessibilityState={selecionando ? { checked: !!selecao?.marcado } : undefined} onPress={selecao?.alternar} onLongPress={selecao && !selecionando ? selecao.iniciar : undefined} style={{ backgroundColor: t.card, borderRadius: 12, borderWidth: selecao?.marcado ? 2 : 1, borderColor: selecao?.marcado ? t.primary : t.border, padding: 14, gap: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         {selecionando ? <Ionicons name={selecao?.marcado ? 'checkbox' : 'square-outline'} size={22} color={selecao?.marcado ? t.primary : t.muted} /> : null}
         <View testID={`os-status-${o.numero}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: c.fundo, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
@@ -83,7 +83,7 @@ export function CartaoOs({ o, tecnico, atrasada, onPress, selecao }: { o: any; t
       </View>
       <View style={{ height: 1, backgroundColor: t.border }} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Text style={{ color: t.fg, fontSize: 20, fontWeight: '800' }}>O.S. Nº {num}</Text>
+        <Text style={{ color: t.fg, fontSize: 18, fontWeight: '700', letterSpacing: -0.2, fontVariant: ['tabular-nums'] }}>O.S. Nº {num}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Copiar número da O.S." onPress={copiar} hitSlop={10}><Ionicons name={copiado ? 'checkmark' : 'copy-outline'} size={17} color={copiado ? t.primary : t.muted} /></Pressable>
       </View>
       <View style={{ flexDirection: 'row', gap: 16 }}>
@@ -108,7 +108,7 @@ export function CartaoOs({ o, tecnico, atrasada, onPress, selecao }: { o: any; t
       {o.nr ? <BlocoNaoRecebida nr={o.nr} forma={o.forma_pagamento} numero={o.numero} /> : null}
       <View style={{ height: 1, backgroundColor: t.border }} />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Pressable testID={`os-abrir-${o.numero}`} accessibilityRole="button" accessibilityLabel={`Detalhes da O.S. ${o.numero}`} onPress={selecionando ? selecao?.alternar : onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: t.primary, borderRadius: 10, paddingHorizontal: 14, minHeight: 40 }}>
+        <Pressable testID={`os-abrir-${o.numero}`} accessibilityRole="button" accessibilityLabel={`Detalhes da O.S. ${o.numero}`} onPress={selecionando ? selecao?.alternar : onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: t.claro ? t.premium : t.primary, borderRadius: 8, paddingHorizontal: 14, minHeight: 40 }}>
           <Ionicons name="document-text-outline" size={16} color={t.onPrimary} /><Text style={{ color: t.onPrimary, fontWeight: '700', fontSize: 14 }}>Detalhes</Text>
         </Pressable>
         <Pressable testID={`os-pdf-${o.numero}`} accessibilityRole="button" accessibilityLabel={`Visualizar a O.S. ${o.numero}`} onPress={selecionando ? selecao?.alternar : verPdf} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 6 }}>

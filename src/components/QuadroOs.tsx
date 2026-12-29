@@ -26,7 +26,7 @@ function Cartao({ o, onMenu, onDrag }: { o: OsKanban; onMenu: () => void; onDrag
   const corpo = (
     <Raiz {...propsRaiz} style={{ padding: 10, paddingLeft: 12, borderRadius: 12, borderWidth: 1, borderLeftWidth: 5, borderColor: t.border, borderLeftColor: corStatus(o.status).cor, backgroundColor: t.claro ? '#FFFFFF' : t.card, gap: 3, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <Text style={{ color: t.fg, fontWeight: '800', flex: 1 }} numberOfLines={1}>#{o.numero} · {o.clientes?.nome ?? '—'}</Text>
+        <Text style={{ color: t.fg, fontWeight: '700', flex: 1 }} numberOfLines={1}>#{o.numero} · {o.clientes?.nome ?? '—'}</Text>
         {web ? React.createElement('div', { onClick: (e: any) => e.stopPropagation() }, botaoMenu) : botaoMenu}
       </View>
       {o.descricao ? <Text style={{ color: t.fg, fontSize: 12 }} numberOfLines={1}>{o.descricao}</Text> : null}
