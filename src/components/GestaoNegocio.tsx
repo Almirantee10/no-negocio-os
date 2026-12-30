@@ -87,8 +87,9 @@ export function GestaoNegocio() {
     if ((new Date(b).getTime() - new Date(a).getTime()) / 86400000 > 1095) return setErroData('Escolha um período de até 3 anos.');
     setErroData(null); set({ per: 'custom', custom: { ini: a, fim: b } });
   }
-  const carregando = dash.isLoading || serie.isLoading;
-  const falha = dash.error || serie.error;
+  const carregando = dash.isLoading;
+  const falha = dash.error;
+  const erroSerie = serie.error ? <Erro mensagem="Não foi possível carregar a evolução do período." onTentar={() => { void serie.refetch(); void sit.refetch(); }} /> : null;
 
   return (
     <View testID="gestao-negocio" style={{ gap: 14 }}>
@@ -165,15 +166,15 @@ export function GestaoNegocio() {
         <Bloco titulo="Evolução do negócio" testID="bloco-evolucao">
           <Grade min={larg} gap={12}>
             {fin ? <CartaoG testID="graf-evolucao-fin" titulo="Evolução financeira" sub={`Faturamento por ${NOME_GRAN[gran]} · média ${formatBRL(totFat / passados)} por ${NOME_GRAN[gran]}`}>
-              {totFat === 0 && total('finalizadas') === 0 ? <Vazio /> : <ColunasEvolucao buckets={buckets} series={serieFat} fmt={formatBRL} media={totFat / passados} onAbrir={(i) => detalhe('valor_total', tec, buckets[i])} />}
+              {erroSerie ?? (totFat === 0 && total('finalizadas') === 0 ? <Vazio /> : <ColunasEvolucao buckets={buckets} series={serieFat} fmt={formatBRL} media={totFat / passados} onAbrir={(i) => detalhe('valor_total', tec, buckets[i])} />)}
             </CartaoG> : null}
             <CartaoG testID="graf-situacao" titulo="Situação das O.S." sub="Em aberto agora, mais concluídas e canceladas no período">
-              {sit.isLoading ? <Carregando /> : !totalOs ? <Vazio /> : <Rosca centroTitulo={String(totalOs)} centroSub="O.S." fmt={fmtN}
+              {sit.isLoading ? <Carregando /> : sit.error ? <Erro mensagem="Não foi possível carregar a situação das O.S." onTentar={() => sit.refetch()} /> : !totalOs ? <Vazio /> : <Rosca centroTitulo={String(totalOs)} centroSub="O.S." fmt={fmtN}
                 fatias={(sit.data ?? []).filter((x) => x.n > 0).sort((a, b) => b.n - a.n).map((x) => ({ id: x.status, rotulo: (ROTULO_STATUS as any)[x.status] ?? x.status, valor: x.n, cor: COR_STATUS[x.status] ?? '#64748B' }))}
                 onAbrir={(s) => (s === 'concluida' ? detalhe('finalizadas', tec) : router.push(`/os?st=${s}${tec ? `&tec=${tec}` : ''}` as any))} />}
             </CartaoG>
             <CartaoG testID="graf-atendimentos" titulo="Evolução dos atendimentos" sub="O.S. abertas × finalizadas">
-              {total('abertas') === 0 && total('finalizadas') === 0 ? <Vazio /> : <ColunasEvolucao buckets={buckets} series={serieAt} fmt={fmtN} onAbrir={(i, s) => detalhe(s, tec, buckets[i])} />}
+              {erroSerie ?? (total('abertas') === 0 && total('finalizadas') === 0 ? <Vazio /> : <ColunasEvolucao buckets={buckets} series={serieAt} fmt={fmtN} onAbrir={(i, s) => detalhe(s, tec, buckets[i])} />)}
             </CartaoG>
           </Grade>
         </Bloco>
@@ -181,7 +182,7 @@ export function GestaoNegocio() {
         {/* Bloco 4 — Desempenho da equipe (só com Todos os técnicos) */}
         {equipeUI && !tec ? (
           <Bloco titulo="Desempenho da equipe" testID="bloco-equipe">
-            {des.isLoading ? <Carregando /> : <Grade min={larg} gap={12}>
+            {des.isLoading ? <Carregando /> : serie.isLoading ? <Carregando /> : erroSerie ?? <Grade min={larg} gap={12}>
               {fin ? <CartaoG testID="graf-fat-tecnico" titulo="Faturamento por técnico" sub={`Total da equipe: ${formatBRL(total('faturado'))}`}>
                 <View style={{ flexDirection: 'row', gap: 8 }}><Chip testID="fat-barras" rotulo="Barras" ativo={f.fatur === 'barras'} onPress={() => set({ fatur: 'barras' })} /><Chip testID="fat-rosca" rotulo="Participação" ativo={f.fatur === 'rosca'} onPress={() => set({ fatur: 'rosca' })} /></View>
                 {total('faturado') === 0 ? <Vazio /> : f.fatur === 'barras'
