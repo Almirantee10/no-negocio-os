@@ -6,6 +6,7 @@ import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/useTheme';
 import { msgLimiteFotos, useFotosUso, useOsMutations } from '../lib/queries/os';
 import { COR_MOMENTO, MOMENTOS, cartoesKm, fotosDoServico, porMomento, proximoMomento, restantes, textoUso, totalKm, type Momento } from '../lib/fotosAtendimento';
+import { AvisoRetencaoFotos } from './AvisoRetencaoFotos';
 import { prepararFoto } from '../lib/prepararFoto';
 import { Folha } from './Apontar';
 import { GaleriaFotos, SeloMomento, useFotoSrc, type FotoItem } from './GaleriaFotos';
@@ -169,6 +170,7 @@ export function AbaFotosOs({ osId, midias, deslocamentos, editavel }: { osId: st
   return (
     <View style={{ gap: 14 }} testID="aba-fotos">
       <PendentesDaOs osId={osId} />
+      <AvisoRetencaoFotos osId={osId} />
       {ok ? <View testID="fotos-ok" style={{ backgroundColor: '#16A34A22', borderRadius: 12, padding: 10, flexDirection: 'row', gap: 8, alignItems: 'center' }}><Ionicons name="checkmark-circle" size={20} color="#16A34A" /><Text style={{ color: t.fg, fontWeight: '700', flex: 1 }}>{ok}</Text></View> : null}
       {km.length ? (
         <View testID="fotos-km" style={{ gap: 10 }}>
