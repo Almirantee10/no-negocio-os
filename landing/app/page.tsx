@@ -31,7 +31,7 @@ const FUNCOES = [
   [IdentificationCard, 'Histórico de atendimentos', 'Consulte informações, registros e serviços realizados anteriormente.'],
 ] as const;
 const BENEFICIOS = ['Reduzir perdas por serviços não registrados', 'Melhorar o controle das cobranças', 'Organizar os atendimentos', 'Acompanhar a produtividade da equipe', 'Melhorar a apresentação profissional da empresa', 'Ter acesso ao histórico dos clientes', 'Identificar valores pendentes de recebimento', 'Tomar decisões com base em informações reais'];
-const itensPlano = (p: (typeof PLANOS)[number]) => [`Até ${p.usuarios} usuários no total`, `Até ${p.fotos} fotos por ordem de serviço`, 'Ordens de serviço ilimitadas', 'Orçamentos ilimitados', 'Gestão de clientes', 'Gestão financeira', 'Controle de atendimentos', 'Gestão de equipe', 'Relatórios e indicadores', 'Assinaturas digitais', 'Geração de documentos em PDF'];
+const itensPlano = (p: (typeof PLANOS)[number]) => [`Até ${p.usuarios} usuários ativos no total`, `Até ${p.fotos} fotos por ordem de serviço`, 'Administradores sem restrição de perfil', 'Ordens de serviço ilimitadas', 'Orçamentos ilimitados', 'Gestão completa da empresa'];
 
 export default function Home() {
   const jsonLd = { '@context': 'https://schema.org', '@graph': [
