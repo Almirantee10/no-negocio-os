@@ -1,5 +1,6 @@
 import { infoDeContas } from '../naoRecebidas';
 import React from 'react';
+import { prepararFotoPainel } from '../prepararFoto';
 import { juntarFotos } from '../fotosKm';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../supabase';
@@ -219,7 +220,8 @@ export function useOsMutations() {
         await enfileirar('os.midia', os, { id, os, empresa: empresa!.id, path, blobId, tipo, fase, mime, legenda }, `${tipo === 'foto' ? 'Foto' : tipo === 'audio' ? 'Áudio' : 'Vídeo'} da O.S. (${fase})`);
       }, onSuccess: inval }),
     fotoPainel: useMutation({
-      mutationFn: async ({ os, uri, mime }: { os: string; uri: string; mime: string }) => {
+      mutationFn: async ({ os, uri: uri0, mime: mime0 }: { os: string; uri: string; mime: string }) => {
+        const { uri, mime } = await prepararFotoPainel(uri0, mime0); // foto do odômetro: menor qualidade legível
         await conferirLimiteFotos(os); const buf = await (await fetch(uri)).arrayBuffer(); const ext = mime.split('/')[1]?.split(';')[0] ?? 'jpg'; const path = `${empresa!.id}/${os}/${uuid()}.${ext}`;
         const up = await supabase.storage.from('midias').upload(path, buf, { contentType: mime }); if (up.error) throw new Error('Falha ao enviar a foto do painel.');
         return path;
