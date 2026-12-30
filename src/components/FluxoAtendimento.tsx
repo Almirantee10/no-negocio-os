@@ -20,7 +20,8 @@ import { segTempoTec, type TempoEquipe, type RegistroHora, type RegistroKm } fro
 import { ETAPAS, aplicarCobrancaAuto, cobrarAutoEfetivo, bloqueioAvanco, decorridoSeg, horasEfetivasSeg, valorMaoObra, kmTotal, formatDuracao, formatDuracaoCurta, situacaoEtapas, tempoTrabalhadoSeg, type EntradaFluxo } from '../lib/fluxo';
 import { ResumoFinanceiro } from './ResumoFinanceiro';
 import { resumoFinanceiro } from '../lib/resumoFinanceiro';
-import { gerarPdf } from '../lib/pdf';
+import { enviarPdfWhatsapp, gerarPdf, mensagemDocumento } from '../lib/pdf';
+import { whatsappLink } from '../lib/schemas/cliente';
 import { Linking } from 'react-native';
 import { useTheme } from '../lib/useTheme';
 import { formatBRL, parseBRL, totalItens, ajusteFinal, type Item } from '../lib/money';
@@ -187,6 +188,16 @@ export function FluxoAtendimento(p: Props) {
   const condPag: CondPag = { forma: p.forma, condicao: p.condicao, venc: p.venc, parcelas: p.parcelas, obs: p.obsPag };
   const mudarPag = (x: Partial<CondPag>) => { if (x.forma !== undefined) p.setForma(x.forma); if (x.condicao !== undefined) p.setCondicao(x.condicao); if (x.venc !== undefined) p.setVenc(x.venc); if (x.parcelas !== undefined) p.setParcelas(x.parcelas); if (x.obs !== undefined) p.setObsPag(x.obs); };
   // A prévia sempre usa o que está na tela: salva os campos (inclusive pagamento) antes de gerar. Não finaliza, não muda status, não gera cobrança.
+  const [enviandoPrevia, setEnviandoPrevia] = useState(false); const [avisoPrevia, setAvisoPrevia] = useState<string | null>(null);
+  async function enviarPrevia() {
+    setErroPrevia(null); setAvisoPrevia(null); setEnviandoPrevia(true);
+    try {
+      await p.salvarAgora?.(); const { url, nome } = await gerarPdf('os', os.id); const c: any = (os as any).clientes;
+      const texto = mensagemDocumento('os', c?.nome, os.numero, (emp as any)?.nome); const link = c?.whatsapp ? whatsappLink(c.whatsapp, texto) : `https://wa.me/?text=${encodeURIComponent(texto)}`;
+      const r = await enviarPdfWhatsapp(url, nome, texto, link);
+      if (r === 'baixado_e_aberto') setAvisoPrevia('O PDF foi baixado e o WhatsApp foi aberto com a mensagem pronta. Anexe o arquivo baixado na conversa.'); else if (r === 'compartilhado') setAvisoPrevia('PDF pronto para enviar.');
+    } catch (e: any) { setErroPrevia(e.message ?? 'Não foi possível enviar a prévia.'); } finally { setEnviandoPrevia(false); }
+  }
   async function verPrevia() { setErroPrevia(null); setPrevia(true); try { await p.salvarAgora?.(); const { url } = await gerarPdf('os', os.id); await Linking.openURL(url); } catch (e: any) { setErroPrevia(e.message ?? 'Não foi possível gerar a prévia.'); } finally { setPrevia(false); } }
   const tecnico = os.tecnico_id === session?.user.id ? 'Você' : (nomeTec(os.tecnico_id) ?? empresa?.responsavel ?? '—');
   const end = data.endereco ? [data.endereco.logradouro, data.endereco.numero, data.endereco.complemento, data.endereco.bairro, [data.endereco.cidade, data.endereco.uf].filter(Boolean).join('/')].filter(Boolean).join(', ') : null;
@@ -396,7 +407,7 @@ export function FluxoAtendimento(p: Props) {
         <AbaFotosOs osId={os.id} midias={midias} deslocamentos={data.deslocamentos} editavel={editavelOs} />
       </>;
       case 'despesas': return <><SeletorItens itens={itens} onChange={setItens} grupo="despesas" salvar={p.salvarAgora} categoriaId={os.categoria_equipamento_id} /><Cartao><Texto muted>Despesas adicionais {formatBRL(sub(['despesa']))}</Texto></Cartao></>;
-      case 'pagamento': return <EtapaPagamento total={adjR.total} valor={condPag} onChange={mudarPag} {...(interna ? {} : { onPrevia: () => void verPrevia(), carregandoPrevia: previa, erroPrevia })} />;
+      case 'pagamento': return <EtapaPagamento total={adjR.total} valor={condPag} onChange={mudarPag} {...(interna ? {} : { onPrevia: () => void verPrevia(), carregandoPrevia: previa, erroPrevia, onWhats: () => void enviarPrevia(), enviandoWhats: enviandoPrevia, avisoPrevia })} />;
       case 'financeiro': return <>
         {interna && os.status !== 'cancelada' ? <CampoFotos osId={os.id} midias={midias} editavel={editavelOs} momento="depois" titulo="Fotos de depois" /> : null}
         <ResumoFinanceiro resumo={resumoFin} estimativa={rodando && !!estSeg} />
@@ -405,6 +416,8 @@ export function FluxoAtendimento(p: Props) {
           {condPag.obs ? <Texto muted>{condPag.obs}</Texto> : null}
           <Pressable onPress={() => ir('pagamento')} testID="resumo-editar-pagamento"><Texto style={{ color: tema.primary, fontWeight: '700' }}>Alterar na etapa Pagamento ›</Texto></Pressable>
           <Botao titulo="Visualizar prévia da O.S. em PDF" variante="secundario" icone="document-text-outline" onPress={() => void verPrevia()} carregando={previa} testID="previa-pdf" />
+          <Botao titulo="Enviar no WhatsApp do cliente" variante="secundario" icone="logo-whatsapp" onPress={() => void enviarPrevia()} carregando={enviandoPrevia} testID="previa-whats" />
+          {avisoPrevia ? <Sucesso mensagem={avisoPrevia} /> : null}
           {erroPrevia ? <Erro mensagem={erroPrevia} /> : null}</Cartao> : null}
         {pode('desconto.conceder') || pode('os.editar') ? <View style={{ gap: 8 }} testID="valor-negociado-bloco">
           <Campo rotulo="Valor final negociado (R$)" value={negociado} onChangeText={setNegociado} keyboardType="decimal-pad" placeholder={`Total calculado: ${formatBRL(adjR.subtotal)}`} testID="valor-negociado" />
