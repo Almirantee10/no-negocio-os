@@ -14,6 +14,7 @@ import { useAssinando } from '../lib/assinando';
 import { MENU } from '../lib/menuCores';
 import { RelogioCircular } from './RelogioCircular';
 import { Texto } from './ui';
+import { AcoesCronometro } from './AcoesCronometro';
 
 // Cronômetro global: aparece em qualquer página enquanto há um apontamento ativo ou pausado do técnico. O tempo vem dos horários gravados no banco,
 // nunca de uma contagem do navegador; minimizar, trocar de página, recarregar ou entrar por outro aparelho recupera o mesmo tempo.
@@ -58,10 +59,10 @@ export function CartaoCronometro() {
       <View style={{ width: '100%' }}><Texto style={{ color: MENU.texto, fontWeight: '800' }}>Atendimento em andamento · O.S. {o.numero}</Texto><Texto style={{ color: MENU.suave, fontSize: 13 }}>{o.clientes?.nome ?? ''}</Texto></View>
       <RelogioCircular seg={total} estado={pausado ? 'pausado' : 'andamento'} tamanho={170} escuro />
       {vh ? <Texto style={{ color: MENU.texto, fontWeight: '700' }}>Valor acumulado: {formatBRL(valorMaoObra(total, Number(vh)))}</Texto> : null}
-      <View style={{ flexDirection: 'row', gap: 8, width: '100%' }}>
-        {pausado ? <Btn id="card-retomar" t="Retomar" forte onPress={() => void agir(() => (o.fonte === 'tec' ? m.tecRetomar : m.retomar).mutateAsync(o.id))} /> : <Btn id="card-pausar" t="Pausar" onPress={() => void agir(() => (o.fonte === 'tec' ? m.tecPausar.mutateAsync(o.id) : m.pausar.mutateAsync({ id: o.id })))} />}
-        <Btn id="card-encerrar" t="Encerrar" onPress={() => void agir(() => (o.fonte === 'tec' ? m.tecEncerrar : m.encerrar).mutateAsync(o.id))} />
-      </View>
+      <AcoesCronometro prefixo="card" pausado={pausado}
+        onPausar={(motivo) => agir(() => (o.fonte === 'tec' ? m.tecPausar.mutateAsync(o.id) : m.pausar.mutateAsync({ id: o.id, motivo })))}
+        onRetomar={() => agir(() => (o.fonte === 'tec' ? m.tecRetomar : m.retomar).mutateAsync(o.id))}
+        onFinalizar={() => agir(() => (o.fonte === 'tec' ? m.tecEncerrar : m.encerrar).mutateAsync(o.id))} />
       <View style={{ flexDirection: 'row', width: '100%' }}><Btn id="card-abrir" t="Abrir O.S." forte onPress={() => router.push(`/os/${o.id}` as any)} /></View>
       {erro ? <Texto style={{ color: '#F87171', fontSize: 12 }}>{erro}</Texto> : null}
     </View>
@@ -77,7 +78,8 @@ export function CronometroFlutuante() {
   const o = q.data; const pausado = !!o?.pausado_em; const desktop = Platform.OS === 'web' && W >= 900;
   useEffect(() => { if (!o || pausado) return; const h = setInterval(() => setAgora(Date.now()), 1000); return () => clearInterval(h); }, [o?.id, pausado]);
   useEffect(() => { setAgora(Date.now()); }, [o?.pausado_em, o?.id]);
-  const LARG = min ? 120 : 290; const ALT = min ? 120 : 500;
+  const [motivando, setMotivando] = useState(false);
+  const LARG = min ? 120 : 290; const ALT = min ? 120 : motivando ? 580 : 500;
   const base = useMemo(() => ({ x: W - LARG - 16, y: H - ALT - (desktop ? 20 : 84 + ins.bottom) }), [W, H, LARG, ALT, desktop, ins.bottom]);
   const [pos, setPos] = useState<{ x: number; y: number } | null>(() => { try { const v = JSON.parse(lerLS(CHAVE_POS) ?? 'null'); return v && typeof v.x === 'number' ? v : null; } catch { return null; } });
   const atual = pos ?? base; const x = Math.min(Math.max(8, atual.x), Math.max(8, W - LARG - 8)); const y = Math.min(Math.max(ins.top + 8, atual.y), Math.max(8, H - ALT - 8));
@@ -117,10 +119,10 @@ export function CronometroFlutuante() {
           <Texto style={{ color: MENU.suave, fontSize: 12 }} testID="cron-status">Técnico: {(session.user.user_metadata as any)?.nome ?? 'Você'} · {pausado ? 'Apontamento pausado' : 'Em atividade'}</Texto>
           {vh ? <Texto style={{ color: MENU.suave, fontSize: 12 }}>Valor da hora técnica: {formatBRL(Number(vh))}</Texto> : null}
           {acumulado != null ? <View style={{ alignItems: 'center' }}><Texto style={{ color: MENU.suave }}>Valor acumulado</Texto><Texto style={{ color: MENU.verde, fontWeight: '800', fontSize: 30 }} testID="cron-valor">{formatBRL(acumulado)}</Texto></View> : null}
-          <View style={{ flexDirection: 'row', gap: 8, width: '100%' }}>
-            {pausado ? <Btn id="cron-retomar" t="Retomar" ic="play" forte onPress={() => void agir(() => (o.fonte === 'tec' ? m.tecRetomar : m.retomar).mutateAsync(o.id))} /> : <Btn id="cron-pausar" t="Pausar" ic="pause-circle-outline" onPress={() => void agir(() => (o.fonte === 'tec' ? m.tecPausar.mutateAsync(o.id) : m.pausar.mutateAsync({ id: o.id })))} />}
-            <Btn id="cron-encerrar" t="Encerrar" perigo ic="stop-outline" onPress={() => void agir(() => (o.fonte === 'tec' ? m.tecEncerrar : m.encerrar).mutateAsync(o.id))} />
-          </View>
+          <AcoesCronometro prefixo="cron" pausado={pausado} onMotivando={setMotivando}
+            onPausar={(motivo) => agir(() => (o.fonte === 'tec' ? m.tecPausar.mutateAsync(o.id) : m.pausar.mutateAsync({ id: o.id, motivo })))}
+            onRetomar={() => agir(() => (o.fonte === 'tec' ? m.tecRetomar : m.retomar).mutateAsync(o.id))}
+            onFinalizar={() => agir(() => (o.fonte === 'tec' ? m.tecEncerrar : m.encerrar).mutateAsync(o.id))} />
           {naPropriaOs ? null : <Btn id="cron-voltar" t="Abrir O.S." forte onPress={() => router.push(`/os/${o.id}` as any)} />}
           {erro ? <Texto style={{ color: '#F87171', fontSize: 12 }}>{erro}</Texto> : null}
         </View>

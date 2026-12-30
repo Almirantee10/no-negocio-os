@@ -108,11 +108,11 @@ function EquipeTempos({ os, tempos, nome, euId, valorHora, mut }: { os: Dados['o
   );
 }
 
-function BarraTempo({ os, onPausar, onRetomar, ocupado, valorHora }: { os: Dados['os']; onPausar: (motivo: string) => void; onRetomar: () => void; ocupado: boolean; valorHora?: number | null }) {
+function BarraTempo({ os, onPausar, onRetomar, onEncerrar, ocupado, valorHora }: { os: Dados['os']; onPausar: (motivo: string) => void; onRetomar: () => void; onEncerrar: () => void; ocupado: boolean; valorHora?: number | null }) {
   const agora = useAgora(!os.encerrado_em && !os.pausado_em);
   const seg = tempoTrabalhadoSeg(os, agora); const pausado = !!os.pausado_em;
   const pausaSeg = (os.pausa_total_seg ?? 0) + (pausado ? Math.max(0, Math.floor((agora - new Date(os.pausado_em!).getTime()) / 1000)) : 0);
-  const [motivando, setMotivando] = useState(false); const [motivo, setMotivo] = useState('');
+  const [motivando, setMotivando] = useState(false); const [motivo, setMotivo] = useState(''); const [erroMotivo, setErroMotivo] = useState<string | null>(null);
   return (
     <Cartao testID="barra-tempo" style={{ backgroundColor: (pausado ? '#D97706' : '#16A34A') + '12', borderColor: (pausado ? '#D97706' : '#16A34A') + '55' }}>
       <View style={{ alignItems: 'center', gap: 10 }}>
@@ -122,12 +122,14 @@ function BarraTempo({ os, onPausar, onRetomar, ocupado, valorHora }: { os: Dados
           {valorHora ? <Texto style={{ fontWeight: '800', color: pausado ? '#D97706' : '#16A34A' }} testID="valor-acumulado">Acumulado: {formatBRL(valorMaoObra(seg, valorHora))}</Texto> : null}
           <Texto muted style={{ fontSize: 13 }}>Pausas: {formatDuracao(pausaSeg)}</Texto>
         </View>
-        {pausado ? <Botao titulo="Retomar" onPress={onRetomar} carregando={ocupado} testID="retomar" />
-          : !motivando ? <Botao titulo="Pausar" icone="pause" variante="secundario" onPress={() => setMotivando(true)} carregando={ocupado} testID="pausar" /> : null}
+        {pausado ? <Botao titulo="Retomar O.S." icone="play" onPress={onRetomar} carregando={ocupado} testID="retomar" />
+          : !motivando ? <Botao titulo="Pausar" icone="pause" variante="secundario" onPress={() => { setMotivando(true); setErroMotivo(null); }} carregando={ocupado} testID="pausar" /> : null}
+        {!motivando ? <Botao titulo="Finalizar atendimento" icone="stop" variante="secundario" onPress={onEncerrar} carregando={ocupado} testID="barra-finalizar" /> : null}
       </View>
       {motivando && !pausado ? <View style={{ gap: 6 }}>
-        <Campo rotulo="Motivo da pausa (opcional)" value={motivo} onChangeText={setMotivo} testID="motivo-pausa" />
-        <View style={{ flexDirection: 'row', gap: 8 }}><Botao titulo="Cancelar" variante="secundario" onPress={() => setMotivando(false)} style={{ flex: 1 }} /><Botao titulo="Confirmar pausa" onPress={() => { onPausar(motivo); setMotivando(false); setMotivo(''); }} carregando={ocupado} style={{ flex: 2 }} testID="confirmar-pausa" /></View>
+        <Campo rotulo="Motivo da pausa" value={motivo} onChangeText={(v) => { setMotivo(v); setErroMotivo(null); }} placeholder="Ex.: almoço, aguardando peça…" testID="motivo-pausa" />
+        {erroMotivo ? <Erro mensagem={erroMotivo} /> : null}
+        <View style={{ flexDirection: 'row', gap: 8 }}><Botao titulo="Cancelar" variante="secundario" onPress={() => setMotivando(false)} style={{ flex: 1 }} /><Botao titulo="Confirmar pausa" onPress={() => { if (!motivo.trim()) { setErroMotivo('Informe o motivo da pausa.'); return; } onPausar(motivo.trim()); setMotivando(false); setMotivo(''); }} carregando={ocupado} style={{ flex: 2 }} testID="confirmar-pausa" /></View>
       </View> : null}
     </Cartao>
   );
@@ -282,7 +284,7 @@ export function FluxoAtendimento(p: Props) {
   const ajustesFin = useAjustesFin(os.id); const [novaMod, setNovaMod] = useState<string | null>(null);
   const horasNovo = os.modalidade === 'hora_corrida' && !interna;
   const novoHoras = (<>
-    {emAndamento ? <Botao titulo="Encerrar apontamento" icone="stop" onPress={encerrar} carregando={m.encerrar.isPending} style={{ minHeight: 56 }} testID="encerrar-atendimento" /> : null}
+    {emAndamento ? <Botao titulo="Finalizar atendimento" icone="stop" onPress={encerrar} carregando={m.encerrar.isPending} style={{ minHeight: 56 }} testID="encerrar-atendimento" /> : null}
     <PainelHoras os={os} apontamentos={apont} totalSeg={efSeg ?? 0} valorHora={vHora != null ? Number(vHora) : null} tecnico={tecnico} rodando={emAndamento} travado={!editavelOs} cobrar={cobrarHora}
       onAbrirRelogio={() => expandirRelogioFlutuante()} onIniciarAuto={async () => { if (emAndamento) return; const r = await (os.iniciado_em && os.encerrado_em ? novoApont() : iniciar()); if (r !== false) expandirRelogioFlutuante(); }} />
     {outroAtivo ? <Cartao testID="outro-ativo"><Texto style={{ fontWeight: '800', color: tema.danger }}>Você já tem um apontamento em andamento na O.S. {outroAtivo.numero}.</Texto>
@@ -370,7 +372,7 @@ export function FluxoAtendimento(p: Props) {
             {podeEditarHoras ? <Botao titulo="Editar horas" variante="secundario" onPress={() => setEditandoHoras(true)} style={{ minHeight: 44, marginTop: 6 }} testID="editar-horas-inicio" /> : null}
             {os.modo_horas === 'automatico' && !os.iniciado_em ? <Botao titulo="Iniciar atendimento" icone="play" onPress={iniciar} carregando={m.iniciar.isPending} testID="iniciar-atendimento" /> : null}
           </Cartao>
-          {os.modo_horas === 'automatico' && os.iniciado_em && !os.encerrado_em ? <Botao titulo="Encerrar apontamento" onPress={encerrar} carregando={m.encerrar.isPending} style={{ minHeight: 56 }} testID="encerrar-atendimento" /> : null}
+          {os.modo_horas === 'automatico' && os.iniciado_em && !os.encerrado_em ? <Botao titulo="Finalizar atendimento" onPress={encerrar} carregando={m.encerrar.isPending} style={{ minHeight: 56 }} testID="encerrar-atendimento" /> : null}
           {(os.encerrado_em || os.modo_horas === 'manual_total') && os.modo_horas !== 'sem' ? <ResumoHoras /> : null}
           {os.modo_horas === 'automatico' && os.encerrado_em && editavelOs ? <Botao titulo="+ Novo apontamento de horas" variante="secundario" onPress={novoApont} carregando={m.novoApontamento.isPending} testID="novo-apontamento" style={{ minHeight: 52 }} /> : null}
           <Apontamentos />
@@ -569,7 +571,7 @@ export function FluxoAtendimento(p: Props) {
     </View>) : null;
   const barras = <>
     {emAndamento ? <>
-      <BarraTempo os={os} valorHora={cobrarHora && vHora != null ? Number(vHora) : null} ocupado={m.pausar.isPending || m.retomar.isPending} onPausar={(motivo) => p.run(() => m.pausar.mutateAsync({ id: os.id, motivo }), 'Atendimento pausado.')} onRetomar={() => p.run(() => m.retomar.mutateAsync(os.id), 'Atendimento retomado.')} />
+      <BarraTempo os={os} valorHora={cobrarHora && vHora != null ? Number(vHora) : null} ocupado={m.pausar.isPending || m.retomar.isPending} onPausar={(motivo) => p.run(() => m.pausar.mutateAsync({ id: os.id, motivo }), 'Atendimento pausado.')} onRetomar={() => p.run(() => m.retomar.mutateAsync(os.id), 'Atendimento retomado.')} onEncerrar={() => void encerrar()} />
       {topico !== 'horas' ? <Pressable onPress={() => ir('horas')} testID="ir-horas"><Texto muted style={{ fontSize: 12, ...(desk ? { color: MENU.suave } : {}) }}>Abrir horas trabalhadas</Texto></Pressable> : null}
     </> : null}
     {kmPend && topico !== 'km' && topico !== 'km_fim' ? <Pressable onPress={() => ir(topicos.some((x) => x.id === 'km_fim') ? 'km_fim' : 'km')} testID="km-pendente"><Texto style={{ color: desk ? '#FBBF24' : '#b45309', fontWeight: '700', fontSize: 13 }}>● KM pendente: informe o KM final</Texto></Pressable> : null}
