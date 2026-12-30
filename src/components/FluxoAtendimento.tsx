@@ -32,6 +32,7 @@ import { validarPagamento, rotuloForma, rotuloCondicao, type CondPag } from '../
 import { EtapaKmFinal, EtapaKmInicial } from './EtapasKm';
 import { AssinaturaCanvas } from './AssinaturaCanvas';
 import { AssinaturaRemota } from './AssinaturaRemota';
+import { CartaoAssinatura } from './CartaoAssinatura';
 import { OrcamentoOs } from './OrcamentoOs';
 import { EtapaOrcamento, RefOrcamentoAprovado, useOrcamentoDaOs } from './EtapaOrcamento';
 import { AcoesPdf } from './AcoesPdf';
@@ -447,12 +448,13 @@ export function FluxoAtendimento(p: Props) {
             {os.assinatura_tecnico_path ? <Sucesso mensagem={`Assinatura registrada${os.assinatura_tecnico_em ? ' em ' + fmt(os.assinatura_tecnico_em) : ''}.`} /> : null}
           </Cartao>
         </> : <>
-        <Texto muted>Escolha: assinatura presencial na tela deste aparelho ou assinatura remota por link. Cliente e técnico assinam em separado.</Texto>
         {!os.assinatura_cliente_path ? <AssinaturaRemota os={os as any} empresa={(emp as any)?.nome} /> : null}
-        <AssinaturaCanvas titulo="Assinatura do cliente" assinada={!!os.assinatura_cliente_path} carregando={m.assinatura.isPending} onSalvar={(svg) => p.run(() => m.assinatura.mutateAsync({ os: os.id, quem: 'cliente', svg }), estaOnline() ? 'Assinatura do cliente salva.' : 'Assinatura do cliente guardada neste aparelho. Será enviada quando a internet voltar.')} />
-        {os.assinatura_cliente_em ? <Texto muted>Cliente assinou em {fmt(os.assinatura_cliente_em)}</Texto> : null}
-        <AssinaturaCanvas titulo="Assinatura do técnico" assinada={!!os.assinatura_tecnico_path} carregando={m.assinatura.isPending} onSalvar={(svg) => p.run(() => m.assinatura.mutateAsync({ os: os.id, quem: 'tecnico', svg }), estaOnline() ? 'Assinatura do técnico salva.' : 'Assinatura do técnico guardada neste aparelho. Será enviada quando a internet voltar.')} />
-        {os.assinatura_tecnico_em ? <Texto muted>Técnico assinou em {fmt(os.assinatura_tecnico_em)}</Texto> : null}
+        <CartaoAssinatura testID="assin-cartao-cliente" titulo="Assinatura do cliente" icone="User" path={os.assinatura_cliente_path} quando={os.assinatura_cliente_em ? fmt(os.assinatura_cliente_em) : null}>
+          <AssinaturaCanvas semTitulo titulo="Assinatura do cliente" assinada={!!os.assinatura_cliente_path} carregando={m.assinatura.isPending} onSalvar={(svg) => p.run(() => m.assinatura.mutateAsync({ os: os.id, quem: 'cliente', svg }), estaOnline() ? 'Assinatura do cliente salva.' : 'Assinatura do cliente guardada neste aparelho. Será enviada quando a internet voltar.')} />
+        </CartaoAssinatura>
+        <CartaoAssinatura testID="assin-cartao-tecnico" titulo="Assinatura do técnico" icone="Wrench" path={os.assinatura_tecnico_path} quando={os.assinatura_tecnico_em ? fmt(os.assinatura_tecnico_em) : null}>
+          <AssinaturaCanvas semTitulo titulo="Assinatura do técnico" assinada={!!os.assinatura_tecnico_path} carregando={m.assinatura.isPending} onSalvar={(svg) => p.run(() => m.assinatura.mutateAsync({ os: os.id, quem: 'tecnico', svg }), estaOnline() ? 'Assinatura do técnico salva.' : 'Assinatura do técnico guardada neste aparelho. Será enviada quando a internet voltar.')} />
+        </CartaoAssinatura>
         </>}
         {os.assinatura_cliente_path && os.assinatura_tecnico_path ? <><Texto style={{ fontWeight: '700' }}>Conferir o documento</Texto><AcoesPdf tipo="os" id={os.id} rotulo={`Ordem de serviço #${os.numero} - ${empresa?.nome ?? ''}`} whatsapp={os.clientes.whatsapp} cliente={os.clientes.nome} numero={os.numero} empresa={empresa?.nome} /></> : null}
       </>;

@@ -37,7 +37,7 @@ function useAreaVisivel() {
   return a;
 }
 
-export function AssinaturaCanvas({ titulo, onSalvar, carregando, assinada }: { titulo: string; onSalvar: (svg: string) => void; carregando?: boolean; assinada?: boolean }) {
+export function AssinaturaCanvas({ titulo, onSalvar, carregando, assinada, semTitulo }: { titulo: string; onSalvar: (svg: string) => void; carregando?: boolean; assinada?: boolean; semTitulo?: boolean }) {
   const [aberto, setAberto] = useState(false);
   useEffect(() => { if (!aberto) return; assinando(true); return () => assinando(false); }, [aberto]);
   const [tracos, setTracos] = useState<Ponto[][]>([]); const [erro, setErro] = useState<string | null>(null);
@@ -79,7 +79,7 @@ export function AssinaturaCanvas({ titulo, onSalvar, carregando, assinada }: { t
 
   return (
     <View style={{ gap: 8 }}>
-      <Texto style={{ fontWeight: '700' }}>{titulo}{assinada ? ' ✔' : ''}</Texto>
+      {semTitulo ? null : <Texto style={{ fontWeight: '700' }}>{titulo}{assinada ? ' ✔' : ''}</Texto>}
       <Botao icone={assinada ? 'create-outline' : 'pencil-outline'} titulo={assinada ? 'Refazer assinatura' : 'Abrir área de assinatura'} variante={assinada ? 'secundario' : 'primario'} onPress={abrir} carregando={carregando} />
       <Modal visible={aberto} animationType="slide" presentationStyle="fullScreen" supportedOrientations={['portrait', 'landscape', 'landscape-left', 'landscape-right']} onRequestClose={() => setAberto(false)}>
         <SafeAreaView style={[{ flex: 1, backgroundColor: '#fff', padding: 12, gap: 8 }, Platform.OS === 'web' ? ({ position: 'fixed', top: vis.top, left: vis.left, width: vis.w, height: vis.h, flex: 'none', boxSizing: 'border-box', overflow: 'hidden' } as any) : null]} testID="area-assinatura">
