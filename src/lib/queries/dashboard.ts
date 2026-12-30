@@ -40,3 +40,18 @@ export function useDesempenhoTecnicos(ini: string, fim: string, tecnico?: string
     },
   });
 }
+
+
+export type LinhaDetalhe = { os_id: string; numero: number; cliente: string | null; quando: string | null; valor: number | null; mao_obra: number | null; pecas_materiais: number | null; deslocamento: number | null };
+/** Registros que compõem um indicador do painel de técnicos (mesmos critérios de desempenho_tecnicos). */
+export function useDesempenhoDetalhe(ini: string, fim: string, tecnico: string, indicador: string) {
+  const { empresa } = useSessao();
+  return useQuery({
+    queryKey: ['desempenho-detalhe', empresa?.id, ini, fim, tecnico, indicador], enabled: !!empresa && !!tecnico && !!indicador,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('desempenho_detalhe', { p_empresa: empresa!.id, p_ini: ini, p_fim: fim, p_tecnico: tecnico, p_indicador: indicador });
+      if (error) throw new Error('Não foi possível carregar o detalhamento.');
+      return (data ?? []) as LinhaDetalhe[];
+    },
+  });
+}
