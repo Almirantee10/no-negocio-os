@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Modal, Pressable, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../lib/useTheme';
 
@@ -15,11 +15,11 @@ export function MenuAcoes({ itens }: { itens: ItemMenu[] }) {
       </Pressable>
       <Modal transparent visible={aberto} animationType="fade" onRequestClose={() => setAberto(false)}>
         <Pressable accessibilityLabel="Fechar menu" onPress={() => setAberto(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end', alignItems: 'center' }}>
-          <View testID="menu-acoes-painel" style={{ width: '100%', maxWidth: 520, backgroundColor: t.card, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 8, paddingBottom: 20, borderWidth: 1, borderColor: t.border }}>
-            {itens.map((i) => (
+          <View testID="menu-acoes-painel" style={{ width: '100%', maxWidth: 520, backgroundColor: t.card, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 8, paddingBottom: 20, borderWidth: 1, borderColor: t.border, maxHeight: '92%' }}>
+            <ScrollView>{itens.map((i) => (
               <Pressable key={i.rotulo} testID={i.testID} accessibilityRole="button" accessibilityLabel={i.rotulo} onPress={() => { setAberto(false); i.onPress(); }} style={({ pressed, hovered }: any) => ({ minHeight: 52, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 10, backgroundColor: pressed || hovered ? t.card : 'transparent' })}>
                 <Text style={{ color: i.perigo ? t.danger : t.fg, fontSize: 16, fontWeight: '600' }}>{i.rotulo}</Text>
-              </Pressable>))}
+              </Pressable>))}</ScrollView>
           </View>
         </Pressable>
       </Modal>

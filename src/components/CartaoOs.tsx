@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Linking, Modal, Platform, Pressable, Text, View } from 'react-native';
+import { Linking, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useTheme } from '../lib/useTheme';
@@ -118,7 +118,8 @@ export function CartaoOs({ o, tecnico, atrasada, onPress, selecao }: { o: any; t
       {erro ? <Text style={{ color: t.danger, fontSize: 13 }}>{erro}</Text> : null}
       <Modal transparent visible={menu} animationType="fade" onRequestClose={() => setMenu(false)}>
         <Pressable accessibilityLabel="Fechar menu" onPress={() => setMenu(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end', alignItems: 'center' }}>
-          <View style={{ width: '100%', maxWidth: 520, backgroundColor: t.card, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 16, paddingBottom: 24, borderWidth: 1, borderColor: t.border, gap: 4 }}>
+          <View style={{ width: '100%', maxWidth: 520, backgroundColor: t.card, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 16, paddingBottom: 24, borderWidth: 1, borderColor: t.border, maxHeight: '92%' }}>
+          <ScrollView showsVerticalScrollIndicator keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 4, paddingBottom: 8 }}>
             <Text style={{ color: t.fg, fontSize: 17, fontWeight: '800' }}>O.S. Nº {num}</Text>
             <Text style={{ color: t.muted, fontSize: 14, marginBottom: 8 }}>{o.clientes?.nome}</Text>
             {tela === 'menu' ? ([
@@ -157,6 +158,7 @@ export function CartaoOs({ o, tecnico, atrasada, onPress, selecao }: { o: any; t
                   </Pressable>))}
               </View>)}
             {msg ? <Text accessibilityLiveRegion="polite" style={{ color: /atualizad[oa]\.$|cancelada\.$|^Status alterado/.test(msg) ? t.primary : t.danger, fontWeight: '600', marginTop: 6 }}>{msg}</Text> : null}
+          </ScrollView>
           </View>
         </Pressable>
       </Modal>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Modal, Platform, Pressable, Text, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../lib/useTheme';
 import { useSessao } from '../lib/queries/sessao';
@@ -56,7 +56,8 @@ export function AcoesEmLoteOs({ itens, nomeTec, onSair }: { itens: any[]; nomeTe
       {res ? <View accessibilityLiveRegion="polite" style={{ gap: 2 }}>{res.map((r, i) => <Text key={i} style={{ color: i === 0 ? t.primary : t.danger, fontSize: 13, fontWeight: i === 0 ? '700' : '500' }}>{r}</Text>)}</View> : null}
       <Modal transparent visible={!!painel || !!conf} animationType="fade" onRequestClose={() => { setPainel(null); setConf(null); }}>
         <Pressable onPress={() => { if (!busy) { setPainel(null); setConf(null); } }} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end', alignItems: 'center' }}>
-          <Pressable style={{ width: '100%', maxWidth: 520, backgroundColor: t.card, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 16, paddingBottom: 24, borderWidth: 1, borderColor: t.border, gap: 4 }}>
+          <Pressable style={{ width: '100%', maxWidth: 520, backgroundColor: t.card, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 16, paddingBottom: 24, borderWidth: 1, borderColor: t.border, maxHeight: '92%' }}>
+            <ScrollView contentContainerStyle={{ gap: 4 }}>
             {conf ? (
               <View style={{ gap: 10 }}>
                 <Text style={{ color: t.fg, fontSize: 17, fontWeight: '800' }}>Confirmar alteração em lote?</Text>
@@ -71,6 +72,7 @@ export function AcoesEmLoteOs({ itens, nomeTec, onSair }: { itens: any[]; nomeTe
                 <Text style={{ color: t.fg, fontSize: 17, fontWeight: '800', marginBottom: 6 }}>{painel === 'prioridade' ? 'Alterar prioridade' : painel === 'status' ? 'Alterar status' : 'Alterar responsável'}</Text>
                 {opcoes.map(([id, r]) => <Pressable key={id} accessibilityRole="button" onPress={() => setConf({ tipo: painel!, valor: id, rotulo: `${painel === 'prioridade' ? 'Prioridade' : painel === 'status' ? 'Status' : 'Responsável'}: ${r}` })} style={{ minHeight: 46, justifyContent: 'center' }}><Text style={{ color: t.fg, fontSize: 16 }}>{r}</Text></Pressable>)}
               </>)}
+            </ScrollView>
           </Pressable>
         </Pressable>
       </Modal>
