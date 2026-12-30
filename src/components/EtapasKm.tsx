@@ -21,11 +21,28 @@ function FotoRegistrada({ path, em, legenda }: { path: string; em: string | null
   </View>;
 }
 
-type P = { os: Os; deslocamentos: Deslocamento[]; empresaId: string; valorPadrao: number | null; travado?: boolean; onContinuar: () => void };
+type P = { os: Os; deslocamentos: Deslocamento[]; empresaId: string; valorPadrao: number | null; travado?: boolean; onContinuar: () => void; equipe?: boolean };
 
-export function EtapaKmInicial({ os, deslocamentos, empresaId, valorPadrao, travado, onContinuar }: P) {
+export function EtapaKmInicial(p: P) {
+  const { deslocamentos, travado, onContinuar, equipe } = p; const t = useTheme();
+  // Mais de um técnico: se já existe KM concluído e nenhum em aberto, mostra o que foi apontado e deixa começar um novo (sem sobrescrever o do colega).
+  const concluidos = deslocamentos.filter((x) => x.km_ini != null && x.km_fim != null); const emAberto = deslocamentos.some((x) => x.km_ini != null && x.km_fim == null);
+  const [modo, setModo] = useState<'resumo' | 'editar' | 'novo'>('resumo');
+  if (equipe && !travado && modo === 'resumo' && concluidos.length && !emAberto) return (
+    <Cartao testID="etapa-km-equipe">
+      <Texto style={{ fontWeight: '800', fontSize: 18 }}>KM já apontado nesta O.S.</Texto>
+      {concluidos.map((x, i) => <View key={x.id} style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ color: t.fg }}>{concluidos.length > 1 ? `Deslocamento ${i + 1}` : 'Deslocamento'}: {Number(x.km_ini).toLocaleString('pt-BR')} → {Number(x.km_fim).toLocaleString('pt-BR')} km</Text><Text style={{ color: t.fg, fontWeight: '800' }}>{fmtKm(Number(x.km_total))}</Text></View>)}
+      <Texto muted style={{ fontSize: 13 }}>Se você também se deslocou, adicione o seu KM. Se não, é só seguir com a sua mão de obra.</Texto>
+      <Botao titulo="Adicionar meu KM" onPress={() => setModo('novo')} testID="km-adicionar-novo" />
+      <Botao titulo="Não preciso apontar KM" variante="secundario" onPress={onContinuar} testID="km-nao-apontar" />
+      <Botao titulo="Editar o último KM" variante="secundario" onPress={() => setModo('editar')} testID="km-editar-ultimo" />
+    </Cartao>);
+  return modo === 'resumo' || !equipe ? <FormKmInicial {...p} novo={false} /> : <FormKmInicial {...p} novo={modo === 'novo'} onContinuar={() => { setModo('resumo'); onContinuar(); }} />;
+}
+
+function FormKmInicial({ os, deslocamentos, empresaId, valorPadrao, travado, onContinuar, novo }: P & { novo: boolean }) {
   const m = useOsMutations(); const { empresa } = useSessao() as any; const fotoObrig = !!empresa?.km_foto_obrigatoria;
-  const d = deslocamentoDeTrabalho(deslocamentos);
+  const d = novo ? null : deslocamentoDeTrabalho(deslocamentos);
   const [ki, setKi] = useState(d?.km_ini != null ? txt(d.km_ini) : ''); const [foto, setFoto] = useState<{ uri: string; mime: string } | null>(null);
   const [erro, setErro] = useState<string | null>(null); const [salvando, setSalvando] = useState(false);
   async function salvar() {

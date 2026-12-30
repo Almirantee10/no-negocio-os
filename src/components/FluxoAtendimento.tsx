@@ -329,7 +329,7 @@ export function FluxoAtendimento(p: Props) {
         </View> : null}
       </>;
       case 'km_ini': return <>
-        <EtapaKmInicial key={`ki-${deslKey}`} os={os} deslocamentos={data.deslocamentos} empresaId={empresa!.id} valorPadrao={vKm != null ? Number(vKm) : null} travado={!editavelOs} onContinuar={continuarEtapa} />
+        <EtapaKmInicial key={`ki-${deslKey}`} os={os} deslocamentos={data.deslocamentos} empresaId={empresa!.id} valorPadrao={vKm != null ? Number(vKm) : null} travado={!editavelOs} onContinuar={continuarEtapa} equipe={tempos.length > 0 || (!!os.tecnico_id && os.tecnico_id !== session?.user.id)} />
         {editavelOs && !interna ? <Botao titulo="Informar somente o KM total (sem inicial e final)" variante="secundario" onPress={() => { ir('km'); m.configKm.mutate({ id: os.id, modo_km: 'total' }); }} testID="usar-km-total" /> : null}
       </>;
       case 'km_fim': return <>
