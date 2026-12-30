@@ -14,7 +14,7 @@ begin
   if p_indicador in ('valor_total', 'recebido') and not v_fin then raise exception 'sem acesso' using errcode = '42501'; end if;
   if p_indicador = 'recebido' then
     return query
-      select o.id, o.numero, c.nome, pg.pago_em, pg.valor, null::numeric, null::numeric, null::numeric
+      select o.id, o.numero::int, c.nome, pg.pago_em, pg.valor, null::numeric, null::numeric, null::numeric
         from public.pagamentos pg join public.parcelas pa on pa.id = pg.parcela_id join public.contas_receber cr on cr.id = pa.conta_id
         join public.ordens_servico o on o.id = cr.os_id left join public.clientes c on c.id = o.cliente_id
        where pg.empresa_id = p_empresa and o.tecnico_id = p_tecnico and (pg.pago_em at time zone 'America/Sao_Paulo')::date between p_ini and p_fim
@@ -22,7 +22,7 @@ begin
     return;
   end if;
   return query
-    select o.id, o.numero, c.nome, o.finalizado_em,
+    select o.id, o.numero::int, c.nome, o.finalizado_em,
       case p_indicador when 'horas' then round(coalesce(core.horas_seg(o), 0) / 3600.0, 2)
                        when 'km' then round(coalesce((select sum(d.km_total) from public.os_deslocamentos d where d.os_id = o.id), 0), 1)
                        when 'valor_total' then t.total
