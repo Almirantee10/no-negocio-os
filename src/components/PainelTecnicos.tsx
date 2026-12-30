@@ -63,18 +63,21 @@ export function PainelTecnicos({ dados, op, ini, fim }: { dados: LinhaDesempenho
 /** Comparativo completo: nome do técnico fixo à esquerda; à direita, valores com rótulos claros e total da equipe. */
 export function TabelaTecnicos({ dados, op }: { dados: LinhaDesempenho[]; op: OpPainel }) {
   const t = useTheme(); const brl = (n: number) => formatBRL(n); const int = (n: number) => String(Math.round(n));
-  type Col = { id: keyof LinhaDesempenho; rotulo: string; w: number; f: (n: number) => string; alerta?: boolean; forte?: boolean };
+  type Col = { id: keyof LinhaDesempenho | 'ajustes'; rotulo: string; w: number; f: (n: number) => string; alerta?: boolean; forte?: boolean };
+  const aj = (x: LinhaDesempenho) => Math.round((Number(x.valor_total ?? 0) - Number(x.mao_obra ?? 0) - Number(x.pecas_materiais ?? 0) - (op.km ? Number(x.deslocamento ?? 0) : 0)) * 100) / 100;
+  const temAjuste = op.financeiro && dados.some((x) => Math.abs(aj(x)) >= 0.01);
+  const val = (x: LinhaDesempenho, c: Col) => c.id === 'ajustes' ? aj(x) : Number(x[c.id] ?? 0);
   const cols: Col[] = [
     { id: 'finalizadas', rotulo: 'O.S. finalizadas', w: 92, f: int },
     ...(op.horas ? [{ id: 'horas' as const, rotulo: 'Horas trabalhadas', w: 96, f: (n: number) => `${dec1(n)} h` }] : []),
-    ...(op.financeiro ? [{ id: 'mao_obra' as const, rotulo: 'Mão de obra', w: 124, f: brl, forte: true }] : []),
+    ...(op.financeiro ? [{ id: 'mao_obra' as const, rotulo: 'Mão de obra', w: 124, f: brl, forte: true }, { id: 'pecas_materiais' as const, rotulo: 'Peças e materiais', w: 124, f: brl, forte: true }] : []),
     ...(op.km ? [{ id: 'km' as const, rotulo: 'KM rodados', w: 88, f: (n: number) => `${dec1(n)} km` }] : []),
     ...(op.financeiro && op.km ? [{ id: 'deslocamento' as const, rotulo: 'Valor do KM', w: 124, f: brl, forte: true }] : []),
-    ...(op.financeiro ? [{ id: 'valor_total' as const, rotulo: 'Valor total da O.S.', w: 132, f: brl, forte: true }, { id: 'recebido' as const, rotulo: 'Recebido', w: 124, f: brl }] : []),
+    ...(op.financeiro ? [...(temAjuste ? [{ id: 'ajustes' as const, rotulo: 'Descontos e ajustes', w: 124, f: brl }] : []), { id: 'valor_total' as const, rotulo: 'Valor total da O.S.', w: 132, f: brl, forte: true }, { id: 'recebido' as const, rotulo: 'Recebido', w: 124, f: brl }] : []),
     { id: 'responsavel', rotulo: 'Sob responsabilidade', w: 104, f: int },
     { id: 'atrasadas', rotulo: 'Atrasadas', w: 84, f: int, alerta: true },
   ];
-  const soma = (c: Col) => dados.reduce((a, x) => a + Number(x[c.id] ?? 0), 0); const H = 36;
+  const soma = (c: Col) => dados.reduce((a, x) => a + val(x, c), 0); const H = 36;
   const celula = (c: Col, v: number, total?: boolean) => <Text key={String(c.id)} style={{ width: c.w, height: H, lineHeight: H, color: c.alerta && v > 0 ? '#DC2626' : t.fg, fontSize: 13, fontWeight: total || c.forte ? '800' : '400', textAlign: 'right', fontVariant: ['tabular-nums'], paddingRight: 8 }}>{c.f(v)}</Text>;
   return (
     <View testID="tabela-tecnicos" style={{ flexDirection: 'row' }}>
@@ -88,7 +91,7 @@ export function TabelaTecnicos({ dados, op }: { dados: LinhaDesempenho[]; op: Op
           <View style={{ flexDirection: 'row', height: 44, alignItems: 'flex-end' }}>
             {cols.map((c) => <Text key={String(c.id)} style={{ width: c.w, color: c.forte ? t.fg : t.muted, fontSize: 12, fontWeight: '700', textAlign: 'right', paddingRight: 8 }}>{c.rotulo}</Text>)}
           </View>
-          {dados.map((x) => <View key={x.user_id} style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: t.border }}>{cols.map((c) => celula(c, Number(x[c.id] ?? 0)))}</View>)}
+          {dados.map((x) => <View key={x.user_id} style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: t.border }}>{cols.map((c) => celula(c, val(x, c)))}</View>)}
           {dados.length > 1 ? <View style={{ flexDirection: 'row', borderTopWidth: 2, borderTopColor: t.border }}>{cols.map((c) => celula(c, soma(c), true))}</View> : null}
         </View>
       </ScrollView>
