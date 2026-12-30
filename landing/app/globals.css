@@ -303,3 +303,10 @@ html{scroll-padding-top:68px;interpolate-size:allow-keywords}
 .cartao:hover,.plano:hover,.recursos li:hover,.chip:hover,.rv.rv-on.cartao:hover,.rv.rv-on.plano:hover{transform:none}
 /* Alvos de toque de 44 px no celular */
 @media(max-width:760px){.btn-sm{min-height:44px}.menu-bt{width:44px;height:44px}.menu-painel a{min-height:48px}}
+
+/* Rodapé no celular: links com área de toque de 44 px */
+@media(max-width:760px){
+  .rodape{font-size:14px}
+  .rod-links{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;width:100%}
+  .rod-links a,.rod-links button{display:flex;align-items:center;min-height:44px;padding:0;font-size:14px;border-bottom:1px solid var(--borda)}
+}
