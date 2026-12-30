@@ -43,14 +43,14 @@ export function PainelTecnicos({ dados, op, ini, fim }: { dados: LinhaDesempenho
     const v = Number(l[i.id] ?? 0); const alerta = !!i.alerta && v > 0;
     return (
       <Pressable testID={`tec-${l.user_id}-${String(i.id)}`} accessibilityRole="button" accessibilityLabel={`${i.rotulo}: ${i.f(v)}`} onPress={() => abrir(l, i)}
-        style={({ pressed }: any) => ({ flexGrow: 1, flexBasis: grande ? '30%' : '47%', minWidth: grande ? 96 : 130, minHeight: 56, backgroundColor: soft, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 10, gap: 2, opacity: pressed ? 0.85 : 1 })}>
+        style={({ pressed }: any) => ({ flexGrow: i.id === 'valor_total' || i.id === 'recebido' ? 2 : 1, flexBasis: grande ? '30%' : '47%', minWidth: i.id === 'valor_total' || i.id === 'recebido' ? 150 : grande ? 96 : 130, minHeight: 56, backgroundColor: soft, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 10, gap: 2, opacity: pressed ? 0.85 : 1 })}>
         <Text style={{ color: alerta ? '#DC2626' : t.fg, fontSize: grande ? 17 : 16, fontWeight: '700', fontVariant: ['tabular-nums'], flexShrink: 1 }}>{i.f(v)}</Text>
         <Text style={{ color: t.muted, fontSize: 12, lineHeight: 15 }}>{i.rotulo}</Text>
       </Pressable>);
   };
   return (
     <View testID="painel-tecnicos" style={{ gap: 10 }}>
-      <View style={{ gap: 10, flexDirection: 'row', flexWrap: 'wrap' }}>
+      <View style={{ gap: 10 }}>
         {dados.map((l) => <CartaoTecnico key={l.user_id} l={l} aberto={abertos.has(l.user_id)} alterna={() => alterna(l.user_id)} principais={principais} extras={extras} Tile={Tile} />)}
       </View>
     </View>);
@@ -88,7 +88,7 @@ function CartaoTecnico({ l, aberto, alterna, principais, extras, Tile }: { l: Li
   const t = useTheme(); const reduzido = useMovimentoReduzido(); const op = useRef(new Animated.Value(aberto ? 1 : 0)).current;
   useEffect(() => { if (aberto) { op.setValue(reduzido ? 1 : 0); if (!reduzido) Animated.timing(op, { toValue: 1, duration: 180, useNativeDriver: true }).start(); } }, [aberto, reduzido, op]);
   return (
-    <View testID={`cartao-tec-${l.user_id}`} style={{ flexGrow: 1, flexBasis: 320, backgroundColor: t.card, borderRadius: 14, borderWidth: 1, borderColor: t.border, padding: 12, gap: 10 }}>
+    <View testID={`cartao-tec-${l.user_id}`} style={{ width: '100%', backgroundColor: t.card, borderRadius: 14, borderWidth: 1, borderColor: t.border, padding: 12, gap: 10 }}>
       <Pressable testID={`cartao-tec-${l.user_id}-alterna`} accessibilityRole="button" accessibilityState={{ expanded: aberto }} accessibilityLabel={`${l.nome}: ${aberto ? 'recolher' : 'expandir'} indicadores`} onPress={alterna} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }}>
         <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: t.premium, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>{iniciais(l.nome)}</Text></View>
         <Text style={{ color: t.fg, fontWeight: '700', fontSize: 15, flex: 1 }} numberOfLines={1}>{l.nome}{l.ativo ? '' : ' (desativado)'}</Text>
