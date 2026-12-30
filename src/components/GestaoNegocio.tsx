@@ -17,6 +17,8 @@ import { Botao, Cartao, Carregando, Chip, Erro, Grade, Texto } from './ui';
 import { Recolhivel } from './Recolhivel';
 import { PainelTecnicos, TabelaTecnicos } from './PainelTecnicos';
 import { BarrasH, ColunasEvolucao, LinhasEvolucao, Rosca, type SerieG } from './gestao/Graficos';
+import { ComposicaoFaturado } from './gestao/Composicao';
+import { totalDesempenho } from '../lib/desempenho';
 import { Barras, CartaoReceber, CartaoReceita, Kpi } from './gestao/Cartoes';
 
 // Filtros ficam guardados fora do componente: ao voltar de um detalhamento a tela continua no mesmo período e técnico.
@@ -45,6 +47,7 @@ const Vazio = () => <Texto muted>Nenhum atendimento registrado neste período.</
 export function GestaoNegocio() {
   const t = useTheme(); const L = useLayout(); const { empresa, pode } = useSessao(); const eqp = useEquipe(); const hoje = ymd(new Date());
   const [f, setF] = useState({ ...memo }); const set = (p: Partial<typeof memo>) => { Object.assign(memo, p); setF({ ...memo }); };
+  const [compAberta, setCompAberta] = useState(false);
   const [ocultos, setOcultos] = useState<Set<string>>(new Set()); const [de, setDe] = useState(''); const [ate, setAte] = useState(''); const [erroData, setErroData] = useState<string | null>(null);
   const tiposEmp = tiposDaEmpresa(empresa); const rec = recursosDaEmpresa(tiposEmp); const fin = !!pode('financeiro.ver'); const todas = !!pode('os.ver_todas');
   const tecnicos = (eqp.data ?? []).filter((m) => m.ativo && m.atende); const equipeUI = tecnicos.length >= 2 && todas;
@@ -71,6 +74,7 @@ export function GestaoNegocio() {
 
   // Técnicos exibidos nos comparativos: os da equipe com atividade (mesmo critério dos cartões) + "Sem responsável" quando há valor.
   const base = (des.data ?? []).filter((x) => x.ativo || x.finalizadas > 0 || x.responsavel > 0); const dadosTec = tec ? base.filter((x) => x.user_id === tec) : base;
+  const compTotal = fin && dadosTec.length ? totalDesempenho(dadosTec) : null;
   const linhasMetrica = (m: Metrica) => { const tot = totaisPorTecnico(rows, m); const ids = [...base.map((x) => x.user_id)]; if ((tot.get(SEM_RESPONSAVEL) ?? 0) > 0) ids.push(SEM_RESPONSAVEL);
     return ids.map((id) => ({ id, rotulo: nomes.get(id) ?? 'Técnico', valor: tot.get(id) ?? 0, cor: cores.get(id) ?? '#475569' })).sort((a, b) => b.valor - a.valor); };
   const fmtM = (m: Metrica) => (m === 'faturado' || m === 'recebido' ? formatBRL : m === 'horas' ? fmtH : fmtN);
@@ -124,7 +128,8 @@ export function GestaoNegocio() {
         {/* Bloco 1 — Resumo financeiro */}
         {fin && d.faturado !== undefined ? (
           <Bloco titulo="Resumo financeiro" testID="bloco-financeiro">
-            <CartaoReceita rotulo={tec ? `Faturamento de ${nomeTec.split(' ')[0]}` : 'Faturado (O.S. concluídas)'} valor={formatBRL(d.faturado!)} onPress={() => detalhe('valor_total', tec)} id="kpi-faturado" />
+            <CartaoReceita aberto={compAberta} rotulo={tec ? `Faturamento de ${nomeTec.split(' ')[0]}` : 'Faturado (O.S. concluídas)'} valor={formatBRL(d.faturado!)} onPress={compTotal ? () => setCompAberta((x) => !x) : () => detalhe('valor_total', tec)} id="kpi-faturado" />
+            {compAberta && compTotal ? <ComposicaoFaturado testID="composicao-faturado" linha={compTotal} comKm={rec.km} onVer={() => detalhe('valor_total', tec)} /> : null}
             {varFat != null ? <Text testID="var-faturamento" style={{ color: varFat >= 0 ? (t.claro ? '#15803D' : '#86EFAC') : '#DC2626', fontSize: 12, fontWeight: '600' }}>{varFat >= 0 ? '▲' : '▼'} {String(Math.abs(varFat)).replace('.', ',')}% em relação ao período anterior ({formatBRL(totFatAnt)})</Text> : null}
             <View style={{ gap: 10 }}>
               <Kpi cheio i={18} rotulo="Recebido (dinheiro que entrou)" valor={formatBRL(d.recebido!)} cor="#16A34A" onPress={() => detalhe('recebido', tec)} id="kpi-recebido" />

@@ -59,3 +59,14 @@ describe('gestao: rosca', () => {
   });
   it('um único segmento gera caminho válido', () => { expect(arcoRosca(50, 50, 30, 45, 0, Math.PI * 2)).toMatch(/^M .* Z$/); });
 });
+
+import { composicaoFaturado } from '../../src/lib/gestao';
+describe('gestao: composição do faturado', () => {
+  it('mão de obra + peças + KM fecham com o total, com ajustes quando houver', () => {
+    const c = composicaoFaturado({ mao_obra: 100, pecas_materiais: 50, deslocamento: 30, valor_total: 180, km: 12.5 });
+    expect(c.map((x) => x.id)).toEqual(['mao_obra', 'pecas', 'km', 'total']); expect(c[2]!.sub).toBe('12,5 km rodados');
+    const d = composicaoFaturado({ mao_obra: 100, pecas_materiais: 50, deslocamento: 30, valor_total: 170 });
+    expect(d.find((x) => x.id === 'ajustes')!.valor).toBe(-10);
+    expect(composicaoFaturado({ mao_obra: 100, pecas_materiais: 0, deslocamento: 0, valor_total: 100 }, false).map((x) => x.id)).toEqual(['mao_obra', 'pecas', 'total']);
+  });
+});

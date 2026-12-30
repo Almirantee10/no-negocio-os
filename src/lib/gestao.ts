@@ -93,3 +93,15 @@ export function fatiasRosca<T extends { valor: number }>(itens: T[]): (T & { a0:
   return itens.filter((x) => x.valor > 0).map((x) => { const a0 = (acc / tot) * Math.PI * 2; acc += x.valor; return { ...x, a0, a1: (acc / tot) * Math.PI * 2, pct: Math.round((x.valor / tot) * 1000) / 10 }; });
 }
 export const rotuloPeriodo = (ini: string, fim: string) => { const f = (s: string) => `${s.slice(8)}/${s.slice(5, 7)}/${s.slice(0, 4)}`; return ini === fim ? f(ini) : `${f(ini)} a ${f(fim)}`; };
+
+export type ItemComposicao = { id: 'mao_obra' | 'pecas' | 'km' | 'ajustes' | 'total'; rotulo: string; valor: number; sub?: string };
+/** Composição do valor total da O.S.: mão de obra + peças/materiais + valor do KM (deslocamento). O que sobra (descontos, acréscimos ou O.S. sem responsável) aparece como "Ajustes", para a soma sempre fechar com o total. */
+export function composicaoFaturado(l: { mao_obra: number | null; pecas_materiais: number | null; deslocamento: number | null; valor_total: number | null; km?: number | null }, comKm = true): ItemComposicao[] {
+  const mo = Number(l.mao_obra ?? 0), pe = Number(l.pecas_materiais ?? 0), de = comKm ? Number(l.deslocamento ?? 0) : 0, tot = Number(l.valor_total ?? 0);
+  const aj = Math.round((tot - mo - pe - de) * 100) / 100;
+  const itens: ItemComposicao[] = [{ id: 'mao_obra', rotulo: 'Mão de obra', valor: mo }, { id: 'pecas', rotulo: 'Peças e materiais', valor: pe }];
+  if (comKm) itens.push({ id: 'km', rotulo: 'Valor do KM', valor: de, sub: Number(l.km ?? 0) > 0 ? `${String(Math.round(Number(l.km) * 10) / 10).replace('.', ',')} km rodados` : undefined });
+  if (Math.abs(aj) >= 0.01) itens.push({ id: 'ajustes', rotulo: 'Descontos, acréscimos e outros ajustes', valor: aj });
+  itens.push({ id: 'total', rotulo: 'Valor total da O.S.', valor: tot });
+  return itens;
+}

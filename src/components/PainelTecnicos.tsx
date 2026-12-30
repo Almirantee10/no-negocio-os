@@ -6,6 +6,7 @@ import { Icone } from './Icone';
 import { Chip } from './ui';
 import { useMovimentoReduzido } from './Carregamento';
 import { formatBRL } from '../lib/money';
+import { ComposicaoFaturado } from './gestao/Composicao';
 import type { LinhaDesempenho } from '../lib/desempenho';
 
 export type OpPainel = { financeiro: boolean; horas: boolean; km: boolean };
@@ -26,6 +27,7 @@ export function indicadoresPainel(op: OpPainel): { principais: Ind[]; extras: In
 
 // Cartões abertos ficam guardados fora do componente: ao voltar de um detalhamento a tela continua como estava.
 const abertos = new Set<string>();
+const abertosValor = new Set<string>();
 
 const iniciais = (n: string) => n.trim().split(/\s+/).slice(0, 2).map((s) => s[0]?.toUpperCase() ?? '').join('') || '?';
 
@@ -34,6 +36,7 @@ export function PainelTecnicos({ dados, op, ini, fim }: { dados: LinhaDesempenho
   const [, forcar] = useState(0);
   const alterna = (id: string) => { if (abertos.has(id)) abertos.delete(id); else abertos.add(id); forcar((x) => x + 1); };
   const abrir = (l: LinhaDesempenho, i: Ind) => {
+    if (i.id === 'valor_total') { if (abertosValor.has(l.user_id)) abertosValor.delete(l.user_id); else abertosValor.add(l.user_id); forcar((x) => x + 1); return; }
     if (i.id === 'responsavel') router.push(`/os?grupo=abertas&tec=${l.user_id}` as any);
     else if (i.id === 'atrasadas') router.push(`/os?grupo=atrasadas&tec=${l.user_id}` as any);
     else router.push(`/desempenho?tec=${l.user_id}&nome=${encodeURIComponent(l.nome)}&ini=${ini}&fim=${fim}&ind=${String(i.id)}` as any);
@@ -51,40 +54,48 @@ export function PainelTecnicos({ dados, op, ini, fim }: { dados: LinhaDesempenho
   return (
     <View testID="painel-tecnicos" style={{ gap: 10 }}>
       <View style={{ gap: 10 }}>
-        {dados.map((l) => <CartaoTecnico key={l.user_id} l={l} aberto={abertos.has(l.user_id)} alterna={() => alterna(l.user_id)} principais={principais} extras={extras} Tile={Tile} />)}
+        {dados.map((l) => <CartaoTecnico key={l.user_id} l={l} aberto={abertos.has(l.user_id)} alterna={() => alterna(l.user_id)} principais={principais} extras={extras} Tile={Tile} valorAberto={abertosValor.has(l.user_id)} comKm={op.km} onVerValor={() => router.push(`/desempenho?tec=${l.user_id}&nome=${encodeURIComponent(l.nome)}&ini=${ini}&fim=${fim}&ind=valor_total` as any)} />)}
       </View>
     </View>);
 }
 
 
-/** Comparativo completo: os sete indicadores de todos os técnicos, com total da equipe quando aplicável. */
+/** Comparativo completo: nome do técnico fixo à esquerda; à direita, valores com rótulos claros e total da equipe. */
 export function TabelaTecnicos({ dados, op }: { dados: LinhaDesempenho[]; op: OpPainel }) {
-  const t = useTheme(); const { principais, extras } = indicadoresPainel(op); const todos = [...principais, ...extras];
-  const larg = (i: Ind) => (i.id === 'valor_total' || i.id === 'recebido' ? 118 : 84);
-  const soma = (i: Ind) => dados.reduce((a, x) => a + Number(x[i.id] ?? 0), 0);
+  const t = useTheme(); const brl = (n: number) => formatBRL(n); const int = (n: number) => String(Math.round(n));
+  type Col = { id: keyof LinhaDesempenho; rotulo: string; w: number; f: (n: number) => string; alerta?: boolean; forte?: boolean };
+  const cols: Col[] = [
+    { id: 'finalizadas', rotulo: 'O.S. finalizadas', w: 92, f: int },
+    ...(op.horas ? [{ id: 'horas' as const, rotulo: 'Horas trabalhadas', w: 96, f: (n: number) => `${dec1(n)} h` }] : []),
+    ...(op.financeiro ? [{ id: 'mao_obra' as const, rotulo: 'Mão de obra', w: 124, f: brl, forte: true }] : []),
+    ...(op.km ? [{ id: 'km' as const, rotulo: 'KM rodados', w: 88, f: (n: number) => `${dec1(n)} km` }] : []),
+    ...(op.financeiro && op.km ? [{ id: 'deslocamento' as const, rotulo: 'Valor do KM', w: 124, f: brl, forte: true }] : []),
+    ...(op.financeiro ? [{ id: 'valor_total' as const, rotulo: 'Valor total da O.S.', w: 132, f: brl, forte: true }, { id: 'recebido' as const, rotulo: 'Recebido', w: 124, f: brl }] : []),
+    { id: 'responsavel', rotulo: 'Sob responsabilidade', w: 104, f: int },
+    { id: 'atrasadas', rotulo: 'Atrasadas', w: 84, f: int, alerta: true },
+  ];
+  const soma = (c: Col) => dados.reduce((a, x) => a + Number(x[c.id] ?? 0), 0); const H = 36;
+  const celula = (c: Col, v: number, total?: boolean) => <Text key={String(c.id)} style={{ width: c.w, height: H, lineHeight: H, color: c.alerta && v > 0 ? '#DC2626' : t.fg, fontSize: 13, fontWeight: total || c.forte ? '800' : '400', textAlign: 'right', fontVariant: ['tabular-nums'], paddingRight: 8 }}>{c.f(v)}</Text>;
   return (
-    <View testID="tabela-tecnicos" style={{ gap: 8 }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator>
+    <View testID="tabela-tecnicos" style={{ flexDirection: 'row' }}>
+      <View style={{ width: 96 }}>
+        <Text style={{ height: 44, color: t.muted, fontSize: 12, fontWeight: '700', textAlignVertical: 'bottom' }}>Técnico</Text>
+        {dados.map((x) => <Text key={x.user_id} numberOfLines={1} style={{ height: H, lineHeight: H, color: t.fg, fontSize: 13, borderTopWidth: 1, borderTopColor: t.border }}>{x.nome}</Text>)}
+        {dados.length > 1 ? <Text style={{ height: H, lineHeight: H, color: t.fg, fontSize: 13, fontWeight: '800', borderTopWidth: 2, borderTopColor: t.border }}>Equipe</Text> : null}
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator style={{ flex: 1 }}>
         <View>
-          <View style={{ flexDirection: 'row' }}>
-            <Text style={{ width: 110, color: t.muted, fontSize: 12, fontWeight: '700' }}>Técnico</Text>
-            {todos.map((i) => <Text key={String(i.id)} style={{ width: larg(i), color: t.muted, fontSize: 12, fontWeight: '700', textAlign: 'right' }}>{i.curto}</Text>)}
+          <View style={{ flexDirection: 'row', height: 44, alignItems: 'flex-end' }}>
+            {cols.map((c) => <Text key={String(c.id)} style={{ width: c.w, color: c.forte ? t.fg : t.muted, fontSize: 12, fontWeight: '700', textAlign: 'right', paddingRight: 8 }}>{c.rotulo}</Text>)}
           </View>
-          {dados.map((x) => (
-            <View key={x.user_id} style={{ flexDirection: 'row', paddingVertical: 6, borderTopWidth: 1, borderTopColor: t.border }}>
-              <Text style={{ width: 110, color: t.fg, fontSize: 13 }} numberOfLines={1}>{x.nome}</Text>
-              {todos.map((i) => <Text key={String(i.id)} style={{ width: larg(i), color: i.alerta && Number(x[i.id]) > 0 ? '#DC2626' : t.fg, fontSize: 13, textAlign: 'right', fontVariant: ['tabular-nums'] }}>{i.f(Number(x[i.id] ?? 0))}</Text>)}
-            </View>))}
-          {dados.length > 1 ? <View style={{ flexDirection: 'row', paddingVertical: 6, borderTopWidth: 2, borderTopColor: t.border }}>
-            <Text style={{ width: 110, color: t.fg, fontSize: 13, fontWeight: '800' }}>Equipe</Text>
-            {todos.map((i) => <Text key={String(i.id)} style={{ width: larg(i), color: t.fg, fontSize: 13, fontWeight: '800', textAlign: 'right', fontVariant: ['tabular-nums'] }}>{i.f(soma(i))}</Text>)}
-          </View> : null}
+          {dados.map((x) => <View key={x.user_id} style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: t.border }}>{cols.map((c) => celula(c, Number(x[c.id] ?? 0)))}</View>)}
+          {dados.length > 1 ? <View style={{ flexDirection: 'row', borderTopWidth: 2, borderTopColor: t.border }}>{cols.map((c) => celula(c, soma(c), true))}</View> : null}
         </View>
       </ScrollView>
     </View>);
 }
 
-function CartaoTecnico({ l, aberto, alterna, principais, extras, Tile }: { l: LinhaDesempenho; aberto: boolean; alterna: () => void; principais: Ind[]; extras: Ind[]; Tile: React.ComponentType<{ l: LinhaDesempenho; i: Ind; grande?: boolean }> }) {
+function CartaoTecnico({ l, aberto, alterna, principais, extras, Tile, valorAberto, comKm, onVerValor }: { valorAberto: boolean; comKm: boolean; onVerValor: () => void; l: LinhaDesempenho; aberto: boolean; alterna: () => void; principais: Ind[]; extras: Ind[]; Tile: React.ComponentType<{ l: LinhaDesempenho; i: Ind; grande?: boolean }> }) {
   const t = useTheme(); const reduzido = useMovimentoReduzido(); const op = useRef(new Animated.Value(aberto ? 1 : 0)).current;
   useEffect(() => { if (aberto) { op.setValue(reduzido ? 1 : 0); if (!reduzido) Animated.timing(op, { toValue: 1, duration: 180, useNativeDriver: true }).start(); } }, [aberto, reduzido, op]);
   return (
@@ -95,6 +106,7 @@ function CartaoTecnico({ l, aberto, alterna, principais, extras, Tile }: { l: Li
         <View style={{ transform: [{ rotate: aberto ? '180deg' : '0deg' }] }}><Icone nome="CaretDown" tamanho={20} cor={t.muted} /></View>
       </Pressable>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{principais.map((i) => <Tile key={String(i.id)} l={l} i={i} grande />)}</View>
+      {valorAberto ? <ComposicaoFaturado testID={`composicao-${l.user_id}`} linha={l} comKm={comKm} onVer={onVerValor} /> : null}
       {aberto ? <Animated.View style={{ opacity: op, flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{extras.map((i) => <Tile key={String(i.id)} l={l} i={i} />)}</Animated.View> : null}
     </View>);
 }

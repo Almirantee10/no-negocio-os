@@ -34,16 +34,17 @@ export function Kpi({ rotulo, valor, alerta, onPress, id, i = 0, cor, cheio }: {
     </Entrada>);
 }
 /** Cartão de receita em destaque: largura total, verde Premium. */
-export function CartaoReceita({ rotulo, valor, onPress, id }: { rotulo: string; valor: string; onPress?: () => void; id?: string }) {
+export function CartaoReceita({ rotulo, valor, onPress, id, aberto }: { aberto?: boolean; rotulo: string; valor: string; onPress?: () => void; id?: string }) {
   const t = useTheme();
   return (
     <Pressable testID={id ? `${id}-cartao` : undefined} onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={`${rotulo}: ${valor}`}
       style={{ backgroundColor: t.premium, borderRadius: 14, padding: 18, gap: 6, borderWidth: t.claro ? 0 : 1, borderColor: '#2C4636' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Text style={{ color: '#CFE3D6', fontSize: 14, fontWeight: '500' }}>{rotulo}</Text>
-        <Ionicons name="trending-up-outline" size={20} color="#86EFAC" />
+        <Ionicons name={aberto === undefined ? 'trending-up-outline' : aberto ? 'chevron-up' : 'chevron-down'} size={20} color="#86EFAC" />
       </View>
       <View testID={id}><Text style={{ color: '#FFFFFF', fontSize: valor.length > 14 ? 26 : 32, fontWeight: '700', fontVariant: ['tabular-nums'], letterSpacing: -0.6 }}>{valor}</Text></View>
+      {aberto === undefined ? null : <Text style={{ color: '#CFE3D6', fontSize: 12 }}>Inclui mão de obra, peças e KM. Toque para ver a composição.</Text>}
     </Pressable>);
 }
 /** A receber e vencido lado a lado, no mesmo cartão (com divisória). */
