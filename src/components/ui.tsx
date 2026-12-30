@@ -11,13 +11,16 @@ import { Ionicons } from '@expo/vector-icons';
 import { BannerAssinatura } from './AvisoAssinatura';
 import { Icone } from './Icone';
 
+// Guarda a rolagem da tela ativa para que fluxos (ex.: "Salvar e avançar") possam voltar ao topo.
+let rolagemAtiva: any = null;
+export function rolarTelaAoTopo() { try { rolagemAtiva?.scrollTo?.({ x: 0, y: 0, animated: false }); if (typeof window !== 'undefined') (window as any).scrollTo?.(0, 0); } catch { /* rolagem é opcional */ } }
 export function Tela({ children, scroll = true, padding = 16, colunas = false }: { children: React.ReactNode; scroll?: boolean; padding?: number; colunas?: boolean }) {
   const t = useTheme(); const L = useLayout();
   const Wrap: any = scroll ? ScrollView : View; const pad = L.desktop ? Math.max(padding, 24) : padding;
   // No computador o conteúdo usa a largura da janela (até um limite legível); com `colunas`, os blocos fluem em grade.
   const grade: any = colunas && L.faixa !== 'mobile' && Platform.OS === 'web' ? { display: 'grid', gridTemplateColumns: `repeat(${L.colunas > 2 ? L.colunas - 1 : L.colunas}, minmax(0, 1fr))`, alignItems: 'start' } : null;
   return (
-    <Wrap style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={scroll ? { padding: pad, gap: 12, maxWidth: L.larguraMax, width: '100%', alignSelf: 'center', ...(grade ?? {}) } : undefined}>
+    <Wrap ref={scroll ? (r: any) => { if (r) rolagemAtiva = r; } : undefined} style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={scroll ? { padding: pad, gap: 12, maxWidth: L.larguraMax, width: '100%', alignSelf: 'center', ...(grade ?? {}) } : undefined}>
       {scroll ? <><BannerAssinatura />{children}</> : <View style={{ flex: 1, padding: pad, gap: 12 }}><BannerAssinatura />{children}</View>}
     </Wrap>
   );

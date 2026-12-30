@@ -58,7 +58,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Platform, Pressable, ScrollView, Text } from 'react-native';
 import { estaOnline } from '../lib/outbox';
 import { PendentesDaOs } from './PendentesEnvio';
-import { Botao, Campo, Cartao, Chip, Erro, Sucesso, Texto, Titulo } from './ui';
+import { Botao, Campo, Cartao, Chip, Erro, Sucesso, Texto, Titulo, rolarTelaAoTopo } from './ui';
 
 export type Campos = { diagnostico: string; servico: string; relatorio: string; recomendacoes: string; km: string; deslocamento_min: string; garantia_dias: string; condicoes_pagamento: string; defeito: string; pecas_trocadas: string; materiais_usados: string; obs_tecnicas: string; servicos_adicionais: string; obs_iniciais: string };
 type Dados = NonNullable<ReturnType<typeof useOs>['data']>;
@@ -504,7 +504,10 @@ export function FluxoAtendimento(p: Props) {
   };
   const COR_STATUS = { ok: '#16A34A', pend: '#F59E0B', vazio: '#9CA3AF', verm: '#DC2626' } as const;
   const idxAtual = topicos.findIndex((x) => x.id === topico); const proximo = topicos[idxAtual + 1]; const anterior = topicos[idxAtual - 1];
-  const rolarTopo = () => { try { if (typeof window !== 'undefined' && (window as any).scrollTo) (window as any).scrollTo(0, 0); } catch { /* rolagem é opcional */ } };
+  const rolarTopo = () => { rolarTelaAoTopo(); setTimeout(rolarTelaAoTopo, 60); };
+  const primeiraEtapa = useRef(true);
+  useEffect(() => { if (primeiraEtapa.current) { primeiraEtapa.current = false; return; } rolarTopo(); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [topico, finalizar]);
   const [avancando, setAvancando] = useState(false);
   const [estSalvar, setEstSalvar] = useState<'normal' | 'salvo' | 'erro'>('normal'); const [msgSalvar, setMsgSalvar] = useState<string | null>(null);
   const salvarEAvancar = async () => {
