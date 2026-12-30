@@ -9,6 +9,11 @@ import { useTheme } from '../lib/useTheme';
 import { Icone } from './Icone';
 import { Botao, Erro } from './ui';
 
+// O link fica guardado só neste aparelho (nunca no servidor, que guarda apenas o hash). Só é reaproveitado se ainda estiver dentro da validade
+// e se a O.S. não mudou desde que foi gerado (mesma versão); gerar um novo link em outro aparelho revoga o anterior.
+const chaveLink = (id: string) => `assin-link:${id}`;
+const lerLink = (id: string, ver: string): { url: string; em: number } | null => { try { if (Platform.OS !== 'web') return null; const v = JSON.parse((globalThis as any).localStorage?.getItem(chaveLink(id)) ?? 'null'); return v && v.ver === ver && Date.now() - v.em < VALIDADE_MS ? { url: v.url, em: v.em } : null; } catch { return null; } };
+const gravarLink = (id: string, ver: string, l: { url: string; em: number }) => { try { if (Platform.OS === 'web') (globalThis as any).localStorage?.setItem(chaveLink(id), JSON.stringify({ ...l, ver })); } catch { /* sem armazenamento */ } };
 const VALIDADE_MS = 7 * 86400000 - 3600000; // reutiliza o link só enquanto ainda falta mais de 1 h para os 7 dias vencerem
 
 export function mensagemAssinatura(nome: string, numero: number, link: string, empresa?: string) {
@@ -16,16 +21,16 @@ export function mensagemAssinatura(nome: string, numero: number, link: string, e
 }
 
 // Assinatura remota: o cliente abre o link no celular, vê o relatório final e assina sem criar conta (link de 7 dias).
-export function AssinaturaRemota({ os, empresa }: { os: { id: string; numero: number; clientes: { nome: string; whatsapp: string | null } }; empresa?: string }) {
+export function AssinaturaRemota({ os, empresa }: { os: { id: string; numero: number; atualizado_em?: string | null; clientes: { nome: string; whatsapp: string | null } }; empresa?: string }) {
   const t = useTheme(); const qc = useQueryClient();
-  const [link, setLink] = useState<{ url: string; em: number } | null>(null); const [erro, setErro] = useState<string | null>(null); const [aviso, setAviso] = useState<string | null>(null);
+  const ver = os.atualizado_em ?? ''; const [link, setLink] = useState<{ url: string; em: number } | null>(() => lerLink(os.id, ver)); const [erro, setErro] = useState<string | null>(null); const [aviso, setAviso] = useState<string | null>(null);
   const [baixando, setBaixando] = useState(false); const [info, setInfo] = useState(false); const [fone, setFone] = useState(''); const [pedeFone, setPedeFone] = useState(false);
   const criar = useMutation({ mutationFn: async () => {
     const { data, error } = await supabase.rpc('criar_token_portal', { p_escopo: 'os_assinar', p_alvo: os.id, p_dias: 7 }); if (error || !data) throw new Error('Não foi possível gerar o link de assinatura.'); return { url: assinaturaOsUrl(String(data)), em: Date.now() }; } });
   // Reaproveita o link desta sessão enquanto estiver válido; senão gera um novo.
   async function obter(): Promise<string | null> {
     if (link && Date.now() - link.em < VALIDADE_MS) return link.url;
-    try { setErro(null); const n = await criar.mutateAsync(); setLink(n); return n.url; } catch (e: any) { setErro(e.message); return null; }
+    try { setErro(null); const n = await criar.mutateAsync(); setLink(n); gravarLink(os.id, ver, n); return n.url; } catch (e: any) { setErro(e.message); return null; }
   }
   // Com um link em aberto, confere a O.S. a cada 10 s: quando o cliente assina, este cartão some e o da assinatura do cliente mostra "Assinatura realizada".
   useEffect(() => { if (!link) return; const h = setInterval(() => { void qc.invalidateQueries({ queryKey: ['os'] }); }, 10000); return () => clearInterval(h); }, [link, qc]);

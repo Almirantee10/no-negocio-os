@@ -429,24 +429,19 @@ export function FluxoAtendimento(p: Props) {
         {interna ? <>
           <Texto muted>Assinatura presencial na tela deste aparelho ou remota por link. Nome e CPF são opcionais.</Texto>
           {!assinClienteOk ? <AssinaturaRemota os={os as any} empresa={(emp as any)?.nome} /> : null}
-          <Cartao testID="assin-responsavel">
-            <Texto style={{ fontWeight: '800', fontSize: 16 }}>Responsável pela retirada</Texto>
-            <Texto muted>Identificação de quem está retirando o equipamento.</Texto>
+          <CartaoAssinatura testID="assin-responsavel" titulo="Responsável pela retirada" icone="User" path={assinClienteOk ? os.assinatura_cliente_path : null} quando={assinClienteOk && os.assinatura_cliente_em ? fmt(os.assinatura_cliente_em) : null}>
             {assinDesatualizada ? <Cartao testID="assin-desatualizada"><Texto style={{ fontWeight: '800', color: tema.danger }}>Valores ou condições mudaram depois da assinatura</Texto><Texto muted>A assinatura registrada{os.assinatura_cliente_em ? ' em ' + fmt(os.assinatura_cliente_em) : ''} vale para a versão anterior da O.S. O responsável precisa conferir e assinar de novo. A assinatura anterior fica guardada no histórico.</Texto></Cartao> : null}
             <Texto testID="assin-aviso" style={{ fontWeight: '700' }}>Esta assinatura confirma o recebimento do equipamento e a conclusão da ordem de serviço.</Texto>
             <Campo rotulo="Nome completo (opcional)" value={respNome} onChangeText={setRespNome} placeholder="Informe o nome" editable={!assinClienteOk} testID="resp-nome" />
             <Campo rotulo="CPF (opcional)" value={respDoc} onChangeText={(v) => { setRespErro(null); setRespDoc(v.replace(/\D/g, '').slice(0, 11).replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2')); }} placeholder="000.000.000-00" keyboardType="number-pad" editable={!assinClienteOk} testID="resp-cpf" />
             {respErro ? <Erro mensagem={respErro} /> : null}
             {!assinClienteOk ? <Botao titulo="Usar dados do cliente" variante="secundario" onPress={() => { setRespNome(os.clientes.nome ?? ''); setRespErro(null); }} testID="resp-usar-cliente" /> : null}
-            <AssinaturaCanvas titulo="Assinatura do responsável pela retirada" assinada={assinClienteOk} carregando={m.assinatura.isPending} onSalvar={(svg) => { if (respDoc && !cpfValido(respDoc)) { setRespErro('CPF inválido. Corrija ou deixe em branco.'); return; } p.run(() => m.assinatura.mutateAsync({ os: os.id, quem: 'cliente', svg, nome: respNome, doc: respDoc }), estaOnline() ? 'Assinatura do cliente salva.' : 'Assinatura do cliente guardada neste aparelho. Será enviada quando a internet voltar.'); }} />
-            {assinClienteOk ? <Sucesso mensagem={`Assinatura registrada${os.assinatura_cliente_em ? ' em ' + fmt(os.assinatura_cliente_em) : ''}.`} /> : null}
-          </Cartao>
-          <Cartao testID="assin-tecnico">
-            <Texto style={{ fontWeight: '800', fontSize: 16 }}>Assinatura do técnico</Texto>
+            <AssinaturaCanvas semTitulo titulo="Assinatura do responsável pela retirada" assinada={assinClienteOk} carregando={m.assinatura.isPending} onSalvar={(svg) => { if (respDoc && !cpfValido(respDoc)) { setRespErro('CPF inválido. Corrija ou deixe em branco.'); return; } p.run(() => m.assinatura.mutateAsync({ os: os.id, quem: 'cliente', svg, nome: respNome, doc: respDoc }), estaOnline() ? 'Assinatura do cliente salva.' : 'Assinatura do cliente guardada neste aparelho. Será enviada quando a internet voltar.'); }} />
+          </CartaoAssinatura>
+          <CartaoAssinatura testID="assin-tecnico" titulo="Assinatura do técnico" icone="Wrench" path={os.assinatura_tecnico_path} quando={os.assinatura_tecnico_em ? fmt(os.assinatura_tecnico_em) : null}>
             <Texto muted>Técnico responsável: {tecnicoNome ?? 'identificação automática'}</Texto>
-            <AssinaturaCanvas titulo="Assinatura do técnico" assinada={!!os.assinatura_tecnico_path} carregando={m.assinatura.isPending} onSalvar={(svg) => p.run(() => m.assinatura.mutateAsync({ os: os.id, quem: 'tecnico', svg }), estaOnline() ? 'Assinatura do técnico salva.' : 'Assinatura do técnico guardada neste aparelho. Será enviada quando a internet voltar.')} />
-            {os.assinatura_tecnico_path ? <Sucesso mensagem={`Assinatura registrada${os.assinatura_tecnico_em ? ' em ' + fmt(os.assinatura_tecnico_em) : ''}.`} /> : null}
-          </Cartao>
+            <AssinaturaCanvas semTitulo titulo="Assinatura do técnico" assinada={!!os.assinatura_tecnico_path} carregando={m.assinatura.isPending} onSalvar={(svg) => p.run(() => m.assinatura.mutateAsync({ os: os.id, quem: 'tecnico', svg }), estaOnline() ? 'Assinatura do técnico salva.' : 'Assinatura do técnico guardada neste aparelho. Será enviada quando a internet voltar.')} />
+          </CartaoAssinatura>
         </> : <>
         {!os.assinatura_cliente_path ? <AssinaturaRemota os={os as any} empresa={(emp as any)?.nome} /> : null}
         <CartaoAssinatura testID="assin-cartao-cliente" titulo="Assinatura do cliente" icone="User" path={os.assinatura_cliente_path} quando={os.assinatura_cliente_em ? fmt(os.assinatura_cliente_em) : null}>
