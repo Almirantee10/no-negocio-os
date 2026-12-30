@@ -126,10 +126,10 @@ export function GestaoNegocio() {
           <Bloco titulo="Resumo financeiro" testID="bloco-financeiro">
             <CartaoReceita rotulo={tec ? `Faturamento de ${nomeTec.split(' ')[0]}` : 'Faturado (O.S. concluídas)'} valor={formatBRL(d.faturado!)} onPress={() => detalhe('valor_total', tec)} id="kpi-faturado" />
             {varFat != null ? <Text testID="var-faturamento" style={{ color: varFat >= 0 ? (t.claro ? '#15803D' : '#86EFAC') : '#DC2626', fontSize: 12, fontWeight: '600' }}>{varFat >= 0 ? '▲' : '▼'} {String(Math.abs(varFat)).replace('.', ',')}% em relação ao período anterior ({formatBRL(totFatAnt)})</Text> : null}
-            <Grade min={minKpi} gap={10}>
-              <Kpi i={18} rotulo="Recebido (dinheiro que entrou)" valor={formatBRL(d.recebido!)} cor="#16A34A" onPress={() => detalhe('recebido', tec)} id="kpi-recebido" />
+            <View style={{ gap: 10 }}>
+              <Kpi cheio i={18} rotulo="Recebido (dinheiro que entrou)" valor={formatBRL(d.recebido!)} cor="#16A34A" onPress={() => detalhe('recebido', tec)} id="kpi-recebido" />
               <CartaoReceber aReceber={formatBRL(d.a_receber!)} vencido={formatBRL(d.vencido!)} onPress={() => router.push('/financeiro')} />
-            </Grade>
+            </View>
           </Bloco>) : null}
 
         {/* Bloco 2 — Resumo operacional */}

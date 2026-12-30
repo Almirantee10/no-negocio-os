@@ -17,18 +17,18 @@ const SUAVE: Record<string, [string, string]> = { // [fundo claro, fundo escuro]
   '#DC2626': ['#F4E9E7', '#3A2422'], '#7C3AED': ['#EDEAF2', '#2B2640'], '#CA8A04': ['#FAF5E9', '#3A3220'], '#EA580C': ['#FAF0E6', '#3A2B1D'],
   '#0284C7': ['#E8EEF4', '#1F3040'], '#2563EB': ['#E8EEF4', '#1F3040'], '#16A34A': ['#E5EFE8', '#1F3A2A'], '#15803D': ['#E5EFE8', '#1F3A2A'],
 };
-export function Kpi({ rotulo, valor, alerta, onPress, id, i = 0, cor }: { rotulo: string; valor: string; alerta?: boolean; onPress?: () => void; id?: string; i?: number; cor?: string }) {
+export function Kpi({ rotulo, valor, alerta, onPress, id, i = 0, cor, cheio }: { cheio?: boolean; rotulo: string; valor: string; alerta?: boolean; onPress?: () => void; id?: string; i?: number; cor?: string }) {
   const t = useTheme(); const m = ICONE_KPI.find(([r]) => r.test(rotulo)); const c = alerta ? '#DC2626' : cor ?? m?.[2] ?? '#16A34A';
   const suave = (SUAVE[c] ?? SUAVE['#16A34A'])[t.claro ? 0 : 1]; const cIcone = t.claro ? c : '#E7F5EC';
   return (
-    <Entrada indice={i} style={{ flexBasis: '47%', flexGrow: 1, minWidth: 150 }}>
+    <Entrada indice={i} style={cheio ? { width: '100%' } : { flexBasis: '47%', flexGrow: 1, minWidth: 150 }}>
       <Pressable testID={id ? `${id}-cartao` : undefined} disabled={!onPress} onPress={onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={`${rotulo}: ${valor}`}
         style={({ pressed }: any) => [{ backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: alerta ? c + '55' : t.border, padding: 14, gap: 10, opacity: pressed ? 0.92 : 1 }]}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: suave, alignItems: 'center', justifyContent: 'center' }}><Ionicons name={(m?.[1] ?? 'stats-chart-outline') as any} size={19} color={cIcone} /></View>
           {onPress ? <Ionicons name="chevron-forward" size={15} color={t.muted} /> : null}
         </View>
-        <View testID={id}><Text style={{ fontSize: 24, fontWeight: '700', color: alerta ? c : t.fg, fontVariant: ['tabular-nums'], letterSpacing: -0.3 }} adjustsFontSizeToFit minimumFontScale={0.7} numberOfLines={1}>{valor}</Text></View>
+        <View testID={id}><Text style={{ fontSize: valor.length > 13 ? 19 : valor.length > 10 ? 21 : 24, fontWeight: '700', color: alerta ? c : t.fg, fontVariant: ['tabular-nums'], letterSpacing: -0.3 }}>{valor}</Text></View>
         <Text style={{ color: t.muted, fontSize: 13, lineHeight: 17 }} numberOfLines={2}>{rotulo}</Text>
       </Pressable>
     </Entrada>);
@@ -43,7 +43,7 @@ export function CartaoReceita({ rotulo, valor, onPress, id }: { rotulo: string; 
         <Text style={{ color: '#CFE3D6', fontSize: 14, fontWeight: '500' }}>{rotulo}</Text>
         <Ionicons name="trending-up-outline" size={20} color="#86EFAC" />
       </View>
-      <View testID={id}><Text style={{ color: '#FFFFFF', fontSize: 32, fontWeight: '700', fontVariant: ['tabular-nums'], letterSpacing: -0.6 }} adjustsFontSizeToFit minimumFontScale={0.7} numberOfLines={1}>{valor}</Text></View>
+      <View testID={id}><Text style={{ color: '#FFFFFF', fontSize: valor.length > 14 ? 26 : 32, fontWeight: '700', fontVariant: ['tabular-nums'], letterSpacing: -0.6 }}>{valor}</Text></View>
     </Pressable>);
 }
 /** A receber e vencido lado a lado, no mesmo cartão (com divisória). */
@@ -53,12 +53,12 @@ export function CartaoReceber({ aReceber, vencido, onPress }: { aReceber: string
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`A receber ${aReceber}. Vencido ${vencido}`} style={{ backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border, flexDirection: 'row' }}>
       <View style={{ flex: 1, padding: 14, gap: 4 }}>
         <Text style={{ color: t.muted, fontSize: 13 }}>A receber</Text>
-        <Text style={{ color: t.fg, fontSize: 20, fontWeight: '700', fontVariant: ['tabular-nums'] }} adjustsFontSizeToFit minimumFontScale={0.7} numberOfLines={1}>{aReceber}</Text>
+        <Text style={{ color: t.fg, fontSize: 20, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{aReceber}</Text>
       </View>
       <View style={{ width: 1, backgroundColor: t.border, marginVertical: 12 }} />
       <View style={{ flex: 1, padding: 14, gap: 4 }}>
         <Text style={{ color: t.muted, fontSize: 13 }}>Vencido</Text>
-        <Text style={{ color: venc ? t.danger : t.fg, fontSize: 20, fontWeight: '700', fontVariant: ['tabular-nums'] }} adjustsFontSizeToFit minimumFontScale={0.7} numberOfLines={1}>{vencido}</Text>
+        <Text style={{ color: venc ? t.danger : t.fg, fontSize: 20, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{vencido}</Text>
       </View>
     </Pressable>);
 }
