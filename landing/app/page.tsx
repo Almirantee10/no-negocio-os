@@ -1,102 +1,110 @@
+import Image from 'next/image';
 import { PLANOS, SITE, brl } from '@/lib/config';
-import { Calculadora } from '@/components/Calculadora';
 import { Faq, PERGUNTAS } from '@/components/Faq';
 import { Video } from '@/components/Video';
-import { Demonstracoes, HeroVisual, VideoPlaceholder } from '@/components/Telas';
+import { HeroVisual, Notebook, Celular } from '@/components/Telas';
 import { Segmentos } from '@/components/Segmentos';
 import { Galeria } from '@/components/Galeria';
-import Image from 'next/image';
 import { Efeitos, RolagemUi } from '@/components/Efeitos';
-import { Captacao } from '@/components/Captacao';
 import { Topo } from '@/components/Topo';
 import { Cookies, PreferenciasCookies } from '@/components/Cookies';
 import { PlanoCartao, CompararPlanos } from '@/components/Planos';
-import { LancamentoProvider, Cronometro, TopoAcao, HeroAcoes, SecaoGrupo, PlanosTitulo, PlanoBotoes, PlanosNota, Final, WhatsFlutuante } from '@/components/Lancamento';
+import { BotaoSistema, Planos, Zap, WhatsFlutuante } from '@/components/Comercial';
+import { Notepad, ClockCountdown, MapPinLine, Wrench, Users, ChatCircleDots, CurrencyCircleDollar, ChartLineUp, AddressBook, FileText, PenNib, Receipt, Gauge, ListChecks, IdentificationCard } from '@phosphor-icons/react/dist/ssr';
 
-// Sempre renderizada no servidor: a hora oficial vem do servidor e a página vira "vendas ativas" sozinha no lançamento.
-export const dynamic = 'force-dynamic';
+const PROBLEMAS = [
+  [Notepad, 'Ordens de serviço anotadas em papel'], [ClockCountdown, 'Horas trabalhadas que não são cobradas'], [MapPinLine, 'Deslocamentos esquecidos'],
+  [Wrench, 'Peças e materiais que não entram na cobrança'], [Users, 'Dificuldade para acompanhar os técnicos'], [ChatCircleDots, 'Orçamentos espalhados pelo WhatsApp'],
+  [CurrencyCircleDollar, 'Serviços realizados e ainda não recebidos'], [ChartLineUp, 'Falta de controle sobre o faturamento'], [AddressBook, 'Dificuldade para encontrar o histórico dos clientes'],
+] as const;
+const PASSOS = ['Abra uma ordem de serviço.', 'Registre o atendimento.', 'Controle horas, deslocamentos, peças e serviços.', 'Colete a assinatura do cliente.', 'Gere e compartilhe o PDF.', 'Acompanhe o recebimento e os resultados.'];
+const FUNCOES = [
+  [ListChecks, 'Ordens de serviço digitais', 'Organize seus atendimentos e tenha todas as informações registradas em um único lugar.'],
+  [ClockCountdown, 'Controle de horas trabalhadas', 'Registre o tempo de atendimento com cronômetro ou apontamentos manuais, conforme sua modalidade de trabalho.'],
+  [MapPinLine, 'Controle de deslocamentos', 'Registre quilometragem e valores de deslocamento nos atendimentos em que essa cobrança se aplica.'],
+  [Receipt, 'Orçamentos profissionais', 'Crie, organize e compartilhe orçamentos diretamente com seus clientes.'],
+  [Users, 'Gestão de equipes', 'Acompanhe os atendimentos e o desempenho individual dos seus técnicos.'],
+  [PenNib, 'Assinatura digital', 'Colete assinaturas presencialmente ou por meio de links enviados aos clientes.'],
+  [CurrencyCircleDollar, 'Gestão financeira', 'Acompanhe faturamento, recebimentos, valores pendentes e serviços realizados.'],
+  [Gauge, 'Relatórios e indicadores', 'Entenda os resultados da empresa e acompanhe a evolução individual de cada profissional.'],
+  [FileText, 'Documentos em PDF', 'Gere ordens de serviço e orçamentos profissionais com a identidade da sua empresa.'],
+  [IdentificationCard, 'Histórico de atendimentos', 'Consulte informações, registros e serviços realizados anteriormente.'],
+] as const;
+const BENEFICIOS = ['Reduzir perdas por serviços não registrados', 'Melhorar o controle das cobranças', 'Organizar os atendimentos', 'Acompanhar a produtividade da equipe', 'Melhorar a apresentação profissional da empresa', 'Ter acesso ao histórico dos clientes', 'Identificar valores pendentes de recebimento', 'Tomar decisões com base em informações reais'];
+const itensPlano = (p: (typeof PLANOS)[number]) => [`Até ${p.usuarios} usuários no total`, `Até ${p.fotos} fotos por ordem de serviço`, 'Ordens de serviço ilimitadas', 'Orçamentos ilimitados', 'Gestão de clientes', 'Gestão financeira', 'Controle de atendimentos', 'Gestão de equipe', 'Relatórios e indicadores', 'Assinaturas digitais', 'Geração de documentos em PDF'];
 
-const CHAMADAS = [
-  ['Pare de trabalhar sem saber quanto realmente está ganhando.', 'Veja o que entrou, o que falta receber e o que cada atendimento rendeu.'],
-  ['Menos papel, menos cobranças esquecidas e mais controle.', 'Ordens de serviço, orçamentos e recebimentos no mesmo lugar.'],
-  ['Seu tempo tem valor. Seus serviços também.', 'Registre horas, deslocamento, peças e fotos de cada atendimento.'],
-  ['Trabalhe com organização e cobre por tudo que realizou.', 'Nada de serviço feito e esquecido na hora de cobrar.'],
-];
-const ANTES = ['Anotações em papel e conversas espalhadas', 'Cobranças esquecidas e valores de cabeça', 'Fotos perdidas no celular', 'Orçamento refeito toda vez', 'Sem noção do dinheiro que entra e sai'];
-const DEPOIS = ['Cada atendimento registrado do começo ao fim', 'Recebimentos acompanhados e pendências à vista', 'Fotos de antes e depois dentro da O.S.', 'Orçamento pronto, com PDF e envio pelo WhatsApp', 'Visão clara do financeiro do seu negócio'];
-const RECURSOS = ['Ordens de serviço completas', 'Orçamentos com aprovação do cliente', 'Assinatura eletrônica por link ou na tela', 'Fotos de antes e depois', 'Horas e quilômetros do atendimento', 'Cadastro de clientes e equipamentos', 'Financeiro: a receber, recebido e despesas', 'Gestão de equipe e permissões', 'Documentos com a sua marca (PDF)', 'Funciona no celular e no computador'];
-const SEGMENTOS = ['Assistência técnica', 'Manutenção agrícola e de máquinas', 'Ar-condicionado e refrigeração', 'Instalações elétricas e hidráulicas', 'Informática e celulares', 'Profissionais autônomos e pequenas empresas de serviço'];
-const BENEF5 = (p: (typeof PLANOS)[number]) => [`Até ${p.usuarios} usuários`, `Até ${p.fotos} fotos por ordem de serviço`, 'Ordens de serviço ilimitadas', 'Orçamentos ilimitados', 'Todas as funcionalidades do sistema'];
-
-export default async function Home() {
-  const serverNow = Date.now();
+export default function Home() {
   const jsonLd = { '@context': 'https://schema.org', '@graph': [
-    { '@type': 'SoftwareApplication', name: SITE.nome, applicationCategory: 'BusinessApplication', operatingSystem: 'Web, Android, iOS', offers: PLANOS.map((p) => ({ '@type': 'Offer', name: p.nome, price: p.normal.toFixed(2), priceCurrency: 'BRL' })) },
+    { '@type': 'SoftwareApplication', name: SITE.nome, applicationCategory: 'BusinessApplication', operatingSystem: 'Web', offers: PLANOS.map((p) => ({ '@type': 'Offer', name: p.nome, price: p.normal.toFixed(2), priceCurrency: 'BRL' })) },
     { '@type': 'FAQPage', mainEntity: PERGUNTAS.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
   ] };
-  return (<LancamentoProvider serverNow={serverNow}>
+  return (<>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
     <Topo />
     <main>
       <section className="hero" id="inicio"><div className="wrap hero-g"><div className="hero-t">
-        <p className="kicker">NO NEGÓCIO O.S.</p>
-        <h1>Você trabalha muito. Mas sabe quanto dinheiro está deixando de ganhar por falta de controle?</h1>
-        <p className="tag-hero"><strong>O primeiro sistema desenvolvido por quem entende e vive o negócio.</strong><span>Ferramenta de ordem de serviço e gestão. Funciona no celular e no computador (desktop).</span></p>
-        <p className="sub">Abandone o papel, organize seus atendimentos, controle seus recebimentos e tenha mais controle sobre o dinheiro que entra e sai do seu negócio.</p>
-        <Cronometro />
-        <HeroAcoes />
-        <p className="mini">Participar do grupo é gratuito e opcional. O acesso ao sistema é liberado após a confirmação do pagamento.</p>
+        <h1>Pare de perder dinheiro por falta de gestão.</h1>
+        <p className="sub">Organize suas ordens de serviço, controle sua equipe, acompanhe seu faturamento e tenha toda a gestão dos seus atendimentos em um só lugar.</p>
+        <div className="acoes"><Planos local="hero">Conhecer os planos</Planos><Zap local="hero">Falar pelo WhatsApp</Zap></div>
+        <p className="mini">Gestão completa de ordens de serviço para empresas e profissionais que querem trabalhar de forma mais organizada, profissional e eficiente.</p>
       </div><HeroVisual /></div></section>
 
-      <section className="secao" id="perdas"><div className="wrap duas">
-        <div><h2>Quanto você deixa na mesa todo mês?</h2><p className="lead">Horas trabalhadas e não cobradas, quilômetros rodados, peças e serviços esquecidos. Coloque os seus números e veja uma estimativa.</p>
-          <p className="frase">Uma única cobrança esquecida pode custar mais do que a mensalidade do sistema.</p></div>
-        <Calculadora /></div></section>
-
-      <section className="secao alt" id="sistema"><div className="wrap">
-        <h2>Você cuida do serviço. Nós ajudamos você a cuidar do negócio.</h2>
-        <div className="grade4">{CHAMADAS.map(([t, d]) => <div className="cartao" key={t}><h3>{t}</h3><p>{d}</p></div>)}</div>
-        <div className="duas comp-ad"><div className="cartao"><h3 className="ruim">Antes</h3><ul className="lista x">{ANTES.map((i) => <li key={i}>{i}</li>)}</ul></div>
-          <div className="cartao"><h3 className="bom">Com o NO NEGÓCIO O.S.</h3><ul className="lista">{DEPOIS.map((i) => <li key={i}>{i}</li>)}</ul></div></div>
+      <section className="secao alt" id="problemas"><div className="wrap">
+        <h2>Quanto dinheiro você perde por não ter controle dos seus atendimentos?</h2>
+        <ul className="prob">{PROBLEMAS.map(([Ico, t]) => <li key={t}><Ico size={26} weight="duotone" aria-hidden /><span>{t}</span></li>)}</ul>
+        <p className="frase">Seu problema pode não ser a falta de clientes. Pode ser a falta de controle sobre os serviços que você já realiza.</p>
       </div></section>
 
-      <Demonstracoes />
+      <section className="secao" id="solucao"><div className="wrap duas">
+        <div><h2>Do primeiro atendimento ao recebimento. Tudo em um só lugar.</h2>
+          <p className="lead">O NO NEGÓCIO O.S. foi desenvolvido para simplificar a gestão de quem trabalha com prestação de serviços.</p>
+          <p className="lead">Tenha controle dos atendimentos, da equipe, das horas trabalhadas, dos orçamentos e dos resultados financeiros, diretamente pelo celular ou computador.</p>
+          <ol className="passos">{PASSOS.map((t) => <li key={t}>{t}</li>)}</ol>
+          <p className="mini">O sistema adapta campos e cobrança à modalidade de cada atendimento: nem todo segmento usa os mesmos campos.</p></div>
+        <div className="par"><Notebook img="d-os-detalhe" alt="Detalhe de uma ordem de serviço com situação, resumo financeiro e tópicos do atendimento" /><div className="par-cel"><Celular img="m-nova-os" alt="Abertura de nova ordem de serviço no celular" /></div></div>
+      </div></section>
 
-      <section className="secao" id="funcionalidades"><div className="wrap"><h2>Tudo o que o seu atendimento precisa</h2>
-        <ul className="recursos">{RECURSOS.map((r) => <li key={r}>{r}</li>)}</ul></div></section>
+      <section className="secao alt" id="funcionalidades"><div className="wrap"><h2>Tudo o que o seu atendimento precisa</h2>
+        <div className="func">{FUNCOES.map(([Ico, t, d]) => <div className="func-i" key={t}><Ico size={28} weight="duotone" aria-hidden /><h3>{t}</h3><p>{d}</p></div>)}</div></div></section>
 
-      {SITE.videoUrl ? <Video /> : <VideoPlaceholder />}
-      <SecaoGrupo local="apos_video" />
+      <div id="demonstracao">
+        {SITE.videoUrl ? <Video /> : null}
+        <Galeria />
+        <div className="wrap acoes centro dem-bt"><Planos local="demonstracao">Escolher meu plano</Planos><Zap local="demonstracao">Quero tirar minhas dúvidas</Zap></div>
+      </div>
 
       <Segmentos />
-      <Galeria />
 
-      <section className="secao" id="para-quem"><div className="wrap"><h2>Feito para quem presta serviços</h2>
-        <div className="chips">{SEGMENTOS.map((s) => <span className="chip" key={s}>{s}</span>)}</div></div></section>
+      <section className="secao alt" id="beneficios"><div className="wrap"><h2>Mais controle. Menos desperdício. Uma gestão mais eficiente.</h2>
+        <ul className="recursos">{BENEFICIOS.map((r) => <li key={r}>{r}</li>)}</ul></div></section>
 
-      <section className="secao" id="planos"><div className="wrap"><PlanosTitulo />
-        <p className="lead centro">Os dois planos têm as mesmas funcionalidades. A diferença está na quantidade de usuários e de fotos por O.S.</p>
-        <div className="planos">{[...PLANOS].reverse().map((p) => <PlanoCartao key={p.id} id={p.id} nome={p.nome} preco={brl(p.normal)} itens={BENEF5(p)} destaque={p.id === 'master'}><PlanoBotoes id={p.id} nome={p.nome} /></PlanoCartao>)}</div>
-        <CompararPlanos planos={[...PLANOS].reverse().map((p) => ({ id: p.id, nome: p.nome, preco: brl(p.normal), usuarios: p.usuarios, fotos: p.fotos }))} />
-        <PlanosNota />
+      <section className="secao" id="planos"><div className="wrap"><h2 className="centro">Escolha o plano ideal para o seu negócio.</h2>
+        <p className="lead centro">Uma gestão completa, com o plano adequado ao tamanho da sua equipe.</p>
+        <div className="planos">{PLANOS.map((p) => <PlanoCartao key={p.id} id={p.id} nome={p.nome} preco={brl(p.normal)} itens={itensPlano(p)} destaque={p.id === 'master'}>
+          <div className="plano-bt"><BotaoSistema local={`plano_${p.id}`} variante="primario" plano={p.id} caminho={`/contratar?plano=${p.id}`}>Contratar plano {p.nome}</BotaoSistema>
+            <Zap local={`plano_${p.id}_duvida`} msg={SITE.whatsappPlano[p.id]}>Tirar dúvidas sobre o {p.nome}</Zap></div></PlanoCartao>)}</div>
+        <CompararPlanos planos={PLANOS.map((p) => ({ id: p.id, nome: p.nome, preco: brl(p.normal), usuarios: p.usuarios, fotos: p.fotos }))} />
+        <div className="duvida-plano"><p><strong>Está em dúvida sobre qual plano escolher?</strong> Nossa equipe pode ajudar você.</p><Zap local="planos">Falar com nossa equipe</Zap></div>
+        <p className="mini centro">O acesso é liberado após a confirmação do pagamento. Cancelamento conforme as condições apresentadas na contratação.</p>
         <div className="garantia-card" id="garantia"><span className="garantia-ico" aria-hidden="true">🛡️</span><div>
           <strong className="garantia-tit">7 DIAS DE GARANTIA</strong>
-          <p><b>Contrate sem medo.</b> Experimente o NO NEGÓCIO O.S. na prática. Se não for o que você esperava, solicite o cancelamento dentro do prazo de sete dias e receba 100% do valor pago.</p>
-          <p>Sem burocracia e sem necessidade de justificar sua decisão.</p>
+          <p><b>Contrate sem medo.</b> Se não for o que você esperava, solicite o cancelamento dentro do prazo de sete dias e receba 100% do valor pago.</p>
           <a href="/cancelamento-e-reembolso">Política de Cancelamento e Reembolso</a></div></div>
       </div></section>
 
-      <section className="secao alt" id="duvidas"><div className="wrap estreito"><h2>Perguntas frequentes</h2><Faq /></div></section>
+      <section className="secao alt" id="duvidas"><div className="wrap estreito"><h2>Perguntas frequentes</h2><Faq />
+        <div className="acoes centro" style={{ marginTop: 22 }}><Zap local="faq">Falar pelo WhatsApp</Zap></div></div></section>
 
-      <Final />
+      <section className="final" id="contratar"><div className="wrap"><h2>Seu negócio merece mais do que uma gestão improvisada.</h2>
+        <p>Tenha controle dos seus atendimentos, da sua equipe e dos seus resultados com o NO NEGÓCIO O.S.</p>
+        <div className="acoes centro"><Planos local="final">Escolher meu plano</Planos><Zap local="final">Falar com nossa equipe</Zap></div></div></section>
     </main>
     <footer className="rodape"><div className="wrap"><span className="rod-marca"><Image src="/logo-horizontal.png" alt="No Negócio — Gestão mais eficiente" width={180} height={38} /><span>© {new Date().getFullYear()} NO NEGÓCIO O.S. — Seu serviço organizado, seu negócio no controle.</span></span>
-      <span className="rod-links"><a href="/politica-de-privacidade">Política de Privacidade</a> <a href="/termos-de-uso">Termos de Uso</a> <a href="/cancelamento-e-reembolso">Cancelamento e Reembolso</a> <a href="/politica-de-cookies">Política de Cookies</a> <a href="/cancelar">Solicitar cancelamento</a> <a href={`https://wa.me/${SITE.whatsapp}`}>Atendimento</a> <a href="/privacidade">Privacidade e proteção de dados</a><PreferenciasCookies /> <a className="cadeado" href={SITE.crmUrl} aria-label="Acesso restrito" title="Acesso restrito" rel="nofollow">🔒</a></span>
+      <span className="rod-links"><a href="#inicio">Início</a> <a href="#planos">Planos</a> <a href={SITE.sistemaUrl}>Acessar o aplicativo</a> <a href={`https://wa.me/${SITE.whatsapp}`}>WhatsApp comercial</a> <a href="/politica-de-privacidade">Política de Privacidade</a> <a href="/termos-de-uso">Termos de Uso</a> <a href="/cancelamento-e-reembolso">Cancelamento e Reembolso</a> <a href="/politica-de-cookies">Política de Cookies</a> <a href="/cancelar">Solicitar cancelamento</a> <a href="/privacidade">Privacidade e proteção de dados</a><PreferenciasCookies /> <a className="cadeado" href={SITE.crmUrl} aria-label="Acesso restrito" title="Acesso restrito" rel="nofollow">🔒</a></span>
       <span className="rod-legal">Grupo No Negócio</span>
-</div></footer>
+    </div></footer>
     <WhatsFlutuante />
     <Cookies />
-    <Captacao />
     <Efeitos /><RolagemUi />
-  </LancamentoProvider>);
+  </>);
 }

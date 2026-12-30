@@ -7,11 +7,12 @@ import { Tracking } from '@/components/Tracking';
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
   other: { 'facebook-domain-verification': 'ozu6i2k7xen7em6iis84faajrkx6sb' }, // verificação do domínio na Meta (código público)
-  title: 'No Negócio O.S. | Gestão mais eficiente. Sistema de ordens de serviço para quem presta serviços',
-  description: 'Organize atendimentos, orçamentos, fotos, assinatura e recebimentos em um só lugar. Menos papel, menos cobranças esquecidas, mais controle do seu negócio.',
+  title: 'NO NEGÓCIO O.S. | Sistema de Gestão de Ordens de Serviço',
+  description: 'Organize suas ordens de serviço, controle sua equipe, gerencie orçamentos e acompanhe seu faturamento com o NO NEGÓCIO O.S.',
+  keywords: ['sistema de ordem de serviço', 'ordem de serviço digital', 'aplicativo de ordem de serviço', 'gestão de assistência técnica', 'gestão de técnicos', 'controle de atendimentos', 'sistema para prestadores de serviços', 'gestão de manutenção agrícola'],
   icons: { icon: [{ url: '/favicon.ico', sizes: 'any' }, { url: '/favicon-16.png', sizes: '16x16', type: 'image/png' }, { url: '/favicon-32.png', sizes: '32x32', type: 'image/png' }, { url: '/icon.png', sizes: '192x192', type: 'image/png' }, { url: '/icon-512.png', sizes: '512x512', type: 'image/png' }], apple: [{ url: '/apple-icon.png', sizes: '180x180', type: 'image/png' }] },
-  openGraph: { title: 'NO NEGÓCIO O.S.', description: 'Seu serviço organizado, seu negócio no controle.', type: 'website', locale: 'pt_BR', siteName: 'NO NEGÓCIO O.S.', url: SITE.url },
-  twitter: { card: 'summary_large_image', title: 'NO NEGÓCIO O.S.', description: 'Seu serviço organizado, seu negócio no controle.' },
+  openGraph: { title: 'NO NEGÓCIO O.S. | Sistema de Gestão de Ordens de Serviço', description: 'Organize suas ordens de serviço, controle sua equipe, gerencie orçamentos e acompanhe seu faturamento.', type: 'website', locale: 'pt_BR', siteName: 'NO NEGÓCIO O.S.', url: SITE.url },
+  twitter: { card: 'summary_large_image', title: 'NO NEGÓCIO O.S. | Sistema de Gestão de Ordens de Serviço', description: 'Organize suas ordens de serviço, controle sua equipe, gerencie orçamentos e acompanhe seu faturamento.' },
   robots: { index: true, follow: true },
 };
 export const viewport: Viewport = { themeColor: '#ffffff', width: 'device-width', initialScale: 1 };

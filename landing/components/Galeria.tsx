@@ -23,7 +23,7 @@ export function Galeria() {
   useEffect(() => { ativa.current?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); }, [a]);
   const ab = (i: number, el: HTMLElement) => { ant.current = el; setA(i); track('galeria_ampliar', { imagem: ITENS[i].k }); };
   const cur = a === null ? null : ITENS[a]; const ci = cur ? IMG[cur.k] : null;
-  return (<section className="secao alt" id="galeria"><div className="wrap"><div className="centro-t"><h2>Conheça o sistema por dentro</h2><p className="lead">Telas reais do NO NEGÓCIO O.S. Toque em uma imagem para ampliar.</p></div>
+  return (<section className="secao alt" id="galeria"><div className="wrap"><div className="centro-t"><h2>Conheça por dentro a ferramenta que vai transformar sua gestão.</h2><p className="lead">Telas reais do NO NEGÓCIO O.S.: dashboard, ordens de serviço, apontamentos, técnicos, orçamentos, financeiro e PDFs. Toque em uma imagem para ampliar.</p></div>
     <div className="gal">{ITENS.map((it, i) => { const m = IMG[it.k]; return (<button key={it.k} className={`gal-i${it.k.startsWith('m-') ? ' gal-m' : it.k.startsWith('pdf') ? ' gal-p' : ''}`} onClick={(e) => ab(i, e.currentTarget)} aria-label={`Ampliar: ${it.t}`}>
       <Image src={m.src} alt={it.t} width={m.w} height={m.h} sizes="(max-width: 760px) 92vw, (max-width: 1100px) 46vw, 340px" loading="lazy" /><span>{it.t}</span></button>); })}</div>
     {cur && ci && (<div className="lb" role="dialog" aria-modal="true" aria-label={cur.t} onClick={() => setA(null)}>

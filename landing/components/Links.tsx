@@ -16,8 +16,8 @@ export function BotaoContratar({ children, plano, local, variante = 'primario' }
   };
   return <a className={`btn btn-${variante}`} href={href} onClick={ir}>{children}</a>;
 }
-export function BotaoWhats({ children, local, className = 'btn btn-secundario' }: { children: ReactNode; local: string; className?: string }) {
-  const url = whatsappUrl(); if (!url) return null;
+export function BotaoWhats({ children, local, className = 'btn btn-secundario', msg }: { children: ReactNode; local: string; className?: string; msg?: string }) {
+  const url = whatsappUrl(msg); if (!url) return null;
   return <a className={className} href={url} target="_blank" rel="noopener noreferrer" onClick={() => track('clique_whatsapp', { local })}>{children}</a>;
 }
 export function Ancora({ to, children, className = 'btn btn-secundario' }: { to: string; children: ReactNode; className?: string }) {

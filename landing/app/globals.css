@@ -273,3 +273,18 @@ html{scroll-padding-top:68px;interpolate-size:allow-keywords}
 .menu-painel{animation:menu-abre .25s cubic-bezier(.2,.7,.2,1)}
 @keyframes menu-abre{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.topo,.btn,.menu-painel,.faq details::details-content,.comparar::details-content{transition:none;animation:none}.btn:hover,.btn:active{transform:none}html{scroll-padding-top:0}}
+
+/* ---- Página comercial permanente ---- */
+.prob{list-style:none;padding:0;margin:22px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.prob li{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--borda);border-radius:14px;padding:14px 16px}.prob svg{flex:none;color:var(--verde)}
+.passos{margin:18px 0 6px;padding-left:22px;display:grid;gap:8px;font-weight:600}.passos li::marker{color:var(--verde);font-weight:800}
+.func{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:22px}
+.func-i{background:var(--card);border:1px solid var(--borda);border-radius:16px;padding:18px}.func-i svg{color:var(--verde)}.func-i h3{margin:10px 0 6px;font-size:17px}.func-i p{margin:0;color:var(--mut);font-size:15px}
+.dem-bt{padding:26px 18px 0}
+.plano-bt{display:grid;gap:10px;margin-top:16px}.plano-bt .btn{width:100%}
+.duvida-plano{text-align:center;margin:8px 0 16px}.duvida-plano p{margin:0 0 12px}
+.topo-zap{font-size:14px;font-weight:600;text-decoration:none;color:var(--txt2)}
+.flutua{min-height:44px;padding:0 16px;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.22)}
+@media(max-width:760px){.flutua{left:auto;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));min-height:42px;padding:0 14px}}
+.final{background:#143D2C}.final h2,.final p{color:#fff}.final .btn-primario{background:#fff;color:#143D2C}.final .btn-secundario{color:#fff;border-color:rgba(255,255,255,.55)}
+.topo-in{max-width:1240px}.topo-nav{gap:16px;white-space:nowrap}.topo-in .btn,.topo-zap{white-space:nowrap}.marca span{white-space:nowrap}
