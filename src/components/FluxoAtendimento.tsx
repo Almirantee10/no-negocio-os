@@ -82,6 +82,7 @@ async function pegarLocal(): Promise<{ lat: number; lng: number } | null> {
 
 // Técnicos adicionais: cada um com o seu cronômetro na mesma O.S.; as horas encerradas de todos entram no resumo e na cobrança.
 function EquipeTempos({ os, tempos, nome, euId, valorHora, mut }: { os: Dados['os']; tempos: import('../lib/queries/os').TempoTec[]; nome: (id?: string | null) => string | null; euId?: string; valorHora: number | null; mut: ReturnType<typeof useOsMutations> }) {
+  const [pausandoTec, setPausandoTec] = useState(false); const [motivoTec, setMotivoTec] = useState('');
   const rodando = tempos.some((t) => !t.encerrado_em && !t.pausado_em); const agora = useAgora(rodando); const [erro, setErro] = useState<string | null>(null);
   const meu = tempos.find((t) => t.tecnico_id === euId && !t.encerrado_em); const sou = os.tecnico_id === euId; const aberta = os.status !== 'concluida' && os.status !== 'cancelada';
   if (!tempos.length && (sou || !aberta)) return null;
@@ -98,8 +99,12 @@ function EquipeTempos({ os, tempos, nome, euId, valorHora, mut }: { os: Dados['o
           </View>
           <Texto muted style={{ fontSize: 12 }}>{t.encerrado_em ? 'Encerrado' : t.pausado_em ? 'Pausado' : 'Em andamento'}{(t.valor_hora ?? valorHora) ? ` · R$ ${String(t.valor_hora ?? valorHora).replace('.', ',')}/h` : ''}</Texto>
           {eu && !t.encerrado_em ? <View style={{ flexDirection: 'row', gap: 8 }}>
-            {t.pausado_em ? <Botao titulo="Retomar" icone="play" onPress={() => void rodar(() => mut.tecRetomar.mutateAsync(os.id))} style={{ flex: 1 }} testID="tec-retomar" /> : <Botao titulo="Pausar" variante="secundario" onPress={() => void rodar(() => mut.tecPausar.mutateAsync(os.id))} style={{ flex: 1 }} testID="tec-pausar" />}
-            <Botao titulo="Encerrar" icone="stop" variante="secundario" onPress={() => void rodar(() => mut.tecEncerrar.mutateAsync(os.id))} style={{ flex: 1 }} testID="tec-encerrar" />
+            {t.pausado_em ? <Botao titulo="Retomar" icone="play" onPress={() => void rodar(() => mut.tecRetomar.mutateAsync(os.id))} style={{ flex: 1 }} testID="tec-retomar" /> : <Botao titulo="Pausar" variante="secundario" onPress={() => setPausandoTec(true)} style={{ flex: 1 }} testID="tec-pausar" />}
+            <Botao titulo="Finalizar atendimento" icone="stop" variante="secundario" onPress={() => void rodar(() => mut.tecEncerrar.mutateAsync(os.id))} style={{ flex: 1 }} testID="tec-encerrar" />
+          </View> : null}
+          {eu && pausandoTec && !t.pausado_em && !t.encerrado_em ? <View style={{ gap: 6 }}>
+            <Campo rotulo="Motivo da pausa" value={motivoTec} onChangeText={(v) => { setMotivoTec(v); setErro(null); }} placeholder="Ex.: almoço, aguardando peça…" testID="tec-motivo-pausa" />
+            <View style={{ flexDirection: 'row', gap: 8 }}><Botao titulo="Cancelar" variante="secundario" onPress={() => setPausandoTec(false)} style={{ flex: 1 }} /><Botao titulo="Confirmar pausa" onPress={() => { if (!motivoTec.trim()) { setErro('Informe o motivo da pausa.'); return; } void rodar(async () => { await mut.tecPausar.mutateAsync({ id: os.id, motivo: motivoTec.trim() }); setPausandoTec(false); setMotivoTec(''); }); }} style={{ flex: 2 }} testID="tec-confirmar-pausa" /></View>
           </View> : null}
         </View>); })}
       {!sou && !meu && aberta && os.modalidade === 'hora_corrida' ? <Botao titulo="Iniciar meu cronômetro nesta O.S." onPress={() => void rodar(() => mut.tecIniciar.mutateAsync(os.id))} carregando={mut.tecIniciar.isPending} testID="tec-iniciar" /> : null}

@@ -60,7 +60,7 @@ export function CartaoCronometro() {
       <RelogioCircular seg={total} estado={pausado ? 'pausado' : 'andamento'} tamanho={170} escuro />
       {vh ? <Texto style={{ color: MENU.texto, fontWeight: '700' }}>Valor acumulado: {formatBRL(valorMaoObra(total, Number(vh)))}</Texto> : null}
       <AcoesCronometro prefixo="card" pausado={pausado}
-        onPausar={(motivo) => agir(() => (o.fonte === 'tec' ? m.tecPausar.mutateAsync(o.id) : m.pausar.mutateAsync({ id: o.id, motivo })))}
+        onPausar={(motivo) => agir(() => (o.fonte === 'tec' ? m.tecPausar.mutateAsync({ id: o.id, motivo }) : m.pausar.mutateAsync({ id: o.id, motivo })))}
         onRetomar={() => agir(() => (o.fonte === 'tec' ? m.tecRetomar : m.retomar).mutateAsync(o.id))}
         onFinalizar={() => agir(() => (o.fonte === 'tec' ? m.tecEncerrar : m.encerrar).mutateAsync(o.id))} />
       <View style={{ flexDirection: 'row', width: '100%' }}><Btn id="card-abrir" t="Abrir O.S." forte onPress={() => router.push(`/os/${o.id}` as any)} /></View>
@@ -120,7 +120,7 @@ export function CronometroFlutuante() {
           {vh ? <Texto style={{ color: MENU.suave, fontSize: 12 }}>Valor da hora técnica: {formatBRL(Number(vh))}</Texto> : null}
           {acumulado != null ? <View style={{ alignItems: 'center' }}><Texto style={{ color: MENU.suave }}>Valor acumulado</Texto><Texto style={{ color: MENU.verde, fontWeight: '800', fontSize: 30 }} testID="cron-valor">{formatBRL(acumulado)}</Texto></View> : null}
           <AcoesCronometro prefixo="cron" pausado={pausado} onMotivando={setMotivando}
-            onPausar={(motivo) => agir(() => (o.fonte === 'tec' ? m.tecPausar.mutateAsync(o.id) : m.pausar.mutateAsync({ id: o.id, motivo })))}
+            onPausar={(motivo) => agir(() => (o.fonte === 'tec' ? m.tecPausar.mutateAsync({ id: o.id, motivo }) : m.pausar.mutateAsync({ id: o.id, motivo })))}
             onRetomar={() => agir(() => (o.fonte === 'tec' ? m.tecRetomar : m.retomar).mutateAsync(o.id))}
             onFinalizar={() => agir(() => (o.fonte === 'tec' ? m.tecEncerrar : m.encerrar).mutateAsync(o.id))} />
           {naPropriaOs ? null : <Btn id="cron-voltar" t="Abrir O.S." forte onPress={() => router.push(`/os/${o.id}` as any)} />}
