@@ -53,11 +53,14 @@ export type EntradaPend = {
   tipoNegocio?: string | null; usaHoras: boolean; usaKm: boolean; modoHoras?: string; iniciado: boolean; encerrado: boolean; pausado?: boolean;
   deslocamentos: { km_ini: number | null; km_fim: number | null }[]; diagnostico: string; servico: string;
   fotosObrigatorias: boolean; fotosAntes: number; fotosDepois: number; assinCliente: boolean; assinTecnico: boolean; exigeProntoRetirada?: boolean; prontoRetirada?: boolean;
+  /** Apontamentos de outros técnicos ainda não finalizados (em andamento ou pausados). */
+  apontamentosAbertos?: { nome: string; pausado: boolean }[];
 };
 // Só na finalização: lista objetiva do que falta, cada item leva ao tópico correspondente.
 export function pendenciasFinalizacao(e: EntradaPend): Pendencia[] {
   const p: Pendencia[] = [];
   if (e.usaHoras && e.modoHoras === 'automatico' && e.iniciado && !e.encerrado) p.push({ texto: 'Cronômetro ainda em andamento: encerre o apontamento', topico: 'horas' });
+  for (const a of e.apontamentosAbertos ?? []) p.push({ texto: `${a.nome}: atendimento ${a.pausado ? 'pausado' : 'em andamento'}. Regularize o apontamento antes de finalizar a O.S.`, topico: 'horas' });
   if (e.usaKm && e.deslocamentos.some((d) => d.km_ini != null && d.km_fim == null)) p.push({ texto: 'Quilometragem inicial registrada sem conclusão', topico: 'km_fim' });
   if (!e.diagnostico.trim()) p.push({ texto: 'Diagnóstico técnico não informado', topico: 'diagnostico' });
   if (!e.servico.trim()) p.push({ texto: 'Serviço realizado não informado', topico: 'diagnostico' });

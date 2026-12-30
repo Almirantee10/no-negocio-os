@@ -83,6 +83,16 @@ Deno.serve(async (req) => {
     if (mostraH || dlsOk) {
       doc.secao('Mão de obra e deslocamento', 80);
       if (mostraH) doc.campos([['Horas trabalhadas', hm(efetivas) + (mh === 'manual_total' ? ' (manual)' : '')], ['Pausas', o.pausa_total_seg ? hm(o.pausa_total_seg) : null], ['Valor por hora', mos.length === 1 ? brl(mos[0].valor_unit) : mos.length ? 'conforme apontamento' : null], ['Mão de obra', mos.length ? brl(mos.reduce((a: number, i: any) => a + r2(i.qtd * i.valor_unit), 0)) : null]], 4);
+      // Equipe técnica: quem realmente apontou horas (responsável + técnicos adicionais), sem expor valores internos.
+      const { data: tmp } = await user.from('os_tempos_tecnico').select('tecnico_id,trabalhado_seg').eq('os_id', o.id).not('encerrado_em', 'is', null);
+      if (mostraH && (tmp ?? []).length) {
+        const por = new Map<string, number>(); for (const x of tmp!) por.set(x.tecnico_id, (por.get(x.tecnico_id) ?? 0) + Number(x.trabalhado_seg ?? 0));
+        const { data: nms } = await admin.from('membros').select('user_id,nome').eq('empresa_id', o.empresa_id).in('user_id', [...por.keys()]);
+        const nomeDe = (id: string) => (nms ?? []).find((m: any) => m.user_id === id)?.nome ?? 'Técnico';
+        const linhas: [string, number][] = [[tecnicoNome ?? 'Técnico responsável', Number(efetivas)], ...[...por.entries()].filter(([id]) => id !== o.tecnico_id).map(([id, seg]) => [nomeDe(id), seg] as [string, number])];
+        const totalEq = linhas.reduce((a, [, sg]) => a + sg, 0);
+        doc.tabela([{ t: 'Equipe técnica que realizou o atendimento', w: 60 }, { t: 'Horas trabalhadas', w: 40, a: 'r' }], [...linhas.map(([n, sg]) => [n, hm(sg)]), ['Total da equipe', hm(totalEq)]]);
+      }
       if (dlsOk) {
         const tk = desl!.reduce((a: number, d: any) => a + Number(d.km_total), 0);
         doc.tabela([{ t: 'Veículo', w: 30 }, { t: 'KM inicial', w: 18, a: 'r' }, { t: 'KM final', w: 18, a: 'r' }, { t: 'Percorrido', w: 18, a: 'r' }],

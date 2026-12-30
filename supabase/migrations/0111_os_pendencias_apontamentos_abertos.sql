@@ -1,0 +1,2 @@
+-- Finalizar a O.S. exige que os apontamentos dos técnicos adicionais estejam finalizados (já aplicada no banco).
+-- Ver core.os_pendencias no banco: acrescenta "apontamento de <nome> (atendimento em andamento|pausado)".
