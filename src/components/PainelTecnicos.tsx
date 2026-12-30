@@ -29,9 +29,9 @@ const abertos = new Set<string>();
 
 const iniciais = (n: string) => n.trim().split(/\s+/).slice(0, 2).map((s) => s[0]?.toUpperCase() ?? '').join('') || '?';
 
-export function PainelTecnicos({ dados, op, ini, fim, unico }: { dados: LinhaDesempenho[]; op: OpPainel; ini: string; fim: string; unico: boolean }) {
-  const t = useTheme(); const { principais, extras } = indicadoresPainel(op); const todos = [...principais, ...extras];
-  const [, forcar] = useState(0); const [cmp, setCmp] = useState<keyof LinhaDesempenho>('finalizadas');
+export function PainelTecnicos({ dados, op, ini, fim }: { dados: LinhaDesempenho[]; op: OpPainel; ini: string; fim: string }) {
+  const t = useTheme(); const { principais, extras } = indicadoresPainel(op);
+  const [, forcar] = useState(0);
   const alterna = (id: string) => { if (abertos.has(id)) abertos.delete(id); else abertos.add(id); forcar((x) => x + 1); };
   const abrir = (l: LinhaDesempenho, i: Ind) => {
     if (i.id === 'responsavel') router.push(`/os?grupo=abertas&tec=${l.user_id}` as any);
@@ -50,39 +50,37 @@ export function PainelTecnicos({ dados, op, ini, fim, unico }: { dados: LinhaDes
   };
   return (
     <View testID="painel-tecnicos" style={{ gap: 10 }}>
-      <Text style={{ color: t.fg, fontWeight: '800', fontSize: 16 }}>Atendimentos por técnico</Text>
       <View style={{ gap: 10, flexDirection: 'row', flexWrap: 'wrap' }}>
         {dados.map((l) => <CartaoTecnico key={l.user_id} l={l} aberto={abertos.has(l.user_id)} alterna={() => alterna(l.user_id)} principais={principais} extras={extras} Tile={Tile} />)}
       </View>
-      {!unico && dados.length > 1 ? <>
-        <View testID="comparativo" style={{ backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border, padding: 12, gap: 10 }}>
-          <Text style={{ color: t.fg, fontWeight: '700' }}>Comparativo da equipe</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 8 }}>
-            {todos.map((i) => <Chip key={String(i.id)} testID={`cmp-${String(i.id)}`} rotulo={i.curto} ativo={cmp === i.id} onPress={() => setCmp(i.id)} />)}
-          </ScrollView>
-          {(() => { const ind = todos.find((x) => x.id === cmp) ?? todos[0]!; const max = Math.max(...dados.map((x) => Number(x[ind.id] ?? 0)), 0); return dados.map((x) => { const v = Number(x[ind.id] ?? 0); return (
-            <View key={x.user_id} style={{ gap: 3 }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}><Text style={{ color: t.fg, fontSize: 13, flexShrink: 1 }} numberOfLines={1}>{x.nome}{x.ativo ? '' : ' (desativado)'}</Text><Text style={{ color: t.fg, fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{ind.f(v)}</Text></View>
-              {v > 0 && max > 0 ? <View style={{ height: 8, borderRadius: 4, backgroundColor: soft }}><View style={{ height: 8, borderRadius: 4, backgroundColor: t.premium, width: `${Math.max(3, (v / max) * 100)}%` as any }} /></View> : null}
-            </View>); }); })()}
+    </View>);
+}
+
+
+/** Comparativo completo: os sete indicadores de todos os técnicos, com total da equipe quando aplicável. */
+export function TabelaTecnicos({ dados, op }: { dados: LinhaDesempenho[]; op: OpPainel }) {
+  const t = useTheme(); const { principais, extras } = indicadoresPainel(op); const todos = [...principais, ...extras];
+  const larg = (i: Ind) => (i.id === 'valor_total' || i.id === 'recebido' ? 118 : 84);
+  const soma = (i: Ind) => dados.reduce((a, x) => a + Number(x[i.id] ?? 0), 0);
+  return (
+    <View testID="tabela-tecnicos" style={{ gap: 8 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator>
+        <View>
+          <View style={{ flexDirection: 'row' }}>
+            <Text style={{ width: 110, color: t.muted, fontSize: 12, fontWeight: '700' }}>Técnico</Text>
+            {todos.map((i) => <Text key={String(i.id)} style={{ width: larg(i), color: t.muted, fontSize: 12, fontWeight: '700', textAlign: 'right' }}>{i.curto}</Text>)}
+          </View>
+          {dados.map((x) => (
+            <View key={x.user_id} style={{ flexDirection: 'row', paddingVertical: 6, borderTopWidth: 1, borderTopColor: t.border }}>
+              <Text style={{ width: 110, color: t.fg, fontSize: 13 }} numberOfLines={1}>{x.nome}</Text>
+              {todos.map((i) => <Text key={String(i.id)} style={{ width: larg(i), color: i.alerta && Number(x[i.id]) > 0 ? '#DC2626' : t.fg, fontSize: 13, textAlign: 'right', fontVariant: ['tabular-nums'] }}>{i.f(Number(x[i.id] ?? 0))}</Text>)}
+            </View>))}
+          {dados.length > 1 ? <View style={{ flexDirection: 'row', paddingVertical: 6, borderTopWidth: 2, borderTopColor: t.border }}>
+            <Text style={{ width: 110, color: t.fg, fontSize: 13, fontWeight: '800' }}>Equipe</Text>
+            {todos.map((i) => <Text key={String(i.id)} style={{ width: larg(i), color: t.fg, fontSize: 13, fontWeight: '800', textAlign: 'right', fontVariant: ['tabular-nums'] }}>{i.f(soma(i))}</Text>)}
+          </View> : null}
         </View>
-        <View testID="tabela-tecnicos" style={{ backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border, padding: 12, gap: 8 }}>
-          <Text style={{ color: t.fg, fontWeight: '700' }}>Tabela comparativa</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator>
-            <View>
-              <View style={{ flexDirection: 'row' }}>
-                <Text style={{ width: 110, color: t.muted, fontSize: 12, fontWeight: '700' }}>Técnico</Text>
-                {todos.map((i) => <Text key={String(i.id)} style={{ width: i.id === 'valor_total' || i.id === 'recebido' ? 110 : 84, color: t.muted, fontSize: 12, fontWeight: '700', textAlign: 'right' }}>{i.curto}</Text>)}
-              </View>
-              {dados.map((x) => (
-                <View key={x.user_id} style={{ flexDirection: 'row', paddingVertical: 6, borderTopWidth: 1, borderTopColor: t.border }}>
-                  <Text style={{ width: 110, color: t.fg, fontSize: 13 }} numberOfLines={1}>{x.nome}</Text>
-                  {todos.map((i) => <Text key={String(i.id)} style={{ width: i.id === 'valor_total' || i.id === 'recebido' ? 110 : 84, color: i.alerta && Number(x[i.id]) > 0 ? '#DC2626' : t.fg, fontSize: 13, textAlign: 'right', fontVariant: ['tabular-nums'] }}>{i.f(Number(x[i.id] ?? 0))}</Text>)}
-                </View>))}
-            </View>
-          </ScrollView>
-        </View>
-      </> : null}
+      </ScrollView>
     </View>);
 }
 

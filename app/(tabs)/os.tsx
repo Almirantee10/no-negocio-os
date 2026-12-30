@@ -56,7 +56,7 @@ import { formatBRL } from '../../src/lib/money';
 import { whatsappLink } from '../../src/lib/schemas/cliente';
 import { Linking } from 'react-native';
 export default function PainelOs() {
-  const t = useTheme(); const { session, empresa, pode } = useSessao() as any; const mostraCobranca = empresaUsaHoraCorrida(tiposDaEmpresa(empresa)); const [modo, setModo] = usePreferencia<Modo>('os_visao', 'kanban'); const { modo: modoApp } = useModoApp(); const params = useLocalSearchParams<{ grupo?: string; tec?: string }>(); const grupo = typeof params.grupo === 'string' ? params.grupo : null; const [f, setF] = useState<FiltrosKanban>(() => ({ ...FILTROS0, atrasadas: grupo === 'atrasadas' })); const meu = modoApp === 'meu';
+  const t = useTheme(); const { session, empresa, pode } = useSessao() as any; const mostraCobranca = empresaUsaHoraCorrida(tiposDaEmpresa(empresa)); const [modo, setModo] = usePreferencia<Modo>('os_visao', 'kanban'); const { modo: modoApp } = useModoApp(); const params = useLocalSearchParams<{ grupo?: string; tec?: string; st?: string }>(); const grupo = typeof params.grupo === 'string' ? params.grupo : null; const [f, setF] = useState<FiltrosKanban>(() => ({ ...FILTROS0, atrasadas: grupo === 'atrasadas' })); const meu = modoApp === 'meu';
   const q = useKanban(); const tc = useTiposECategorias();
   // Filtro "Não recebidas" (persistido: volta no mesmo filtro/subfiltro ao retornar dos detalhes)
   const podeFin = !!pode('financeiro.ver'); const nrq = useNaoRecebidas(); const [nrSel, setNrSel] = usePreferencia<string>('os_nr', 'off');
@@ -70,13 +70,14 @@ export default function PainelOs() {
   const [fa, setFa] = useState<FA>(FA0); const [painelFa, setPainelFa] = useState(false); const [rascFa, setRascFa] = useState<FA>(FA0); const eqp = useEquipe();
   const nFa = [fa.resp, fa.fin, fa.cliente.trim(), fa.equip.trim(), fa.pend].filter(Boolean).length;
   const itensBase = useMemo(() => filtrar(nrOn ? fonte : (q.data ?? []), { ...f, minhas: f.minhas || meu }, session?.user?.id, Date.now(), nomeEq), [nrOn, fonte, q.data, f, meu, session?.user?.id, nomeEq]);
-  const itens = useMemo(() => { const g = GRUPOS[grupo ?? '']; const b = g ? itensBase.filter((o) => g.ok(o.status)) : itensBase; return fa.resp ? b.filter((o: any) => o.tecnico_id === fa.resp) : b; }, [itensBase, grupo, fa.resp]);
-  const modoVis: Modo = grupo ? 'lista' : nrOn && (modo === 'kanban' || modo === 'calendario') ? 'cartoes' : modo; const [aba, setAba] = useState('todas'); const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine !== false));
+  const stFiltro = typeof params.st === 'string' ? params.st : null;
+  const itens = useMemo(() => { const g = GRUPOS[grupo ?? '']; const b0 = g ? itensBase.filter((o) => g.ok(o.status)) : itensBase; const b = stFiltro ? b0.filter((o) => o.status === stFiltro) : b0; return fa.resp ? b.filter((o: any) => o.tecnico_id === fa.resp) : b; }, [itensBase, grupo, fa.resp, stFiltro]);
+  const modoVis: Modo = grupo || stFiltro ? 'lista' : nrOn && (modo === 'kanban' || modo === 'calendario') ? 'cartoes' : modo; const [aba, setAba] = useState('todas'); const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine !== false));
   React.useEffect(() => { if (typeof window === 'undefined' || !window.addEventListener) return; const on = () => setOnline(true), off = () => setOnline(false); window.addEventListener('online', on); window.addEventListener('offline', off); return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); }; }, []);
   const prq = useProntasRetirada(); const prontasMap = prq.data ?? new Map<string, string>(); const temInterna = tiposDaEmpresa(empresa).includes('interna' as any);
   const okAba = (a: (typeof ABAS)[number], o: { id: string; status: string }) => (a.id === 'prontas' ? prontasMap.has(o.id) && o.status !== 'cancelada' : a.ok(o.status));
   const contagem = useMemo(() => { const m: Record<string, number> = {}; for (const a of ABAS) m[a.id] = (q.data ?? []).filter((o: any) => (!fa.resp || o.tecnico_id === fa.resp) && okAba(a, o)).length; return m; }, [q.data, prontasMap, fa.resp]);
-  const abaAtual = ABAS.find((a) => a.id === aba) ?? ABAS[0]!; const usaAbas = modoVis === 'cartoes' || (modoVis === 'lista' && !grupo);
+  const abaAtual = ABAS.find((a) => a.id === aba) ?? ABAS[0]!; const usaAbas = modoVis === 'cartoes' || (modoVis === 'lista' && !grupo && !stFiltro);
   React.useEffect(() => { if (typeof params.tec === 'string' && params.tec) { setFa((x) => ({ ...x, resp: params.tec as string })); setRascFa((x) => ({ ...x, resp: params.tec as string })); } }, [params.tec]);
   const tecnicosRapido = useMemo(() => { const l = (eqp.data ?? []).filter((m) => m.ativo && m.atende); const pri = (n: string) => (n || '').trim().split(/\s+/)[0] || n; const cont = new Map<string, number>(); for (const m of l) cont.set(pri(m.nome).toLowerCase(), (cont.get(pri(m.nome).toLowerCase()) ?? 0) + 1); return l.map((m) => ({ user_id: m.user_id, rotulo: (cont.get(pri(m.nome).toLowerCase()) ?? 0) > 1 ? m.nome : pri(m.nome) })); }, [eqp.data]);
   const [limite, setLimite] = useState(30); const [selecionando, setSelecionando] = useState(false); const [sel, setSel] = useState<Set<string>>(new Set());
@@ -153,6 +154,7 @@ export default function PainelOs() {
     <Tela>
       <Titulo>Ordens de serviço</Titulo>
       <PendentesEnvio />
+      {stFiltro ? <View style={{ flexDirection: 'row' }}><Chip testID="filtro-situacao" rotulo={`Situação: ${(ROTULO_STATUS as any)[stFiltro] ?? stFiltro} ✕`} ativo onPress={() => router.replace('/os')} /></View> : null}
       {grupo && GRUPOS[grupo] ? <View style={{ flexDirection: 'row' }}><Chip testID="filtro-grupo" rotulo={`Filtro: ${GRUPOS[grupo].rotulo} ✕`} ativo onPress={() => router.replace('/os')} /></View> : null}
       <View accessibilityRole="tablist" testID="os-modos" style={{ flexDirection: 'row', backgroundColor: t.claro ? '#E9ECEA' : '#20372A', borderRadius: 10, padding: 3 }}>
         {([['cartoes', 'Cartões'], ['lista', 'Lista'], ['kanban', 'Kanban'], ['calendario', 'Calendário']] as const).map(([id, r]) => { const on = modo === id; return (

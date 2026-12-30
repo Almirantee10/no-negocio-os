@@ -6,11 +6,11 @@ export type Dash = { os_abertas: number; os_atrasadas: number; os_concluidas: nu
   faturado?: number; recebido?: number; a_receber?: number; vencido?: number; despesas?: number; lucro_estimado?: number; ticket_medio?: number;
   por_mes?: { mes: string; faturado: number; recebido: number; despesas: number }[]; por_categoria?: { categoria: string; total: number }[] };
 
-export function useDashboard(ini: string, fim: string) {
+export function useDashboard(ini: string, fim: string, tecnico?: string | null) {
   const { empresa } = useSessao();
   return useQuery({
-    queryKey: ['dashboard', empresa?.id, ini, fim], enabled: !!empresa,
-    queryFn: async () => { const { data, error } = await supabase.rpc('dashboard', { p_empresa: empresa!.id, p_ini: ini, p_fim: fim }); if (error) throw error; return data as Dash; },
+    queryKey: ['dashboard', empresa?.id, ini, fim, tecnico ?? null], enabled: !!empresa,
+    queryFn: async () => { const { data, error } = await supabase.rpc('dashboard', { p_empresa: empresa!.id, p_ini: ini, p_fim: fim, p_tecnico: tecnico ?? null }); if (error) throw error; return data as Dash; },
   });
 }
 
@@ -42,14 +42,14 @@ export function useDesempenhoTecnicos(ini: string, fim: string, tecnico?: string
 }
 
 
-export type LinhaDetalhe = { os_id: string; numero: number; cliente: string | null; quando: string | null; valor: number | null; mao_obra: number | null; pecas_materiais: number | null; deslocamento: number | null };
+export type LinhaDetalhe = { os_id: string; numero: number; cliente: string | null; quando: string | null; valor: number | null; mao_obra: number | null; pecas_materiais: number | null; deslocamento: number | null; tecnico: string | null };
 /** Registros que compõem um indicador do painel de técnicos (mesmos critérios de desempenho_tecnicos). */
-export function useDesempenhoDetalhe(ini: string, fim: string, tecnico: string, indicador: string) {
+export function useDesempenhoDetalhe(ini: string, fim: string, tecnico: string | null, indicador: string) {
   const { empresa } = useSessao();
   return useQuery({
-    queryKey: ['desempenho-detalhe', empresa?.id, ini, fim, tecnico, indicador], enabled: !!empresa && !!tecnico && !!indicador,
+    queryKey: ['desempenho-detalhe', empresa?.id, ini, fim, tecnico, indicador], enabled: !!empresa && !!indicador,
     queryFn: async () => {
-      const { data, error } = await supabase.rpc('desempenho_detalhe', { p_empresa: empresa!.id, p_ini: ini, p_fim: fim, p_tecnico: tecnico, p_indicador: indicador });
+      const { data, error } = await supabase.rpc('desempenho_detalhe', { p_empresa: empresa!.id, p_ini: ini, p_fim: fim, p_tecnico: tecnico || null, p_indicador: indicador });
       if (error) throw new Error('Não foi possível carregar o detalhamento.');
       return (data ?? []) as LinhaDetalhe[];
     },
