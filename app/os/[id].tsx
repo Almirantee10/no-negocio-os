@@ -33,6 +33,7 @@ import { Botao, Cabecalho, Campo, Cartao, Carregando, Chip, Erro, Sucesso, Tela,
 const hoje = () => new Date().toISOString().slice(0, 10);
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
 
+const FINALIZANDO = new Set<string>(); // evita finalizar duas vezes por toque duplo
 export default function OsDetalhe() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, isLoading, error, refetch } = useOs(id); const m = useOsMutations(); const excluirOs = useExcluirOs(); const { empresa, pode } = useSessao();
@@ -92,6 +93,9 @@ export default function OsDetalhe() {
 
   const qc = useQueryClient();
   async function finalizar(ret?: { conferido: boolean }) {
+    if (FINALIZANDO.has(os.id)) return; FINALIZANDO.add(os.id); try { await finalizarOs(ret); } finally { FINALIZANDO.delete(os.id); }
+  }
+  async function finalizarOs(ret?: { conferido: boolean }) {
     const obrig = empresa?.campos_obrigatorios_conclusao ?? [];
     const falta = camposFaltantes({ ...os, ...{ diagnostico: campos.diagnostico, servico: campos.servico, relatorio: campos.relatorio, recomendacoes: campos.recomendacoes, garantia_dias: campos.garantia_dias } }, obrig);
     if (falta.length) return setErro(`Preencha antes de finalizar: ${falta.map((k) => ROTULO_CAMPO[k] ?? k).join(', ')}.`);
@@ -105,8 +109,15 @@ export default function OsDetalhe() {
       // Assistência interna: finalizar já confirma a retirada, com o nome, CPF e assinatura da etapa Assinaturas (nada é pedido de novo).
       if (ret && (os as any).tipo_negocio === 'interna') {
         const o: any = os; const nomeResp = String(o.assinatura_cliente_nome ?? '').trim();
-        const { error } = await supabase.from('os_retirada').update({ retirado_em: new Date().toISOString(), retirado_por_nome: nomeResp.length >= 2 ? nomeResp : 'Não informado', retirado_documento: o.assinatura_cliente_doc || null, estado_conferido: ret.conferido, assinatura_path: o.assinatura_cliente_path ?? null }).eq('os_id', os.id);
-        if (error) throw new Error(/pronto/i.test(error.message) ? 'Marque o equipamento como pronto para retirada antes de finalizar.' : 'A O.S. foi finalizada, mas a retirada não foi registrada. Use "Confirmar retirada" abaixo.');
+        // Idempotente: se a retirada já foi registrada (toque duplo, repetição de envio ou conexão instável), não é erro.
+        const jaRegistrada = async () => { const { data: r } = await supabase.from('os_retirada').select('retirado_em').eq('os_id', os.id).maybeSingle(); return !!(r as any)?.retirado_em; };
+        if (!(await jaRegistrada())) {
+          const { error } = await supabase.from('os_retirada').update({ retirado_em: new Date().toISOString(), retirado_por_nome: nomeResp.length >= 2 ? nomeResp : 'Não informado', retirado_documento: o.assinatura_cliente_doc || null, estado_conferido: ret.conferido, assinatura_path: o.assinatura_cliente_path ?? null }).eq('os_id', os.id);
+          if (error && !(await jaRegistrada())) {
+            const motivo = /pronto/i.test(error.message) ? 'Marque o equipamento como pronto para retirada antes de finalizar.' : /confer/i.test(error.message) ? 'Confirme que o cliente conferiu o aparelho.' : /LOS80/.test(error.message) ? 'Sua assinatura não está ativa.' : error.message;
+            throw new Error(`A O.S. foi finalizada, mas a retirada não foi registrada (${motivo}) Use "Confirmar retirada" abaixo.`);
+          }
+        }
         void qc.invalidateQueries({ queryKey: ['retirada', os.id] }); void qc.invalidateQueries({ queryKey: ['os'] });
       }
     }, ret ? 'Retirada confirmada e O.S. finalizada.' : 'O.S. finalizada e conta a receber gerada.');
