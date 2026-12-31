@@ -329,3 +329,7 @@ html{scroll-padding-top:68px;interpolate-size:allow-keywords}
   .teste-plano .teste-bt,.final .teste-bt,.cta-faixa .teste-bt{width:100%;max-width:440px}
   .final .teste-bt .btn,.cta-faixa .teste-bt .btn{width:100%}
 }
+/* Botões lado a lado/empilhados com o mesmo tamanho */
+.acoes .btn,.acoes .teste-bt .btn{min-height:52px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}
+@media(min-width:701px){.acoes .btn,.acoes .teste-bt .btn{min-width:240px}}
+@media(max-width:700px){.acoes{align-items:stretch}.acoes .btn,.acoes .teste-bt,.acoes .teste-bt .btn{width:100%}.acoes>a.btn,.acoes>span{flex:0 0 auto}}
