@@ -320,3 +320,12 @@ html{scroll-padding-top:68px;interpolate-size:allow-keywords}
 .vip-valor{margin:0 0 14px;font-weight:600;opacity:.85}
 @media(min-width:1000px){.planos{grid-template-columns:repeat(3,minmax(0,1fr));max-width:1060px}}
 @media(min-width:701px) and (max-width:999px){.planos{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;max-width:none}.plano{padding:16px}}
+/* Hero no celular: botão do teste e nota alinhados e com respiro */
+@media(max-width:700px){
+  .hero .acoes{flex-direction:column;align-items:stretch;gap:14px}
+  .hero .teste-bt{display:flex;width:100%;gap:10px}
+  .hero .teste-bt .btn{width:100%;text-align:center}
+  .hero .teste-nota{display:block;width:100%;text-align:center;font-size:14px;opacity:.85;line-height:1.4;padding:0 4px}
+  .teste-plano .teste-bt,.final .teste-bt,.cta-faixa .teste-bt{width:100%;max-width:440px}
+  .final .teste-bt .btn,.cta-faixa .teste-bt .btn{width:100%}
+}
