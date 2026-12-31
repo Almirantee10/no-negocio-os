@@ -39,8 +39,8 @@ export default function Entrar() {
       {erro ? <AuthMsg tipo="erro" texto={erro} /> : null}
       <AuthBotao titulo="Entrar" onPress={entrar} carregando={carregando} testID="entrar" seta />
       <AuthDivisor />
-      <Text style={{ color: t.muted, fontSize: 13, textAlign: 'center', marginBottom: 10 }}>Não tem uma conta?</Text>
-      <AuthBotao titulo="Criar minha conta" variante="secundario" onPress={() => router.push('/(auth)/cadastro')} testID="criar-conta" />
+      <Text style={{ color: t.muted, fontSize: 13, textAlign: 'center', marginBottom: 10 }}>Ainda não tem uma conta?</Text>
+      <AuthBotao titulo="Começar teste grátis" variante="secundario" onPress={() => router.push('/(auth)/cadastro')} testID="criar-conta" />
       <View style={{ marginTop: 16 }}>
         <Text accessibilityRole="link" onPress={() => setReenv(!reenv)} style={{ color: t.muted, fontSize: 13, textAlign: 'center' }} testID="ja-contratou">Já contratou? <Text style={{ color: t.primary, fontWeight: '500', textDecorationLine: 'underline' }}>Ative sua conta.</Text></Text>
         {reenv ? (<View style={{ marginTop: 12 }}>

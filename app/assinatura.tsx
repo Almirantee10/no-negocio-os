@@ -32,7 +32,7 @@ export default function Assinatura() {
     setErro(null); setOk(null); setOcupado(true);
     try { const m = await fn(); if (m) setOk(m); atualizar(); } catch (e: any) { setErro(e.message ?? 'Não foi possível concluir.'); } finally { setOcupado(false); }
   }
-  const assinar = () => executar(async () => { const dd = soDigitos(doc); if (!dd) throw new Error('Informe o CPF ou CNPJ para gerar a cobrança.'); if (!cpfValido(dd) && !cnpjValido(dd)) throw new Error('CPF ou CNPJ inválido. Confira os números.'); const r = await chamarAssinatura({ acao: 'criar', forma, doc: dd, cupom: cupom.trim() || undefined, plano: planoSel ?? est.data?.plano?.codigo ?? 'pro' }); if (r.url) { void Linking.openURL(r.url); return 'Cobrança gerada. Abrimos a página de pagamento; o acesso é liberado assim que o pagamento for confirmado.'; } return 'Cobrança gerada.'; });
+  const assinar = () => executar(async () => { const dd = soDigitos(doc); if (!dd) throw new Error('Informe o CPF ou CNPJ para gerar a cobrança.'); if (!cpfValido(dd) && !cnpjValido(dd)) throw new Error('CPF ou CNPJ inválido. Confira os números.'); const r = await chamarAssinatura({ acao: 'criar', forma, doc: dd, cupom: cupom.trim() || undefined, plano: est.data?.plano?.codigo === 'vip' ? undefined : (planoSel ?? est.data?.plano?.codigo ?? 'pro') }); if (r.url) { void Linking.openURL(r.url); return 'Cobrança gerada. Abrimos a página de pagamento; o acesso é liberado assim que o pagamento for confirmado.'; } return 'Cobrança gerada.'; });
   const aplicarCupom = () => { setErro(null); setOk(null); setPromoAplicada(null); setCupomMsg(null);
     if (!cupom.trim()) return setErro('Digite o cupom.');
     return executar(async () => {
@@ -72,8 +72,8 @@ export default function Assinatura() {
 
       {podeAssinar ? (
         <Cartao testID="assinar-card">
-          <Titulo>Escolha seu plano</Titulo>
-          <PlanosCards selecionado={planoSel ?? e.plano?.codigo ?? 'pro'} onSelecionar={setPlanoSel} atual={e.plano?.codigo} promo={promoAplicada ?? undefined} />
+          <Titulo>{e.plano?.codigo === 'vip' ? 'Plano VIP' : 'Escolha seu plano'}</Titulo>
+          {e.plano?.codigo === 'vip' ? <Texto muted>Condições comerciais combinadas com a nossa equipe. Para alterar, fale pelo WhatsApp.</Texto> : <PlanosCards selecionado={planoSel ?? e.plano?.codigo ?? 'pro'} onSelecionar={setPlanoSel} atual={e.plano?.codigo} promo={promoAplicada ?? undefined} />}
           <Texto muted>Plano selecionado</Texto>
           <Texto style={{ fontSize: 32, fontWeight: '800' }} testID="assinar-preco">{formatBRL(promoAplicada?.[planoSel ?? e.plano?.codigo ?? 'pro'] ?? precoSel)} <Texto muted>{promoAplicada ? '(1º mês)' : '/ mês'}</Texto></Texto>
           {promoAplicada ? <Texto muted>Depois: {formatBRL(precoSel)} por mês.</Texto> : null}
@@ -84,17 +84,17 @@ export default function Assinatura() {
           <Botao titulo="Aplicar cupom" variante="secundario" onPress={aplicarCupom} carregando={ocupado} testID="aplicar-cupom" />
           {cupomMsg ? <Sucesso mensagem={cupomMsg} /> : <Texto muted>Sem cupom, o valor é o preço normal do plano.</Texto>}
           {erro ? <Erro mensagem={erro} /> : null}{ok ? <Sucesso mensagem={ok} /> : null}
-          <Botao titulo={e.status === 'em_teste' ? 'Assinar agora' : 'Assinar agora'} onPress={assinar} carregando={ocupado} testID="assinar-agora" />
+          <Botao titulo={teste ? 'Contratar agora' : 'Assinar agora'} onPress={assinar} carregando={ocupado} testID="assinar-agora" />
           <Texto muted>Cartão com cobrança recorrente, Pix mensal ou boleto mensal. Os dados do cartão são digitados na página segura do Asaas — não passam por este sistema. O acesso é liberado somente após a confirmação do pagamento.</Texto>
         </Cartao>
       ) : null}
       {!podeAssinar && (erro || ok) ? <>{erro ? <Erro mensagem={erro} /> : null}{ok ? <Sucesso mensagem={ok} /> : null}</> : null}
       {!dono ? <Texto muted>Somente o proprietário da empresa contrata ou altera a assinatura.</Texto> : null}
 
-      {dono && contratada ? (
+      {dono && contratada && e.plano?.codigo !== 'vip' ? (
         <Cartao testID="trocar-plano">
           <Titulo>{e.plano?.codigo === 'master' ? 'Plano MASTER' : 'Precisa de mais capacidade?'}</Titulo>
-          <Texto muted>{e.plano?.codigo === 'master' ? 'Você pode voltar ao PRO se a equipe tiver até 2 usuários ativos.' : 'O MASTER tem até 4 usuários e 20 fotos por O.S., com as mesmas funcionalidades.'}</Texto>
+          <Texto muted>{e.plano?.codigo === 'master' ? 'Você pode voltar ao PRO se a equipe tiver até 4 usuários ativos.' : 'O MASTER tem até 11 usuários e 20 fotos por O.S., com as mesmas funcionalidades.'}</Texto>
           <PlanosCards atual={e.plano?.codigo} />
           <Botao titulo={e.plano?.codigo === 'master' ? 'Mudar para o PRO' : 'Contratar o MASTER'} variante="secundario" onPress={() => trocar(e.plano?.codigo === 'master' ? 'pro' : 'master')} carregando={ocupado} testID="trocar-plano-btn" />
         </Cartao>) : null}

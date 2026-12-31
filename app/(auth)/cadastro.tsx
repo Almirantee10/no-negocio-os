@@ -1,54 +1,70 @@
 import React, { useState } from 'react';
-import { MSG_SENHAS_DIFERENTES, DICA_SENHA, erroSenhaSupabase, validarSenha, validarSenhaCompleta } from '../../src/lib/senha';
-import { View } from 'react-native';
+import { Linking, Pressable, Text, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { MSG_SENHAS_DIFERENTES, DICA_SENHA, erroSenhaSupabase, validarSenhaCompleta } from '../../src/lib/senha';
 import { Captcha, useCaptcha } from '../../src/components/Captcha';
 import { erroCaptcha } from '../../src/lib/captcha';
-
-import { Logo } from '../../src/components/Logo';
-import { Link, useLocalSearchParams } from 'expo-router';
 import { segmentoInicial } from '../../src/lib/solucoes';
 import { rotuloTipo } from '../../src/lib/tiposNegocio';
 import { supabase } from '../../src/lib/supabase';
+import { useTheme } from '../../src/lib/useTheme';
+import { mascaraTelefone } from '../../src/lib/mascaras';
 import { MSG_CADASTRO_FECHADO, cadastroAberto } from '../../src/lib/lancamento';
-import { Botao, Campo, Erro, Sucesso, Texto, Tela, Titulo } from '../../src/components/ui';
+import { AuthBotao, AuthCampo, AuthLink, AuthMsg, AuthTela } from '../../src/components/AuthUi';
 
+// Cadastro do teste grátis (mesmo fluxo para o site e para o aplicativo). A empresa e o início dos 7 dias
+// são criados no servidor depois da ativação da conta, na configuração inicial da empresa.
 export default function Cadastro() {
+  const t = useTheme(); const router = useRouter();
   const { segmento } = useLocalSearchParams<{ segmento?: string }>(); const seg = segmentoInicial(segmento);
   const cap = useCaptcha();
-  const [email, setEmail] = useState(''); const [senha, setSenha] = useState(''); const [conf, setConf] = useState('');
+  const [nome, setNome] = useState(''); const [empresa, setEmpresa] = useState(''); const [email, setEmail] = useState(''); const [zap, setZap] = useState('');
+  const [senha, setSenha] = useState(''); const [conf, setConf] = useState(''); const [aceite, setAceite] = useState(false);
   const [erro, setErro] = useState<string | null>(null); const [ok, setOk] = useState(false); const [carregando, setCarregando] = useState(false);
   async function criar() {
-    setErro(null);
+    if (carregando) return; setErro(null);
     if (!cadastroAberto()) return setErro(MSG_CADASTRO_FECHADO);
+    if (nome.trim().length < 3) return setErro('Informe seu nome.');
+    if (empresa.trim().length < 2) return setErro('Informe o nome da sua empresa.');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setErro('Informe um e-mail válido.');
+    const wa = zap.replace(/\D/g, ''); if (wa.length < 10 || wa.length > 11) return setErro('Informe o WhatsApp com DDD.');
     const inv = await validarSenhaCompleta(senha); if (inv) return setErro(inv);
     if (senha !== conf) return setErro(MSG_SENHAS_DIFERENTES);
+    if (!aceite) return setErro('Para continuar, leia e aceite os Termos de Uso e a Política de Privacidade.');
     setCarregando(true);
-    const { data, error } = await supabase.auth.signUp({ email: email.trim(), password: senha, options: { ...(seg ? { data: { tipo_negocio_inicial: seg } } : {}), ...(cap.token ? { captchaToken: cap.token } : {}) } });
+    const dados = { nome: nome.trim(), empresa_nome: empresa.trim(), whatsapp: mascaraTelefone(wa), aceite_termos_em: new Date().toISOString(), ...(seg ? { tipo_negocio_inicial: seg } : {}) };
+    const { data, error } = await supabase.auth.signUp({ email: email.trim(), password: senha, options: { data: dados, ...(cap.token ? { captchaToken: cap.token } : {}) } });
     setCarregando(false);
     const semToken = cap.ativo && !cap.token; if (cap.ativo) cap.reiniciar();
     const ec = erroCaptcha(error, semToken); if (ec) return setErro(ec);
-    if (!error && data.user && (data.user.identities?.length ?? 1) === 0) return setErro('Este e-mail já está cadastrado. Entre na sua conta ou use "Esqueceu sua senha?" para recuperar o acesso.');
-    if (error && /already registered|already been registered|user_already_exists/i.test(error.message)) return setErro('Este e-mail já está cadastrado. Entre na sua conta ou use "Esqueceu sua senha?" para recuperar o acesso.');
+    const jaExiste = 'Este e-mail já está cadastrado. Entre na sua conta ou use "Esqueci minha senha" para recuperar o acesso.';
+    if (!error && data.user && (data.user.identities?.length ?? 1) === 0) return setErro(jaExiste);
+    if (error && /already registered|already been registered|user_already_exists/i.test(error.message)) return setErro(jaExiste);
     if (error && (error.code === 'weak_password' || /password/i.test(error.message))) return setErro(erroSenhaSupabase(error));
     if (error) return setErro(!cadastroAberto() || /database error|P0001|a partir de 15/i.test(error.message) ? MSG_CADASTRO_FECHADO : error.message);
-    if (!data.session) setOk(true); // confirmacao de e-mail ativa
+    if (!data.session) setOk(true); // confirmação de e-mail ativa: o teste começa quando a conta é ativada
   }
   return (
-    <Tela>
-      <View style={{ marginTop: 12, alignItems: 'center' }}><Logo variante="vertical" largura={200} /></View>
-      <Titulo>Criar conta</Titulo>
-      {cadastroAberto() ? <Texto muted>Crie sua conta para organizar seus atendimentos, orçamentos e recebimentos.</Texto> : <Texto testID="cadastro-fechado" style={{ fontWeight: '700' }}>{MSG_CADASTRO_FECHADO}</Texto>}
-      {seg ? <Texto testID="segmento-escolhido" style={{ fontWeight: '700' }}>Solução escolhida: {rotuloTipo(seg)}. Você poderá mudar na próxima etapa.</Texto> : null}
-      <Campo rotulo="E-mail" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" testID="email" />
-      <Texto muted>{DICA_SENHA}</Texto>
-      <Campo rotulo="Senha" value={senha} onChangeText={setSenha} secureTextEntry testID="senha" />
-      <Campo rotulo="Confirmar senha" value={conf} onChangeText={setConf} secureTextEntry erro={conf && senha !== conf ? MSG_SENHAS_DIFERENTES : undefined} testID="conf" />
-      {cap.ativo ? <Captcha {...cap.props} /> : null}
-      {erro ? <Erro mensagem={erro} /> : null}
-      {ok ? <Sucesso mensagem="Enviamos um link de confirmação para o seu e-mail. Confirme e depois entre." /> : null}
-      <Botao titulo="Criar conta" onPress={criar} carregando={carregando} desabilitado={!cadastroAberto()} />
-      <Link href="/(auth)/entrar"><Texto>Já tenho conta. <Texto style={{ fontWeight: '700' }}>Entrar</Texto></Texto></Link>
-    </Tela>
+    <AuthTela titulo="Começar teste grátis" descricao="7 dias grátis. Sem cartão de crédito. Sem compromisso.">
+      {seg ? <Text testID="segmento-escolhido" style={{ color: t.fg, fontWeight: '700', marginBottom: 12 }}>Solução escolhida: {rotuloTipo(seg)}. Você poderá mudar na próxima etapa.</Text> : null}
+      <AuthCampo rotulo="Seu nome" value={nome} onChangeText={setNome} autoComplete="name" testID="nome" />
+      <AuthCampo rotulo="Nome da empresa" value={empresa} onChangeText={setEmpresa} autoComplete="organization" testID="empresa" />
+      <AuthCampo rotulo="E-mail" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email" testID="email" />
+      <AuthCampo rotulo="WhatsApp" value={zap} onChangeText={(v) => setZap(mascaraTelefone(v))} keyboardType="phone-pad" autoComplete="tel" placeholder="(00) 00000-0000" testID="whatsapp" />
+      <Text style={{ color: t.muted, fontSize: 12, marginBottom: 8 }}>{DICA_SENHA}</Text>
+      <AuthCampo rotulo="Senha" senha value={senha} onChangeText={setSenha} autoCapitalize="none" autoComplete="new-password" testID="senha" />
+      <AuthCampo rotulo="Confirmar senha" senha value={conf} onChangeText={setConf} autoCapitalize="none" autoComplete="new-password" testID="conf" />
+      {conf && senha !== conf ? <AuthMsg tipo="erro" texto={MSG_SENHAS_DIFERENTES} /> : null}
+      <Pressable onPress={() => setAceite(!aceite)} accessibilityRole="checkbox" accessibilityState={{ checked: aceite }} testID="cad-aceite" style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', marginBottom: 14, minHeight: 44 }}>
+        <View style={{ width: 22, height: 22, borderRadius: 5, borderWidth: 2, borderColor: aceite ? t.primary : t.border, backgroundColor: aceite ? t.primary : 'transparent', alignItems: 'center', justifyContent: 'center', marginTop: 1 }}>{aceite ? <Text style={{ color: '#fff', fontWeight: '900', fontSize: 14 }}>✓</Text> : null}</View>
+        <Text style={{ color: t.fg, fontSize: 13, lineHeight: 19, flex: 1 }}>Li e aceito os <Text style={{ color: t.primary, fontWeight: '700', textDecorationLine: 'underline' }} onPress={() => void Linking.openURL('https://nonegocioos.com.br/termos-de-uso')}>Termos de Uso</Text> e declaro estar ciente da <Text style={{ color: t.primary, fontWeight: '700', textDecorationLine: 'underline' }} onPress={() => void Linking.openURL('https://nonegocioos.com.br/politica-de-privacidade')}>Política de Privacidade</Text>.</Text>
+      </Pressable>
+      {cap.ativo ? <Captcha {...cap.props} tema={t.claro ? 'light' : 'dark'} /> : null}
+      {erro ? <AuthMsg tipo="erro" texto={erro} /> : null}
+      {ok ? <AuthMsg tipo="ok" texto="Enviamos um link de confirmação para o seu e-mail. Confirme para ativar sua conta: seus 7 dias grátis começam depois da ativação." /> : null}
+      <AuthBotao titulo="Começar teste grátis" onPress={criar} carregando={carregando} testID="criar" />
+      <Text style={{ color: t.muted, fontSize: 12, textAlign: 'center', marginTop: 10 }}>Sem cobrança automática ao fim do teste. Depois dos 7 dias, a conta fica somente para consulta até você escolher um plano.</Text>
+      <View style={{ marginTop: 14 }}><AuthLink href="/(auth)/entrar" align="center">Já tenho conta · Entrar</AuthLink></View>
+    </AuthTela>
   );
 }
