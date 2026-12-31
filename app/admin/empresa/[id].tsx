@@ -9,7 +9,7 @@ import { PainelIntegracao } from '../../../src/components/admin/PainelIntegracao
 import { BotaoMini, Caixa, Estado, Janela, Opcoes, Pagina, Painel, Par, Retorno, Selo, GradeAuto, fData, fDataHora } from '../../../src/components/admin/ui';
 
 type Acao = 'liberar' | 'cortesia' | 'prorrogar' | 'dias_extras' | 'bloquear' | 'reativar' | 'cancelar' | 'encerrar_teste' | 'vip' | 'desconto' | 'editar' | 'contato' | 'observacao' | 'comercial';
-const TITULO: Record<Acao, string> = { liberar: 'Liberar acesso', cortesia: 'Conceder cortesia', prorrogar: 'Prorrogar teste', dias_extras: 'Conceder dias adicionais', bloquear: 'Suspender acesso', reativar: 'Reativar assinatura', cancelar: 'Cancelar assinatura', encerrar_teste: 'Encerrar teste grátis', vip: 'Configurar Plano VIP', desconto: 'Aplicar desconto', editar: 'Editar dados cadastrais', contato: 'Registrar contato comercial', observacao: 'Nova observação interna', comercial: 'Acompanhamento comercial' };
+const TITULO: Record<Acao, string> = { liberar: 'Liberar acesso', cortesia: 'Conceder cortesia', prorrogar: 'Estender teste', dias_extras: 'Conceder dias adicionais', bloquear: 'Suspender acesso', reativar: 'Reativar assinatura', cancelar: 'Cancelar assinatura', encerrar_teste: 'Encerrar teste grátis', vip: 'Configurar Plano VIP', desconto: 'Aplicar desconto', editar: 'Editar dados cadastrais', contato: 'Registrar contato comercial', observacao: 'Nova observação interna', comercial: 'Acompanhamento comercial' };
 
 export default function Ficha() {
   const t = useTheme(); const { id } = useLocalSearchParams<{ id: string }>(); const q = useAdminLinhas(); const perm = useAdminPerm(); const p = perm.data;
@@ -39,7 +39,7 @@ export default function Ficha() {
           {ver('acesso.gerenciar') ? <>
             <BotaoMini titulo="Liberar acesso" icone="lock-open-outline" onPress={() => setAcao('liberar')} testID="a-liberar" />
             <BotaoMini titulo="Cortesia" icone="gift-outline" onPress={() => setAcao('cortesia')} testID="a-cortesia" />
-            <BotaoMini titulo="Prorrogar teste" icone="timer-outline" onPress={() => setAcao('prorrogar')} testID="a-prorrogar" />
+            {!l.contratada_em && ['em_teste', 'teste_expirado', 'aguardando_pagamento'].includes(l.status) ? <BotaoMini titulo="Estender teste" icone="timer-outline" onPress={() => setAcao('prorrogar')} testID="a-prorrogar" /> : null}
             <BotaoMini titulo="Dias adicionais" icone="add-circle-outline" onPress={() => setAcao('dias_extras')} testID="a-dias" />
             <BotaoMini titulo="Reativar" icone="refresh-outline" onPress={() => setAcao('reativar')} testID="a-reativar" />
             <BotaoMini titulo="Suspender" icone="pause-circle-outline" perigo onPress={() => setAcao('bloquear')} testID="a-bloquear" />
@@ -97,7 +97,7 @@ function FormAcao({ acao, l, onFechar, onOk }: { acao: Acao; l: Linha; onFechar:
   const [c, setC] = useState({ nome: l.nome, proprietario: l.proprietario ?? '', nome_fantasia: l.nome_fantasia ?? '', razao_social: l.razao_social ?? '', doc: l.doc ?? '', telefone: l.telefone ?? '', whatsapp: l.whatsapp ?? '', cidade: l.cidade ?? '', uf: l.uf ?? '', origem: l.origem ?? '' });
   const [conf, setConf] = useState(''); const sensivel = acao === 'bloquear' || acao === 'cancelar' || acao === 'encerrar_teste';
   const vipRpc = useAdminAcao('admin_vip_configurar'); const [vip, setVip] = useState({ valor: '', usuarios: '', fotos: '', vencimento: '', condicoes: '' }); const [vipSt, setVipSt] = useState<string>('');
-  const periodoOk = acao === 'liberar' || acao === 'cortesia'; const usaDias = acao === 'prorrogar' || acao === 'dias_extras';
+  const periodoOk = acao === 'liberar' || acao === 'cortesia'; const usaDias = acao === 'prorrogar' || acao === 'dias_extras'; const [diasTxt, setDiasTxt] = useState('7');
   const enviar = async () => {
     setErro('');
     if (sensivel && conf.trim().toUpperCase() !== 'CONFIRMAR') return setErro('Ação sensível: digite CONFIRMAR para prosseguir.');
@@ -106,8 +106,9 @@ function FormAcao({ acao, l, onFechar, onOk }: { acao: Acao; l: Linha; onFechar:
         await vipRpc.mutateAsync({ p_empresa: l.id, p: { valor: vip.valor.replace(',', '.'), usuarios: vip.usuarios, fotos: vip.fotos, vencimento: vip.vencimento ? `${vip.vencimento}T23:59:59-03:00` : null, status: vipSt || null, condicoes: vip.condicoes } });
         onOk('Plano VIP configurado.');
       } else if (['liberar', 'cortesia', 'prorrogar', 'dias_extras', 'bloquear', 'reativar', 'cancelar', 'encerrar_teste'].includes(acao)) {
+        if (acao === 'prorrogar' && !(Number.isInteger(Number(diasTxt)) && Number(diasTxt) >= 1 && Number(diasTxt) <= 365)) throw new Error('Informe de 1 a 365 dias.');
         const ate = periodoOk ? (data ? dataParaFim(data) : validadeEm(dias)) : null; if (periodoOk && data && !ate) throw new Error('Data inválida. Use AAAA-MM-DD.');
-        await acessoRpc.mutateAsync({ p_empresa: l.id, p_tipo: acao, p_motivo: motivo, p_valido_ate: ate, p_dias: usaDias ? dias : null });
+        await acessoRpc.mutateAsync({ p_empresa: l.id, p_tipo: acao, p_motivo: motivo, p_valido_ate: ate, p_dias: acao === 'prorrogar' ? Number(diasTxt) : usaDias ? dias : null });
         if (acao === 'cancelar') { try { await funcaoAdmin({ acao: 'cancelar_asaas', empresa_id: l.id }); } catch { /* sem cobrança recorrente a cancelar */ } }
         onOk(`${TITULO[acao]}: concluído.`);
       } else if (acao === 'desconto') { await desc.mutateAsync({ p_empresa: l.id, p_pct: Number(pct.replace(',', '.')), p_motivo: motivo }); onOk('Desconto aplicado.'); }
@@ -124,7 +125,10 @@ function FormAcao({ acao, l, onFechar, onOk }: { acao: Acao; l: Linha; onFechar:
       {periodoOk ? <><Text style={{ color: t.muted, fontSize: 13 }}>Validade</Text>
         <Opcoes opcoes={PERIODOS_RAPIDOS.map((p) => ({ id: String(p.dias), rotulo: p.rotulo }))} valor={data ? null : String(dias)} onChange={(v) => { setData(''); setDias(v === 'null' ? null : Number(v)); }} />
         <Caixa rotulo="Ou escolha a data final (AAAA-MM-DD)" valor={data} onChange={setData} placeholder="2027-01-31" testID="f-data" /></> : null}
-      {usaDias ? <><Text style={{ color: t.muted, fontSize: 13 }}>Quantidade de dias</Text><Opcoes opcoes={PERIODOS_RAPIDOS.filter((p) => p.dias != null).map((p) => ({ id: String(p.dias), rotulo: p.rotulo }))} valor={String(dias)} onChange={(v) => setDias(Number(v))} /></> : null}
+      {acao === 'prorrogar' ? <><Text style={{ color: t.muted, fontSize: 13 }}>Teste atual termina em: {l.trial_fim ? new Date(l.trial_fim).toLocaleDateString('pt-BR') : 'não definido'}. Os dias são somados a partir da data mais distante entre o fim atual e hoje.</Text>
+        <Caixa rotulo="Estender por quantos dias? (1 a 365)" valor={diasTxt} onChange={(v) => setDiasTxt(v.replace(/\D/g, ''))} teclado="numeric" testID="f-dias-teste" />
+        {Number(diasTxt) >= 1 ? <Text style={{ color: t.fg, fontWeight: '700' }}>Novo fim do teste: {new Date(Math.max(l.trial_fim ? new Date(l.trial_fim).getTime() : 0, Date.now()) + Number(diasTxt) * 86400000).toLocaleDateString('pt-BR')}</Text> : null}</> : null}
+      {usaDias && acao !== 'prorrogar' ? <><Text style={{ color: t.muted, fontSize: 13 }}>Quantidade de dias</Text><Opcoes opcoes={PERIODOS_RAPIDOS.filter((p) => p.dias != null).map((p) => ({ id: String(p.dias), rotulo: p.rotulo }))} valor={String(dias)} onChange={(v) => setDias(Number(v))} /></> : null}
       {acao === 'desconto' ? <Caixa rotulo="Desconto (%)" valor={pct} onChange={setPct} teclado="decimal-pad" testID="f-pct" /> : null}
       {acao === 'encerrar_teste' ? <Text style={{ color: t.muted }}>O teste termina agora: a conta fica somente para consulta, os cronômetros abertos são encerrados com o tempo já registrado e nada é excluído.</Text> : null}
       {acao === 'vip' ? <><Text style={{ color: t.muted }}>Condições internas deste cliente. Não aparecem na página pública. Nada é ilimitado: informe os limites.</Text>
