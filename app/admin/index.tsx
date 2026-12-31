@@ -30,9 +30,11 @@ export default function VisaoGeral() {
           <Kpi testID="kpi-total" rotulo="Empresas cadastradas" valor={String(k.total)} onPress={ir('/admin/empresas')} />
           <Kpi testID="kpi-novos-hoje" rotulo="Novos hoje" valor={String(k.hoje)} sub={`${k.semana} na semana · ${k.mes} no mês`} onPress={ir('/admin/empresas?preset=novos')} />
           <Kpi testID="kpi-teste" rotulo="Em teste gratuito" valor={String(k.em_teste)} onPress={ir('/admin/testes?preset=em_teste')} />
+          <Kpi testID="kpi-teste-iniciados" rotulo="Testes iniciados hoje" valor={String(k.teste_iniciados_hoje)} sub={`${k.teste_iniciados_periodo} nos últimos 30 dias`} onPress={ir('/admin/testes?preset=novos')} />
+          <Kpi testID="kpi-assin-planos" rotulo="Assinantes PRO / MASTER / VIP" valor={`${k.assin_pro} / ${k.assin_master} / ${k.assin_vip}`} tom="ok" onPress={ir('/admin/assinaturas?preset=ativos')} />
           <Kpi testID="kpi-teste-hoje" rotulo="Testes vencendo hoje" valor={String(k.teste_hoje)} tom={k.teste_hoje ? 'aviso' : 'neutro'} onPress={ir('/admin/testes?preset=teste_hoje')} />
           <Kpi testID="kpi-teste-3d" rotulo="Vencendo em até 3 dias" valor={String(k.teste_3d)} tom={k.teste_3d ? 'aviso' : 'neutro'} onPress={ir('/admin/testes?preset=teste_3d')} />
-          <Kpi testID="kpi-expirados" rotulo="Testes expirados" valor={String(k.expirados)} onPress={ir('/admin/testes?preset=expirados')} />
+          <Kpi testID="kpi-expirados" rotulo="Testes encerrados" valor={String(k.expirados)} onPress={ir('/admin/testes?preset=expirados')} />
           <Kpi testID="kpi-ativos" rotulo="Assinantes ativos" valor={String(k.ativos)} tom="ok" onPress={ir('/admin/assinaturas?preset=ativos')} />
           <Kpi testID="kpi-vencendo" rotulo="Assinaturas vencendo (7 dias)" valor={String(k.vencendo)} onPress={ir('/admin/assinaturas?preset=vence_7')} />
           <Kpi testID="kpi-inadimplentes" rotulo="Inadimplentes" valor={String(k.inadimplentes)} tom={k.inadimplentes ? 'erro' : 'neutro'} onPress={ir('/admin/assinaturas?preset=vencidas')} />

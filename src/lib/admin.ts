@@ -90,6 +90,8 @@ export function kpisComerciais(rows: Linha[], agora = new Date()) {
   const vivas = rows.filter((l) => ['ativa', 'vencida', 'cancelada'].includes(l.status)).length;
   return {
     total: rows.length, hoje: rows.filter((l) => diasCalendario(l.criado_em, agora) === 0).length, semana: rows.filter((l) => (diasDesde(l.criado_em, agora) ?? 99) < 7).length, mes: rows.filter((l) => mesmoMes(l.criado_em)).length,
+    teste_iniciados_hoje: rows.filter((l) => l.trial_inicio && diasCalendario(l.trial_inicio, agora) === 0).length, teste_iniciados_periodo: rows.filter((l) => l.trial_inicio && (diasDesde(l.trial_inicio, agora) ?? 99) < 30).length,
+    assin_pro: rows.filter((l) => l.status === 'ativa' && /^pro$/i.test(l.plano ?? '')).length, assin_master: rows.filter((l) => l.status === 'ativa' && /^master$/i.test(l.plano ?? '')).length, assin_vip: rows.filter((l) => l.status === 'ativa' && /vip/i.test(l.plano ?? '')).length,
     em_teste: n('em_teste'), teste_hoje: n('teste_hoje'), teste_3d: n('teste_3d'), expirados: n('expirados'), ativos: n('ativos'), vencendo: n('vence_7'), inadimplentes: n('vencidas'), cancelados: n('canceladas'), cortesias: n('cortesias'),
     conversao_pct: base.length ? Math.round((1000 * conv) / base.length) / 10 : 0, cancelamento_pct: vivas ? Math.round((1000 * canc) / vivas) / 10 : 0,
   };
