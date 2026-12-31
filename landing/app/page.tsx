@@ -8,8 +8,8 @@ import { Galeria } from '@/components/Galeria';
 import { Efeitos, RolagemUi } from '@/components/Efeitos';
 import { Topo } from '@/components/Topo';
 import { Cookies, PreferenciasCookies } from '@/components/Cookies';
-import { PlanoCartao, CompararPlanos } from '@/components/Planos';
-import { BotaoSistema, Planos, Zap, WhatsFlutuante } from '@/components/Comercial';
+import { PlanoCartao, CompararPlanos, VipCartao } from '@/components/Planos';
+import { BotaoSistema, BotaoTeste, Planos, Zap, WhatsFlutuante } from '@/components/Comercial';
 import { Notepad, ClockCountdown, MapPinLine, Wrench, Users, ChatCircleDots, CurrencyCircleDollar, ChartLineUp, AddressBook, FileText, PenNib, Receipt, Gauge, ListChecks, IdentificationCard } from '@phosphor-icons/react/dist/ssr';
 
 const PROBLEMAS = [
@@ -44,8 +44,8 @@ export default function Home() {
     <main>
       <section className="hero" id="inicio"><div className="wrap hero-g"><div className="hero-t">
         <h1>Pare de perder dinheiro por falta de gestão.</h1>
-        <p className="sub">Organize suas ordens de serviço, controle sua equipe, acompanhe seu faturamento e tenha toda a gestão dos seus atendimentos em um só lugar.</p>
-        <div className="acoes"><Planos local="hero">Conhecer os planos</Planos><Zap local="hero">Falar pelo WhatsApp</Zap></div>
+        <p className="sub">Organize suas ordens de serviço, controle sua equipe e acompanhe seu faturamento em um só lugar.</p>
+        <div className="acoes"><BotaoTeste local="hero" nota /><a className="btn btn-secundario" href="#planos">Conhecer os planos</a></div>
         <p className="mini">Gestão completa de ordens de serviço para empresas e profissionais que querem trabalhar de forma mais organizada, profissional e eficiente.</p>
       </div><HeroVisual /></div></section>
 
@@ -67,10 +67,12 @@ export default function Home() {
       <section className="secao alt" id="funcionalidades"><div className="wrap"><h2>Tudo o que o seu atendimento precisa</h2>
         <div className="func">{FUNCOES.map(([Ico, t, d]) => <div className="func-i" key={t}><Ico size={28} weight="duotone" aria-hidden /><h3>{t}</h3><p>{d}</p></div>)}</div></div></section>
 
+      <div className="wrap acoes centro cta-faixa"><BotaoTeste local="funcionalidades" nota /></div>
+
       <div id="demonstracao">
         {SITE.videoUrl ? <Video /> : null}
         <Galeria />
-        <div className="wrap acoes centro dem-bt"><Planos local="demonstracao">Escolher meu plano</Planos><Zap local="demonstracao">Quero tirar minhas dúvidas</Zap></div>
+        <div className="wrap acoes centro dem-bt"><BotaoTeste local="demonstracao" nota /><Zap local="demonstracao">Quero tirar minhas dúvidas</Zap></div>
       </div>
 
       <Segmentos />
@@ -82,10 +84,12 @@ export default function Home() {
         <p className="lead centro">Uma gestão completa, com o plano adequado ao tamanho da sua equipe.</p>
         <div className="planos">{PLANOS.map((p) => <PlanoCartao key={p.id} id={p.id} nome={p.nome} preco={brl(p.normal)} itens={itensPlano(p)} destaque={p.id === 'master'}>
           <div className="plano-bt"><BotaoSistema local={`plano_${p.id}`} variante="primario" plano={p.id} caminho={`/contratar?plano=${p.id}`}>Contratar plano {p.nome}</BotaoSistema>
-            <Zap local={`plano_${p.id}_duvida`} msg={SITE.whatsappPlano[p.id]}>Tirar dúvidas sobre o {p.nome}</Zap></div></PlanoCartao>)}</div>
+            <Zap local={`plano_${p.id}_duvida`} msg={SITE.whatsappPlano[p.id]}>Tirar dúvidas sobre o {p.nome}</Zap></div></PlanoCartao>)}
+          <VipCartao><div className="plano-bt"><Zap local="plano_vip" variante="primario" msg={SITE.whatsappVip}>Falar com nossa equipe</Zap></div></VipCartao></div>
+        <div className="teste-plano"><p>Quer conhecer a ferramenta antes de contratar? Experimente gratuitamente por 7 dias.</p><BotaoTeste local="planos" variante="secundario" nota /></div>
         <CompararPlanos planos={PLANOS.map((p) => ({ id: p.id, nome: p.nome, preco: brl(p.normal), usuarios: p.usuarios, fotos: p.fotos }))} />
         <div className="duvida-plano"><p><strong>Está em dúvida sobre qual plano escolher?</strong> Nossa equipe pode ajudar você.</p><Zap local="planos">Falar com nossa equipe</Zap></div>
-        <p className="mini centro">O acesso é liberado após a confirmação do pagamento. Cancelamento conforme as condições apresentadas na contratação.</p>
+        <p className="mini centro">Ao contratar, o acesso é liberado após a confirmação do pagamento. Cancelamento conforme as condições apresentadas na contratação.</p>
         <div className="garantia-card" id="garantia"><span className="garantia-ico" aria-hidden="true">🛡️</span><div>
           <strong className="garantia-tit">7 DIAS DE GARANTIA</strong>
           <p><b>Contrate sem medo.</b> Se não for o que você esperava, solicite o cancelamento dentro do prazo de sete dias e receba 100% do valor pago.</p>
@@ -97,7 +101,7 @@ export default function Home() {
 
       <section className="final" id="contratar"><div className="wrap"><h2>Seu negócio merece mais do que uma gestão improvisada.</h2>
         <p>Tenha controle dos seus atendimentos, da sua equipe e dos seus resultados com o NO NEGÓCIO O.S.</p>
-        <div className="acoes centro"><Planos local="final">Escolher meu plano</Planos><Zap local="final">Falar com nossa equipe</Zap></div></div></section>
+        <div className="acoes centro"><BotaoTeste local="final" nota /><Zap local="final">Falar com nossa equipe</Zap></div></div></section>
     </main>
     <footer className="rodape"><div className="wrap"><span className="rod-marca"><Image src="/logo-horizontal.png" alt="No Negócio — Gestão mais eficiente" width={180} height={38} /><span>© {new Date().getFullYear()} NO NEGÓCIO O.S. — Seu serviço organizado, seu negócio no controle.</span></span>
       <span className="rod-links"><a href="#inicio">Início</a> <a href="#planos">Planos</a> <a href={SITE.sistemaUrl}>Acessar o aplicativo</a> <a href={`https://wa.me/${SITE.whatsapp}`}>WhatsApp comercial</a> <a href="/politica-de-privacidade">Política de Privacidade</a> <a href="/termos-de-uso">Termos de Uso</a> <a href="/cancelamento-e-reembolso">Cancelamento e Reembolso</a> <a href="/politica-de-cookies">Política de Cookies</a> <a href="/cancelar">Solicitar cancelamento</a> <a href="/privacidade">Privacidade e proteção de dados</a><PreferenciasCookies /> <a className="cadeado" href={SITE.crmUrl} aria-label="Acesso restrito" title="Acesso restrito" rel="nofollow">🔒</a></span>

@@ -310,3 +310,13 @@ html{scroll-padding-top:68px;interpolate-size:allow-keywords}
   .rod-links{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;width:100%}
   .rod-links a,.rod-links button{display:flex;align-items:center;min-height:44px;padding:0;font-size:14px;border-bottom:1px solid var(--borda)}
 }
+
+/* Teste grátis e Plano VIP */
+.teste-bt{display:inline-flex;flex-direction:column;align-items:center;gap:6px}
+.teste-nota{font-size:12.5px;opacity:.8;text-align:center}
+.cta-faixa{padding:8px 0 28px}
+.teste-plano{text-align:center;margin:8px auto 22px;display:flex;flex-direction:column;align-items:center;gap:12px;font-weight:600}
+.plano-vip .promo-vip{font-size:26px}
+.vip-valor{margin:0 0 14px;font-weight:600;opacity:.85}
+@media(min-width:1000px){.planos{grid-template-columns:repeat(3,minmax(0,1fr));max-width:1060px}}
+@media(min-width:701px) and (max-width:999px){.planos{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;max-width:none}.plano{padding:16px}}

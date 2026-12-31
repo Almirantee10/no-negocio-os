@@ -31,3 +31,15 @@ export function CompararPlanos({ planos }: { planos: PlanoCmp[] }) {
     </details>
   );
 }
+
+// Plano VIP: só o texto comercial. Valores, limites e condições são combinados com a equipe e nunca aparecem aqui.
+export function VipCartao({ children }: { children: ReactNode }) {
+  return (
+    <article className="plano plano-vip" data-plano="vip">
+      <div className="plano-cab"><h3>VIP</h3></div>
+      <p className="promo promo-vip">Personalizado</p>
+      <p className="vip-valor">Valor a combinar</p>
+      {children}
+    </article>
+  );
+}
