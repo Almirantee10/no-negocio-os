@@ -125,7 +125,7 @@ export default function OsDetalhe() {
 
   return (
     <Tela>
-      <Cabecalho titulo={`O.S. #${os.numero}`} direita={<MenuAcoes itens={pode('os.ver_todas') && pode('os.editar') ? [{ rotulo: 'Excluir O.S.', perigo: true, onPress: () => setExcluindo(true) }] : []} />} />
+      <Cabecalho compacto titulo={`O.S. #${os.numero}`} direita={<MenuAcoes itens={pode('os.ver_todas') && pode('os.editar') ? [{ rotulo: 'Excluir O.S.', perigo: true, onPress: () => setExcluindo(true) }] : []} />} />
       <CabecalhoOs os={os} conta={conta as any} tipo={(data as any).tipo} endereco={(data as any).endereco ? [(data as any).endereco.logradouro, (data as any).endereco.numero, (data as any).endereco.bairro, [(data as any).endereco.cidade, (data as any).endereco.uf].filter(Boolean).join('/')].filter(Boolean).join(', ') : null} />
       {final && (os.status === 'concluida' || conta) ? <CartaoFinanceiroOs os={os} conta={conta} total={t.total} podeEditar={pode('financeiro.editar')} /> : null}
       {(os as any).tipo_negocio === 'interna' && os.status !== 'cancelada' ? <AcompanhamentoCliente os={os as any} /> : null}

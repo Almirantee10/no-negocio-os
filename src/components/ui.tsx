@@ -142,12 +142,12 @@ export function Secao({ titulo }: { titulo: string }) {
   return <Text accessibilityRole="header" style={[{ color: t.muted, fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', marginTop: 6 }, Platform.OS === 'web' ? ({ gridColumn: '1 / -1' } as any) : null]}>{titulo}</Text>;
 }
 
-export function Cabecalho({ titulo, voltar = true, direita }: { titulo: string; voltar?: boolean; direita?: React.ReactNode }) {
+export function Cabecalho({ titulo, voltar = true, direita, compacto }: { titulo: string; voltar?: boolean; direita?: React.ReactNode; compacto?: boolean }) {
   const t = useTheme();
   return (
-    <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 4 }, Platform.OS === 'web' ? ({ gridColumn: '1 / -1' } as any) : null]}>
+    <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: compacto ? 0 : 4 }, Platform.OS === 'web' ? ({ gridColumn: '1 / -1' } as any) : null]}>
       {voltar ? <Pressable accessibilityLabel="Voltar" onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))} style={{ minWidth: 44, minHeight: 44, justifyContent: 'center' }}><Text style={{ color: t.primary, fontSize: 28, fontWeight: '700' }}>‹</Text></Pressable> : null}
-      <Text style={{ color: t.fg, fontSize: 22, fontWeight: '800', flex: 1 }}>{titulo}</Text>
+      <Text style={{ color: t.fg, fontSize: compacto ? 19 : 22, fontWeight: '800', flex: 1 }}>{titulo}</Text>
       {direita}
     </View>
   );

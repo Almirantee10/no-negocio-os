@@ -5,7 +5,7 @@ try {
   await entrar(page); await page.getByText('Olá,').waitFor({ timeout: 20000 });
   await page.goto(BASE + '/os/' + process.env.OS_ID); await page.getByTestId('acompanhamento-cliente').waitFor({ timeout: 20000 });
   check(await page.getByTestId('acomp-link').count() === 0, 'link só aparece depois de gerar');
-  await page.getByTestId('acomp-gerar').click(); const el = page.getByTestId('acomp-link'); await el.waitFor({ timeout: 15000 });
+  await page.getByTestId('acomp-alternar').click(); await page.getByTestId('acomp-gerar').click(); const el = page.getByTestId('acomp-link'); await el.waitFor({ timeout: 15000 });
   const link = (await el.innerText()).trim(); check(/\/a\/[0-9a-f]{64}$/.test(link), 'link de acompanhamento gerado');
   check(await page.getByTestId('acomp-copiar').isVisible(), 'botão copiar disponível');
   // cliente: contexto anônimo
