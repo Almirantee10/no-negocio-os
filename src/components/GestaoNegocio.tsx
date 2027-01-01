@@ -7,7 +7,7 @@ import { useSessao } from '../lib/queries/sessao';
 import { useEquipe } from '../lib/queries/equipe';
 import { useDashboard, useDesempenhoTecnicos, useIndicadoresAssistencia } from '../lib/queries/dashboard';
 import { useGestaoSerie, useGestaoSituacao } from '../lib/queries/gestao';
-import { recursosDaEmpresa } from '../lib/recursos';
+import { perfilPainel } from '../lib/painelSegmento';
 import { tiposDaEmpresa } from '../lib/tiposNegocio';
 import { ROTULO_STATUS } from '../lib/os';
 import { formatBRL } from '../lib/money';
@@ -49,7 +49,7 @@ export function GestaoNegocio() {
   const [f, setF] = useState({ ...memo }); const set = (p: Partial<typeof memo>) => { Object.assign(memo, p); setF({ ...memo }); };
   const [compAberta, setCompAberta] = useState(false);
   const [ocultos, setOcultos] = useState<Set<string>>(new Set()); const [de, setDe] = useState(''); const [ate, setAte] = useState(''); const [erroData, setErroData] = useState<string | null>(null);
-  const tiposEmp = tiposDaEmpresa(empresa); const rec = recursosDaEmpresa(tiposEmp); const fin = !!pode('financeiro.ver'); const todas = !!pode('os.ver_todas');
+  const tiposEmp = tiposDaEmpresa(empresa); const fin = !!pode('financeiro.ver'); const todas = !!pode('os.ver_todas');
   const tecnicos = (eqp.data ?? []).filter((m) => m.ativo && m.atende); const equipeUI = tecnicos.length >= 2 && todas;
   const tec = equipeUI ? f.tec : null;
   const { ini, fim } = resolverPeriodo(f.per, f.ano, f.custom, hoje); const gran = granularidade(ini, fim);
@@ -59,6 +59,9 @@ export function GestaoNegocio() {
   const sit = useGestaoSituacao(ini, fim, tec); const des = useDesempenhoTecnicos(ini, fim, null, equipeUI); const ia = useIndicadoresAssistencia(ini, tiposEmp.includes('interna') && !tec);
   const anoAtual = Number(hoje.slice(0, 4)); const anoIni = Math.min(anoAtual - 1, Number(String((empresa as any)?.criado_em ?? '').slice(0, 4)) || anoAtual - 1);
   const rows = serie.data ?? []; const d = dash.data;
+  // Urbano só com valor fechado: sem horas nem KM registrados no período, esses indicadores não aparecem (nada é apagado).
+  const temHK = rows.some((r: any) => Number(r.horas ?? 0) > 0) || (des.data ?? []).some((x) => x.horas > 0 || x.km > 0);
+  const perfil = perfilPainel(tiposEmp, { horasKmComDados: temHK }); const rec = perfil.rec; const oficina = perfil.oficina;
 
   const nomes = new Map<string, string>(); for (const m of eqp.data ?? []) nomes.set(m.user_id, m.nome); for (const x of des.data ?? []) nomes.set(x.user_id, x.nome); nomes.set(SEM_RESPONSAVEL, 'Sem responsável');
   const cores = useMemo(() => mapaCores([...(eqp.data ?? []).map((m) => m.user_id), ...(des.data ?? []).map((x) => x.user_id), ...rows.map((r) => r.user_id ?? SEM_RESPONSAVEL)]), [eqp.data, des.data, rows]);
@@ -70,7 +73,7 @@ export function GestaoNegocio() {
   const passados = Math.max(1, buckets.filter((b) => !b.futuro).length);
   const corBase = t.claro ? '#166534' : '#4ADE80'; const corAzul = t.claro ? '#2563EB' : '#60A5FA';
   const serieFat: SerieG[] = [{ id: 'faturado', rotulo: 'Faturamento', cor: corBase, valores: valoresPorBucket(rows, buckets, 'faturado') }];
-  const serieAt: SerieG[] = [{ id: 'abertas', rotulo: 'Abertas', cor: corAzul, valores: valoresPorBucket(rows, buckets, 'abertas') }, { id: 'finalizadas', rotulo: 'Finalizadas', cor: corBase, valores: valoresPorBucket(rows, buckets, 'finalizadas') }];
+  const serieAt: SerieG[] = [{ id: 'abertas', rotulo: perfil.rotulos.recebidasXEntregues[0], cor: corAzul, valores: valoresPorBucket(rows, buckets, 'abertas') }, { id: 'finalizadas', rotulo: perfil.rotulos.recebidasXEntregues[1], cor: corBase, valores: valoresPorBucket(rows, buckets, 'finalizadas') }];
 
   // Técnicos exibidos nos comparativos: os da equipe com atividade (mesmo critério dos cartões) + "Sem responsável" quando há valor.
   const base = (des.data ?? []).filter((x) => x.ativo || x.finalizadas > 0 || x.responsavel > 0); const dadosTec = tec ? base.filter((x) => x.user_id === tec) : base;
@@ -140,13 +143,13 @@ export function GestaoNegocio() {
         {/* Bloco 2 — Resumo operacional */}
         <Bloco titulo="Resumo operacional" testID="bloco-operacional">
           <Grade min={minKpi} gap={10}>
-            <Kpi i={10} rotulo="Agendadas hoje" cor="#7C3AED" valor={String(d.agendadas_hoje)} onPress={() => router.push('/agenda')} />
-            <Kpi i={11} rotulo="O.S. abertas" cor="#2563EB" valor={String(d.os_abertas)} onPress={() => router.push(`/os?grupo=abertas${tec ? `&tec=${tec}` : ''}` as any)} id="kpi-abertas" />
-            <Kpi i={12} rotulo="O.S. atrasadas" valor={String(d.os_atrasadas)} alerta={d.os_atrasadas > 0} onPress={() => router.push(`/os?grupo=atrasadas${tec ? `&tec=${tec}` : ''}` as any)} />
+            {perfil.agenda ? <Kpi i={10} rotulo="Agendadas hoje" cor="#7C3AED" valor={String(d.agendadas_hoje)} onPress={() => router.push('/agenda')} /> : null}
+            {!oficina ? <Kpi i={11} rotulo="O.S. abertas" cor="#2563EB" valor={String(d.os_abertas)} onPress={() => router.push(`/os?grupo=abertas${tec ? `&tec=${tec}` : ''}` as any)} id="kpi-abertas" /> : null}
+            {!oficina ? <Kpi i={12} rotulo="O.S. atrasadas" valor={String(d.os_atrasadas)} alerta={d.os_atrasadas > 0} onPress={() => router.push(`/os?grupo=atrasadas${tec ? `&tec=${tec}` : ''}` as any)} /> : null}
           </Grade>
           <Recolhivel titulo="Mais indicadores" aberto={L.desktop} testID="mais-indicadores">
             <Grade min={minKpi} gap={10}>
-              <Kpi i={16} rotulo="Concluídas no período" valor={String(d.os_concluidas)} cor="#15803D" onPress={() => detalhe('finalizadas', tec)} />
+              <Kpi i={16} rotulo={oficina ? 'Entregues no período' : 'Concluídas no período'} valor={String(d.os_concluidas)} cor="#15803D" onPress={() => detalhe('finalizadas', tec)} />
               {rec.horas ? <Kpi i={17} rotulo="Horas trabalhadas" valor={fmtH(total('horas'))} onPress={() => detalhe('horas', tec)} id="kpi-horas" /> : null}
               {todas && !tec ? <Kpi i={17} rotulo="Orçamentos pendentes" valor={String(d.orcamentos_pendentes)} onPress={() => router.push('/orcamentos')} /> : null}
               {fin ? <Kpi i={19} rotulo="Ticket médio" valor={formatBRL(d.ticket_medio!)} /> : null}
@@ -178,7 +181,7 @@ export function GestaoNegocio() {
                 fatias={(sit.data ?? []).filter((x) => x.n > 0).sort((a, b) => b.n - a.n).map((x) => ({ id: x.status, rotulo: (ROTULO_STATUS as any)[x.status] ?? x.status, valor: x.n, cor: COR_STATUS[x.status] ?? '#64748B' }))}
                 onAbrir={(s) => (s === 'concluida' ? detalhe('finalizadas', tec) : router.push(`/os?st=${s}${tec ? `&tec=${tec}` : ''}` as any))} />}
             </CartaoG>
-            <CartaoG testID="graf-atendimentos" titulo="Evolução dos atendimentos" sub="O.S. abertas × finalizadas">
+            <CartaoG testID="graf-atendimentos" titulo={perfil.rotulos.atendimentosTitulo} sub={oficina ? 'Equipamentos recebidos × entregues por período' : 'O.S. abertas × finalizadas'}>
               {erroSerie ?? (total('abertas') === 0 && total('finalizadas') === 0 ? <Vazio /> : <ColunasEvolucao buckets={buckets} series={serieAt} fmt={fmtN} onAbrir={(i, s) => detalhe(s, tec, buckets[i])} />)}
             </CartaoG>
           </Grade>
@@ -200,6 +203,10 @@ export function GestaoNegocio() {
               {rec.horas ? <CartaoG testID="graf-horas-tecnico" titulo="Horas trabalhadas por técnico" sub={`Total da equipe: ${fmtH(total('horas'))}`}>
                 {total('horas') === 0 ? <Vazio /> : <BarrasH linhas={linhasMetrica('horas')} fmt={fmtH} onAbrir={(id) => detalhe('horas', id)} />}
               </CartaoG> : null}
+              {!rec.horas ? <CartaoG testID="graf-andamento-tecnico" titulo={oficina ? 'Equipamentos em atendimento por técnico' : 'Atendimentos em andamento por técnico'} sub="Situação atual de cada técnico">
+                {(() => { const l = base.map((x) => ({ id: x.user_id, rotulo: nomes.get(x.user_id) ?? x.nome, valor: x.em_andamento, cor: cores.get(x.user_id) ?? '#475569' })).sort((a, b) => b.valor - a.valor);
+                  return l.every((x) => x.valor === 0) ? <Vazio /> : <BarrasH linhas={l} fmt={fmtN} onAbrir={(id) => router.push(`/os?grupo=andamento&tec=${id}` as any)} />; })()}
+              </CartaoG> : null}
               <CartaoG testID="graf-equipe-evolucao" titulo="Evolução da equipe" sub="Uma linha por técnico; toque na legenda para ocultar ou mostrar">
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>{METR.filter((x) => x[2]).map(([m, n]) => <Chip key={m} testID={`evo-${m}`} rotulo={n} ativo={evo === m} onPress={() => set({ evo: m })} />)}</ScrollView>
                 {total(evo) === 0 ? <Vazio /> : <LinhasEvolucao buckets={buckets} series={serieEquipe(evo)} ocultos={ocultos} onAlternar={(id) => setOcultos((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; })} fmt={fmtM(evo)}
@@ -212,8 +219,8 @@ export function GestaoNegocio() {
         {equipeUI ? (
           <Bloco titulo="Detalhamento por técnico" testID="bloco-detalhe">
             {des.isLoading ? <Carregando /> : des.error ? <Erro mensagem="Não foi possível carregar o desempenho dos técnicos." onTentar={() => des.refetch()} /> : dadosTec.length ? <>
-              <PainelTecnicos dados={dadosTec} op={{ financeiro: fin, horas: rec.horas, km: rec.km }} ini={ini} fim={fim} />
-              {!tec && dadosTec.length > 1 ? <Recolhivel titulo="Comparativo completo" testID="comparativo-completo"><TabelaTecnicos dados={dadosTec} op={{ financeiro: fin, horas: rec.horas, km: rec.km }} /></Recolhivel> : null}
+              <PainelTecnicos dados={dadosTec} op={{ financeiro: fin, horas: rec.horas, km: rec.km, oficina }} ini={ini} fim={fim} />
+              {!tec && dadosTec.length > 1 ? <Recolhivel titulo="Comparativo completo" testID="comparativo-completo"><TabelaTecnicos dados={dadosTec} op={{ financeiro: fin, horas: rec.horas, km: rec.km, oficina }} /></Recolhivel> : null}
             </> : <Vazio />}
           </Bloco>) : null}
 

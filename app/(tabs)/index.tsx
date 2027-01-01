@@ -12,7 +12,7 @@ import { formatBRL } from '../../src/lib/money';
 import { somaDias, ymd } from '../../src/lib/agenda';
 import { useEquipe, useMeuTrabalho, useModoApp, useNotificacoes } from '../../src/lib/queries/equipe';
 import { Botao, Cartao, Carregando, Chip, Erro, Grade, Tela, Texto, Titulo } from '../../src/components/ui';
-import { recursosDaEmpresa } from '../../src/lib/recursos';
+import { perfilPainel } from '../../src/lib/painelSegmento';
 import { tiposDaEmpresa } from '../../src/lib/tiposNegocio';
 import { useLayout } from '../../src/lib/useLayout';
 import { Kpi } from '../../src/components/gestao/Cartoes';
@@ -21,18 +21,18 @@ const PERIODOS = [['hoje', 'Hoje'], ['7d', '7 dias'], ['mes', 'Este mês'], ['an
 function intervalo(p: string) { const h = ymd(new Date()); if (p === 'hoje') return [h, h]; if (p === '7d') return [somaDias(h, -6), h]; if (p === 'ano') return [`${h.slice(0, 4)}-01-01`, h]; return [`${h.slice(0, 7)}-01`, h]; }
 
 function MeuTrabalhoPainel({ ini, fim }: { ini: string; fim: string }) {
-  const L = useLayout(); const minKpi = L.desktop ? 210 : 150; const m = useMeuTrabalho(ini, fim); const { empresa } = useSessao(); const rec = recursosDaEmpresa(tiposDaEmpresa(empresa)); const n = useNotificacoes();
+  const L = useLayout(); const minKpi = L.desktop ? 210 : 150; const m = useMeuTrabalho(ini, fim); const { empresa } = useSessao(); const perfil = perfilPainel(tiposDaEmpresa(empresa)); const rec = perfil.rec; const R = perfil.rotulos; const n = useNotificacoes();
   const novas = (n.data ?? []).filter((x) => !x.lida);
   return (
     <View style={{ gap: 10 }} testID="painel-meu-trabalho">
       {m.isLoading ? <Carregando /> : m.error || !m.data ? <Erro mensagem="Não foi possível carregar o seu painel." onTentar={() => m.refetch()} /> : <Grade min={minKpi} gap={10}>
-        <Kpi i={0} rotulo="Atendimentos de hoje" valor={String(m.data.hoje)} onPress={() => router.push('/agenda')} id="mt-hoje" />
-        <Kpi i={1} rotulo="Próximos atendimentos" valor={String(m.data.proximos)} onPress={() => router.push('/agenda')} />
-        <Kpi i={2} rotulo="Minhas O.S. abertas" valor={String(m.data.abertas)} onPress={() => router.push('/os')} id="mt-abertas" />
-        <Kpi i={3} rotulo="Em atendimento" valor={String(m.data.em_atendimento)} onPress={() => router.push('/os')} />
+        {perfil.agenda ? <Kpi i={0} rotulo="Atendimentos de hoje" valor={String(m.data.hoje)} onPress={() => router.push('/agenda')} id="mt-hoje" /> : null}
+        {perfil.agenda ? <Kpi i={1} rotulo="Próximos atendimentos" valor={String(m.data.proximos)} onPress={() => router.push('/agenda')} /> : null}
+        <Kpi i={2} rotulo={perfil.oficina ? R.sobResponsabilidade : perfil.segmento === 'urbano' ? 'Meus atendimentos' : 'Minhas O.S. abertas'} valor={String(m.data.abertas)} onPress={() => router.push('/os')} id="mt-abertas" />
+        <Kpi i={3} rotulo={perfil.oficina ? 'Em diagnóstico e reparo' : R.emAtendimento} valor={String(m.data.em_atendimento)} onPress={() => router.push('/os')} />
         <Kpi i={4} rotulo="Minhas pendências" valor={String(m.data.pendentes)} id="mt-pendentes" />
         <Kpi i={5} rotulo="Atrasadas" valor={String(m.data.atrasadas)} alerta={m.data.atrasadas > 0} />
-        <Kpi i={6} rotulo="Finalizadas no período" valor={String(m.data.finalizadas)} id="mt-finalizadas" />
+        <Kpi i={6} rotulo={perfil.oficina ? 'Finalizadas no período' : R.finalizadas + ' no período'} valor={String(m.data.finalizadas)} id="mt-finalizadas" />
         {rec.horas ? <Kpi i={7} rotulo="Horas trabalhadas" valor={`${String(m.data.horas).replace('.', ',')} h`} /> : null}
         {rec.km ? <Kpi i={8} rotulo="Km registrados" valor={`${String(m.data.km).replace('.', ',')} km`} /> : null}
         <Kpi i={9} rotulo="Meus orçamentos em aberto" valor={String(m.data.orcamentos_meus)} onPress={() => router.push('/orcamentos')} />

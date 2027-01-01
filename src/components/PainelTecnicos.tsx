@@ -8,21 +8,29 @@ import { useMovimentoReduzido } from './Carregamento';
 import { formatBRL } from '../lib/money';
 import { ComposicaoFaturado } from './gestao/Composicao';
 import type { LinhaDesempenho } from '../lib/desempenho';
+import { idsCartao, type IdIndicador } from '../lib/painelSegmento';
 
-export type OpPainel = { financeiro: boolean; horas: boolean; km: boolean };
+export type OpPainel = { financeiro: boolean; horas: boolean; km: boolean; oficina?: boolean };
 type Ind = { id: keyof LinhaDesempenho; rotulo: string; curto: string; f: (n: number) => string; alerta?: boolean };
 const dec1 = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',');
 
-/** Os sete indicadores do painel (mesmos números de desempenho_tecnicos). Três principais + quatro adicionais. */
+/** Indicadores do cartão do técnico (mesmos números de desempenho_tecnicos). Quais são principais/extras vem da configuração central (painelSegmento). */
 export function indicadoresPainel(op: OpPainel): { principais: Ind[]; extras: Ind[] } {
-  const fin: Ind = { id: 'finalizadas', rotulo: 'O.S. finalizadas', curto: 'Finalizadas', f: (n) => String(Math.round(n)) };
-  const hor: Ind | null = op.horas ? { id: 'horas', rotulo: 'Horas trabalhadas', curto: 'Horas', f: (n) => `${dec1(n)} h` } : null;
-  const val: Ind | null = op.financeiro ? { id: 'valor_total', rotulo: 'Valor dos serviços', curto: 'Valor', f: (n) => formatBRL(n) } : null;
-  const resp: Ind = { id: 'responsavel', rotulo: 'Sob responsabilidade', curto: 'Responsável', f: (n) => String(Math.round(n)) };
-  const atr: Ind = { id: 'atrasadas', rotulo: 'O.S. atrasadas', curto: 'Atrasadas', f: (n) => String(Math.round(n)), alerta: true };
-  const km: Ind | null = op.km ? { id: 'km', rotulo: 'KM percorridos', curto: 'KM', f: (n) => `${String(Math.round(n)).replace('.', ',')} km` } : null;
-  const rec: Ind | null = op.financeiro ? { id: 'recebido', rotulo: 'Recebido no período', curto: 'Recebido', f: (n) => formatBRL(n) } : null;
-  return { principais: [fin, hor, val].filter(Boolean) as Ind[], extras: [resp, atr, km, rec].filter(Boolean) as Ind[] };
+  const int = (n: number) => String(Math.round(n));
+  const todos: Partial<Record<IdIndicador, Ind | null>> = {
+    finalizadas: { id: 'finalizadas', rotulo: op.oficina ? 'O.S. finalizadas' : 'O.S. finalizadas', curto: 'Finalizadas', f: int },
+    horas: op.horas ? { id: 'horas', rotulo: 'Horas trabalhadas', curto: 'Horas', f: (n) => `${dec1(n)} h` } : null,
+    em_andamento: { id: 'em_andamento', rotulo: op.oficina ? 'Equipamentos em atendimento' : 'Em andamento', curto: 'Em andamento', f: int },
+    valor_total: op.financeiro ? { id: 'valor_total', rotulo: 'Valor dos serviços', curto: 'Valor', f: (n) => formatBRL(n) } : null,
+    responsavel: { id: 'responsavel', rotulo: 'Sob responsabilidade', curto: 'Responsável', f: int },
+    atrasadas: { id: 'atrasadas', rotulo: 'O.S. atrasadas', curto: 'Atrasadas', f: int, alerta: true },
+    aguardando_aprovacao: { id: 'aguardando_aprovacao', rotulo: 'Aguardando aprovação', curto: 'Aprovação', f: int },
+    km: op.km ? { id: 'km', rotulo: 'KM percorridos', curto: 'KM', f: (n) => `${String(Math.round(n)).replace('.', ',')} km` } : null,
+    recebido: op.financeiro ? { id: 'recebido', rotulo: 'Recebido no período', curto: 'Recebido', f: (n) => formatBRL(n) } : null,
+  };
+  const { principais: princ, extras: ext } = idsCartao({ oficina: !!op.oficina, horas: op.horas, km: op.km });
+  const pega = (ids: IdIndicador[]) => ids.map((i) => todos[i]).filter(Boolean) as Ind[];
+  return { principais: pega(princ), extras: pega(ext) };
 }
 
 // Cartões abertos ficam guardados fora do componente: ao voltar de um detalhamento a tela continua como estava.
@@ -38,6 +46,8 @@ export function PainelTecnicos({ dados, op, ini, fim }: { dados: LinhaDesempenho
   const abrir = (l: LinhaDesempenho, i: Ind) => {
     if (i.id === 'valor_total') { if (abertosValor.has(l.user_id)) abertosValor.delete(l.user_id); else abertosValor.add(l.user_id); forcar((x) => x + 1); return; }
     if (i.id === 'responsavel') router.push(`/os?grupo=abertas&tec=${l.user_id}` as any);
+    else if (i.id === 'em_andamento') router.push(`/os?grupo=andamento&tec=${l.user_id}` as any);
+    else if (i.id === 'aguardando_aprovacao') router.push(`/os?grupo=aprovacao&tec=${l.user_id}` as any);
     else if (i.id === 'atrasadas') router.push(`/os?grupo=atrasadas&tec=${l.user_id}` as any);
     else router.push(`/desempenho?tec=${l.user_id}&nome=${encodeURIComponent(l.nome)}&ini=${ini}&fim=${fim}&ind=${String(i.id)}` as any);
   };
@@ -74,6 +84,7 @@ export function TabelaTecnicos({ dados, op }: { dados: LinhaDesempenho[]; op: Op
     ...(op.km ? [{ id: 'km' as const, rotulo: 'KM rodados', w: 88, f: (n: number) => `${dec1(n)} km` }] : []),
     ...(op.financeiro && op.km ? [{ id: 'deslocamento' as const, rotulo: 'Valor do KM', w: 124, f: brl, forte: true }] : []),
     ...(op.financeiro ? [...(temAjuste ? [{ id: 'ajustes' as const, rotulo: 'Descontos e ajustes', w: 124, f: brl }] : []), { id: 'valor_total' as const, rotulo: 'Valor total da O.S.', w: 132, f: brl, forte: true }, { id: 'recebido' as const, rotulo: 'Recebido', w: 124, f: brl }] : []),
+    ...(op.oficina ? [{ id: 'em_andamento' as const, rotulo: 'Em atendimento', w: 96, f: int }, { id: 'aguardando_aprovacao' as const, rotulo: 'Aguardando aprovação', w: 112, f: int }] : []),
     { id: 'responsavel', rotulo: 'Sob responsabilidade', w: 104, f: int },
     { id: 'atrasadas', rotulo: 'Atrasadas', w: 84, f: int, alerta: true },
   ];
