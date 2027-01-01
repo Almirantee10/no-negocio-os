@@ -9,6 +9,7 @@ import { estiloBotao, type VarianteBotao } from '../lib/estiloBotao';
 import { useLayout } from '../lib/useLayout';
 import { Ionicons } from '@expo/vector-icons';
 import { BannerAssinatura } from './AvisoAssinatura';
+import { AvisoEmail } from './AvisoEmail';
 import { Icone } from './Icone';
 
 // Guarda a rolagem da tela ativa para que fluxos (ex.: "Salvar e avançar") possam voltar ao topo.
@@ -21,7 +22,7 @@ export function Tela({ children, scroll = true, padding = 16, colunas = false }:
   const grade: any = colunas && L.faixa !== 'mobile' && Platform.OS === 'web' ? { display: 'grid', gridTemplateColumns: `repeat(${L.colunas > 2 ? L.colunas - 1 : L.colunas}, minmax(0, 1fr))`, alignItems: 'start' } : null;
   return (
     <Wrap ref={scroll ? (r: any) => { if (r) rolagemAtiva = r; } : undefined} style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={scroll ? { padding: pad, gap: 12, maxWidth: L.larguraMax, width: '100%', alignSelf: 'center', ...(grade ?? {}) } : undefined}>
-      {scroll ? <><BannerAssinatura />{children}</> : <View style={{ flex: 1, padding: pad, gap: 12 }}><BannerAssinatura />{children}</View>}
+      {scroll ? <><AvisoEmail /><BannerAssinatura />{children}</> : <View style={{ flex: 1, padding: pad, gap: 12 }}><AvisoEmail /><BannerAssinatura />{children}</View>}
     </Wrap>
   );
 }

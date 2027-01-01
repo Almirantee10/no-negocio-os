@@ -9,7 +9,7 @@ export type NomeIcone =
   | 'Signature' | 'CheckCircle' | 'WarningCircle' | 'MagnifyingGlass' | 'SlidersHorizontal' | 'ClockCounterClockwise' | 'DotsThreeVertical'
   | 'Copy' | 'Kanban' | 'ListBullets' | 'User' | 'LockKey' | 'Eye' | 'EyeSlash' | 'ArrowRight' | 'CaretDown' | 'CaretRight' | 'X' | 'Plus'
   | 'List' | 'Check' | 'Info' | 'XCircle' | 'FileArrowDown' | 'Trash' | 'PencilSimple' | 'Funnel' | 'Bell' | 'SignOut' | 'Question' | 'ShieldWarning'
-  | 'Cpu' | 'Cube' | 'ArrowsClockwise' | 'Tag' | 'Buildings' | 'Lightning' | 'CheckSquare' | 'Storefront' | 'GitBranch' | 'Clock' | 'Palette' | 'File' | 'Money' | 'UserCircle' | 'Medal' | 'Lifebuoy' | 'Fingerprint' | 'Lock' | 'CaretUp' | 'IdentificationCard';
+  | 'Cpu' | 'Cube' | 'ArrowsClockwise' | 'Tag' | 'Buildings' | 'Lightning' | 'CheckSquare' | 'Storefront' | 'GitBranch' | 'Clock' | 'Palette' | 'File' | 'Money' | 'UserCircle' | 'Medal' | 'Lifebuoy' | 'Fingerprint' | 'Lock' | 'CaretUp' | 'IdentificationCard' | 'EnvelopeSimple';
 
 export function Icone({ nome, tamanho = 20, cor = '#000', ativo, testID }: { nome: NomeIcone; tamanho?: number; cor?: string; ativo?: boolean; testID?: string }) {
   const C = (Ph as any)[nome] as React.ComponentType<any> | undefined;

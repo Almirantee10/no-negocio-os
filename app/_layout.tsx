@@ -33,7 +33,7 @@ function FaixaSemConexao() {
 function Guarda() {
   const { carregando, recuperando, session, empresa } = useSessao(); useSincronizador(session?.user.id); const { desktop } = useLayout();
   const seg = useSegments() as string[];
-  if (seg[0] === 'p' || seg[0] === 'a' || seg[0] === 's' || seg[0] === 'r' || seg[0] === 'contratar' || seg[0] === 'contratacao') return <Slot />; // portal publico do cliente e contratacao (pagar primeiro)
+  if (seg[0] === 'p' || seg[0] === 'a' || seg[0] === 's' || seg[0] === 'r' || seg[0] === 'contratar' || seg[0] === 'contratacao' || seg[0] === 'confirmar-email') return <Slot />; // portal publico do cliente e contratacao (pagar primeiro)
   if (carregando) return <TelaCarregando />;
   const noAuth = seg[0] === '(auth)';
   if (!session) {
