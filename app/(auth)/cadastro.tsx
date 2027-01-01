@@ -42,7 +42,9 @@ export default function Cadastro() {
     if (error && /already registered|already been registered|user_already_exists/i.test(error.message)) return setErro(jaExiste);
     if (error && (error.code === 'weak_password' || /password/i.test(error.message))) return setErro(erroSenhaSupabase(error));
     if (error) return setErro(!cadastroAberto() || /database error|P0001|a partir de 15/i.test(error.message) ? MSG_CADASTRO_FECHADO : error.message);
-    if (!data.session) setOk(true); // confirmação de e-mail ativa: o teste começa quando a conta é ativada
+    if (!data.session) { setOk(true); return; } // confirmação de e-mail ativa no Supabase: o teste começa quando a conta é ativada
+    // Entrou direto: já manda o link de confirmação (opcional, vale por 30 dias). Falha no envio não atrapalha o cadastro; o aviso no app permite reenviar.
+    void supabase.functions.invoke('email-verificacao', { body: { acao: 'enviar' } }).catch(() => undefined);
   }
   return (
     <AuthTela titulo="Começar teste grátis" descricao="7 dias grátis. Sem cartão de crédito. Sem compromisso.">
