@@ -63,18 +63,18 @@ export function SeletorItens({ itens, onChange, grupo, desconto, salvar, categor
   const mostraFiltros = tipos.length > 1; const ref = (k: number) => (r: any) => { refs.current[k] = r; };
 
   return (
-    <View style={{ gap: 10 }} testID="lista-itens">
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Texto style={{ fontWeight: '700' }}>{grupo ? 'Itens' : 'Itens do orçamento / O.S.'}</Texto><Texto muted>{cont.todos} {cont.todos === 1 ? 'item' : 'itens'}</Texto>
+    <View style={{ gap: 8 }} testID="lista-itens">
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 4 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}><Texto style={{ fontWeight: '700' }}>{grupo ? 'Itens' : 'Itens do orçamento / O.S.'}</Texto><Texto muted>{cont.todos} {cont.todos === 1 ? 'item' : 'itens'}</Texto></View>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Pressable testID="expandir-todos" accessibilityRole="button" accessibilityLabel="Expandir todos" onPress={() => { anima(); setAbertos(idx); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, padding: 6 }}><Ionicons name="chevron-expand-outline" size={18} color={t.fg} /><Texto style={{ fontSize: 13 }}>Expandir</Texto></Pressable>
+        <Pressable testID="recolher-todos" accessibilityRole="button" accessibilityLabel="Recolher todos" onPress={() => { anima(); setAbertos((a) => a.filter((k) => !idx.includes(k))); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, padding: 6 }}><Ionicons name="chevron-collapse-outline" size={18} color={t.fg} /><Texto style={{ fontSize: 13 }}>Recolher</Texto></Pressable>
+        </View>
       </View>
       {mostraFiltros ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 2 }} testID="filtros-itens">
         <Chip testID="filtro-todos" rotulo={`Todos (${cont.todos})`} ativo={filtroAtivo === 'todos'} onPress={() => { anima(); setFiltro('todos'); }} />
         {tipos.map((x) => <Chip key={x} testID={`filtro-${x}`} rotulo={`${PLURAL_TIPO[x]} (${cont[x]})`} ativo={filtroAtivo === x} onPress={() => { anima(); setFiltro(x); }} />)}
       </ScrollView> : null}
-      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 14 }}>
-        <Pressable testID="expandir-todos" accessibilityRole="button" accessibilityLabel="Expandir todos" onPress={() => { anima(); setAbertos(idx); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, padding: 6 }}><Ionicons name="chevron-expand-outline" size={18} color={t.fg} /><Texto style={{ fontSize: 13 }}>Expandir todos</Texto></Pressable>
-        <Pressable testID="recolher-todos" accessibilityRole="button" accessibilityLabel="Recolher todos" onPress={() => { anima(); setAbertos((a) => a.filter((k) => !idx.includes(k))); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, padding: 6 }}><Ionicons name="chevron-collapse-outline" size={18} color={t.fg} /><Texto style={{ fontSize: 13 }}>Recolher todos</Texto></Pressable>
-      </View>
       {!idx.length ? <Cartao><Texto muted testID="itens-vazio">{filtroAtivo === 'todos' ? 'Nenhum item cadastrado ainda.' : `Nenhum item em ${PLURAL_TIPO[filtroAtivo as Tipo]}.`}</Texto></Cartao> : null}
       {idx.map((i) => {
         const it = itens[i]; const aberto = abertos.includes(i); const nome = NOME_TIPO[it.tipo];

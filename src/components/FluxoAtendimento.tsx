@@ -641,7 +641,7 @@ export function FluxoAtendimento(p: Props) {
   );
 
   return (
-    <View style={{ gap: 12 }}>
+    <View style={{ gap: 8 }}>
       <ScrollView ref={faixaRef} onLayout={(e) => { faixaLarg.current = e.nativeEvent.layout.width; }} horizontal showsHorizontalScrollIndicator={false} style={{ backgroundColor: tema.card, borderTopWidth: 1, borderBottomWidth: 1, borderColor: tema.border, borderRadius: 12, flexGrow: 0 }} contentContainerStyle={{ gap: 2, paddingHorizontal: 6 }} testID="topicos">{botoesTopicos}</ScrollView>
       <View testID="status-salvamento" accessibilityLabel={salvoTxt} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-end' }}><Ionicons name={p.salvando ? 'sync-outline' : (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'cloud-offline-outline' : 'checkmark-circle-outline'} size={14} color={tema.muted} /><Texto muted style={{ fontSize: 11 }}>{p.salvando ? 'Salvando…' : (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'Sem internet' : p.salvoEm ? `Salvo ${p.salvoEm.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : 'Salvo'}</Texto></View>
       {aviso ? <Erro mensagem={aviso} /> : null}
