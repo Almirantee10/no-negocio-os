@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, Text } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useTheme } from '../lib/useTheme';
 import { Icone } from './Icone';
 import { entrarComGoogle, loginSocialDisponivel } from '../lib/oauth';
@@ -23,5 +23,17 @@ export function BotaoGoogle({ antes, onErro, testID = 'entrar-google' }: { antes
       <GLogo />
       <Text style={{ color: '#1F2937', fontWeight: '800', fontSize: 17 }}>{carregando ? 'Abrindo o Google…' : 'Continuar com Google'}</Text>
     </Pressable>
+  );
+}
+
+/** Divisor "ou" com linhas pontilhadas dos dois lados (aparece junto do botão Google, só na web). */
+export function DivisorOu() {
+  const t = useTheme();
+  if (!loginSocialDisponivel()) return null;
+  const linha = { flex: 1, height: 0, borderTopWidth: 1.5, borderStyle: 'dotted' as const, borderColor: t.border };
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 2, marginBottom: 16 }}>
+      <View style={linha} /><Text style={{ color: t.muted, fontSize: 14, fontWeight: '700' }}>ou</Text><View style={linha} />
+    </View>
   );
 }
