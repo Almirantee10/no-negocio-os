@@ -63,3 +63,13 @@ Status: **proposta para aprovação**. Nada foi alterado em produção (somente 
 ## 7. Próximo passo após aprovação (Fase 2)
 
 Migração aditiva `produtos_plataforma` + `empresa_produtos` + coluna `produto` em planos/assinaturas/contratacoes (backfill `os`), `core.tem_produto`, ajuste de `assinatura_estado`, `contratar` e `asaas-webhook` para o produto, filtro por produto no admin/CRM, roteamento pós-login, testes de isolamento e regressão do O.S.
+
+## 8. Decisões aprovadas e Fase 2 — andamento
+
+Aprovadas as 5 recomendações (empresa por produto; tabelas `auto_`; rota `/auto`; Supabase Pro; começar pela Fase 2).
+Ajuste: como `assinaturas` já é `UNIQUE(empresa_id)` e cada produto terá sua própria empresa, **não é necessária** a tabela `empresa_produtos`; o produto fica em `empresas.produto`.
+
+**Feito (migração 0117, aditiva, aplicada):** `produtos_plataforma` (O.S. ativo; Automotivo/Transportadora/Aluguel em desenvolvimento, venda e cadastro fechados), colunas `produto` (default `os`) em `empresas`, `planos`, `contratacoes`, `core.tem_produto()` e `core.meus_produtos()`.
+Verificação: antes/depois idênticos (3 empresas, 3 assinaturas, 41 O.S., 12 pagamentos); as 3 empresas e os 7 planos ficaram como `os`.
+
+**Próximos passos da Fase 2:** roteamento pós-login por produto; `contratar`/`asaas-webhook`/`assinatura` cientes do produto; filtro por produto no admin e no CRM; testes de isolamento.
