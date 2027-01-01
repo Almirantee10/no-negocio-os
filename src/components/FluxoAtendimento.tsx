@@ -407,12 +407,12 @@ export function FluxoAtendimento(p: Props) {
       case 'diagnostico': return <>
         {interna ? <Diagnostico os={os as any} cliente={os.clientes.nome} editavel={editavelOs} onSalvo={(r) => editar({ diagnostico: r })} /> : null}
         <Texto muted>Preencha por texto. O preenchimento por áudio com IA ainda não está ativo.</Texto>
-        <Campo rotulo="Defeito / problema relatado" value={campos.defeito} onChangeText={(v) => editar({ defeito: v })} multiline testID="f-defeito" />
-        {interna ? null : <Campo rotulo="Diagnóstico técnico *" value={campos.diagnostico} onChangeText={(v) => editar({ diagnostico: v })} multiline testID="f-diagnostico" />}
-        <Campo rotulo="Serviço realizado *" value={campos.servico} onChangeText={(v) => editar({ servico: v })} multiline testID="f-servico" />
-        <Campo rotulo="Recomendações ao cliente" value={campos.recomendacoes} onChangeText={(v) => editar({ recomendacoes: v })} multiline />
-        <Campo rotulo="Observações adicionais" value={campos.obs_tecnicas} onChangeText={(v) => editar({ obs_tecnicas: v })} multiline />
-        <Campo rotulo="Relatório técnico" value={campos.relatorio} onChangeText={(v) => editar({ relatorio: v })} multiline testID="os-relatorio" />
+        <Campo rotulo="Defeito / problema relatado" value={campos.defeito} onChangeText={(v) => editar({ defeito: v })} multiline contador testID="f-defeito" />
+        {interna ? null : <Campo rotulo="Diagnóstico técnico *" value={campos.diagnostico} onChangeText={(v) => editar({ diagnostico: v })} multiline contador testID="f-diagnostico" />}
+        <Campo rotulo="Serviço realizado *" value={campos.servico} onChangeText={(v) => editar({ servico: v })} multiline contador testID="f-servico" />
+        <Campo rotulo="Recomendações ao cliente" value={campos.recomendacoes} onChangeText={(v) => editar({ recomendacoes: v })} multiline contador />
+        <Campo rotulo="Observações adicionais" value={campos.obs_tecnicas} onChangeText={(v) => editar({ obs_tecnicas: v })} multiline contador />
+        <Campo rotulo="Relatório técnico" value={campos.relatorio} onChangeText={(v) => editar({ relatorio: v })} multiline contador testID="os-relatorio" />
         <BotaoFotoAtendimento osId={os.id} editavel={editavelOs} momento="antes" />
         <Campo rotulo="Garantia (dias)" value={campos.garantia_dias} onChangeText={(v) => editar({ garantia_dias: v })} keyboardType="number-pad" />
       </>;

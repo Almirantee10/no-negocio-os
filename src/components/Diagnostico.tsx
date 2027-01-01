@@ -33,9 +33,9 @@ export function Diagnostico({ os, editavel, cliente, onSalvo }: { onSalvo?: (res
   return (
     <View style={{ gap: 10 }} testID="diagnostico">
       <Titulo>Diagnóstico técnico</Titulo>
-      <Campo rotulo="Defeito constatado" value={f.defeito} onChangeText={(v) => setF({ ...f, defeito: v })} multiline editable={editavel} testID="diag-defeito" />
-      <Campo rotulo="Causa provável" value={f.causa} onChangeText={(v) => setF({ ...f, causa: v })} multiline editable={editavel} testID="diag-causa" />
-      <Campo rotulo="Solução proposta" value={f.solucao} onChangeText={(v) => setF({ ...f, solucao: v })} multiline editable={editavel} testID="diag-solucao" />
+      <Campo rotulo="Defeito constatado" value={f.defeito} onChangeText={(v) => setF({ ...f, defeito: v })} multiline contador editable={editavel} testID="diag-defeito" />
+      <Campo rotulo="Causa provável" value={f.causa} onChangeText={(v) => setF({ ...f, causa: v })} multiline contador editable={editavel} testID="diag-causa" />
+      <Campo rotulo="Solução proposta" value={f.solucao} onChangeText={(v) => setF({ ...f, solucao: v })} multiline contador editable={editavel} testID="diag-solucao" />
       <Campo rotulo="Prazo estimado (dias)" value={f.prazo} onChangeText={(v) => setF({ ...f, prazo: v.replace(/\D/g, '') })} keyboardType="number-pad" editable={editavel} testID="diag-prazo" />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         <Chip rotulo={f.cobra ? 'Cobrar diagnóstico: sim' : 'Cobrar diagnóstico: não'} ativo={f.cobra} onPress={() => editavel && setF({ ...f, cobra: !f.cobra })} testID="diag-cobra" />

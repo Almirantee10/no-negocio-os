@@ -49,7 +49,7 @@ export function Botao({ titulo, onPress, variante = 'primario', carregando, desa
   );
 }
 
-export function Campo({ rotulo, erro, secureTextEntry, mascara, onChangeText, ...rest }: TextInputProps & { rotulo: string; erro?: string; mascara?: Mascara }) {
+export function Campo({ rotulo, erro, secureTextEntry, mascara, onChangeText, contador, ...rest }: TextInputProps & { rotulo: string; erro?: string; mascara?: Mascara; contador?: boolean }) {
   const t = useTheme(); const [ver, setVer] = React.useState(false);
   const input = (
     <TextInput accessibilityLabel={rotulo} placeholderTextColor={t.muted} secureTextEntry={secureTextEntry && !ver} maxLength={rest.multiline ? 4000 : 300}
@@ -67,6 +67,7 @@ export function Campo({ rotulo, erro, secureTextEntry, mascara, onChangeText, ..
           </Pressable>
         </View>
       ) : input}
+      {contador ? (() => { const max = rest.multiline ? 4000 : 300; const n = String(rest.value ?? '').length; return <Text accessibilityLabel={`${n} de ${max} caracteres`} testID={rest.testID ? `${rest.testID}-contador` : undefined} style={{ color: n >= max * 0.9 ? t.danger : t.muted, fontSize: 12, textAlign: 'right' }}>{n}/{max}</Text>; })() : null}
       {erro ? <Text style={{ color: t.danger }}>{erro}</Text> : null}
     </View>
   );
