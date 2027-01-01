@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dataPrazo, precisaAviso, prazoVencido } from '../../src/lib/emailVerificacao';
+import { dataPrazo, precisaAviso, prazoVencido } from '../../src/lib/emailPrazo';
 const base = { exigido: true, verificado: false, prazo_em: '2027-01-30T12:00:00Z', email: 'a@b.com' };
 describe('aviso de confirmação de e-mail', () => {
   it('só avisa quem criou a conta pelo cadastro e ainda não confirmou', () => {
