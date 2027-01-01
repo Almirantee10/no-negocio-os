@@ -19,11 +19,11 @@ export function BotaoSistema({ children, local, variante = 'secundario', caminho
   return <a className={`btn btn-${variante}`} href={href} onClick={ir}>{children}</a>;
 }
 // Teste grátis de 7 dias: leva ao mesmo cadastro do aplicativo (sem cartão de crédito).
-export function BotaoTeste({ local, variante = 'primario', children = 'Começar teste grátis', nota = false }: { local: string; variante?: 'primario' | 'secundario'; children?: ReactNode; nota?: boolean }) {
+export function BotaoTeste({ local, variante = 'primario', children = 'Começar teste grátis', nota = false, segmento }: { local: string; variante?: 'primario' | 'secundario'; children?: ReactNode; nota?: boolean; segmento?: 'agro' | 'urbano' | 'interna' }) {
   const [href, setHref] = useState(SITE.sistemaUrl + '/cadastro');
-  useEffect(() => setHref(comUtm(SITE.sistemaUrl + '/cadastro')), []);
+  useEffect(() => setHref(comUtm(SITE.sistemaUrl + '/cadastro', segmento ? { segmento } : {})), [segmento]); // o cadastro confirma ou troca a solução escolhida
   const ir = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    track('clique_teste_gratis', { local });
+    track('clique_teste_gratis', { local, segmento });
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault(); const destino = href; setTimeout(() => window.location.assign(destino), 250);
   };

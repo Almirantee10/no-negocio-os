@@ -7,7 +7,7 @@ import { BotaoTeste, BotaoSistema } from '@/components/Comercial';
 import { track } from '@/lib/track';
 
 // Cabeçalho fixo: no celular fica em uma linha (logo, "Ver planos" e menu); no computador mostra os links.
-const ITENS: [string, string][] = [['Início', '#inicio'], ['Funcionalidades', '#funcionalidades'], ['Demonstração', '#demonstracao'], ['Planos', '#planos'], ['Dúvidas frequentes', '#duvidas']];
+const ITENS: [string, string][] = [['Início', '#inicio'], ['Profissões', '#profissoes'], ['Funcionalidades', '#funcionalidades'], ['Demonstração', '#demonstracao'], ['Planos', '#planos'], ['Dúvidas frequentes', '#duvidas']];
 export function Topo() {
   const [aberto, setAberto] = useState(false); const ref = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -22,7 +22,7 @@ export function Topo() {
   return (
     <header className="topo" ref={ref}><div className="wrap topo-in">
       <a className="marca" href="/" aria-label="No Negócio O.S. — voltar ao início" onClick={(e) => { fechar(); if (location.pathname === '/') { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); } }}><Image src="/logo-icone.png" alt="" width={32} height={32} priority /><span><strong>No Negócio</strong> <b>O.S.</b><small>Gestão mais eficiente</small></span></a>
-      <nav className="topo-nav" aria-label="Principal"><a href="#inicio">Início</a><a href="#funcionalidades">Funcionalidades</a><a href="#demonstracao">Demonstração</a><a href="#planos">Planos</a><a href="#duvidas">Dúvidas frequentes</a></nav>
+      <nav className="topo-nav" aria-label="Principal"><a href="#inicio">Início</a><a href="#profissoes">Profissões</a><a href="#funcionalidades">Funcionalidades</a><a href="#demonstracao">Demonstração</a><a href="#planos">Planos</a><a href="#duvidas">Dúvidas frequentes</a></nav>
       <div className="topo-dir">
         <span className="so-desk"><TemaBotao /></span>{zap ? <a className="so-desk topo-zap" href={zap} target="_blank" rel="noopener noreferrer" onClick={() => track('clique_whatsapp', { local: 'topo' })}>WhatsApp</a> : null}<span className="so-desk"><BotaoSistema local="topo_entrar">Entrar</BotaoSistema></span><span className="so-desk"><BotaoTeste local="topo">Começar teste grátis</BotaoTeste></span>
         <a className="btn btn-primario btn-sm so-cel" href="#planos" onClick={fechar}>Ver planos</a>

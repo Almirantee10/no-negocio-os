@@ -333,3 +333,27 @@ html{scroll-padding-top:68px;interpolate-size:allow-keywords}
 .acoes .btn,.acoes .teste-bt .btn{min-height:52px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}
 @media(min-width:701px){.acoes .btn,.acoes .teste-bt .btn{min-width:240px}}
 @media(max-width:700px){.acoes{align-items:stretch}.acoes .btn,.acoes .teste-bt,.acoes .teste-bt .btn{width:100%}.acoes>a.btn,.acoes>span{flex:0 0 auto}}
+
+/* Profissões: cartões expansíveis (acordeão acessível; vários podem ficar abertos). */
+.prof{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start;margin-top:28px}
+.prof-col{display:flex;flex-direction:column;gap:18px;min-width:0}
+.pf{background:var(--card);border:1px solid var(--borda);border-radius:16px;overflow:hidden;transition:border-color .2s,box-shadow .2s}
+.pf:hover,.pf.on{border-color:var(--verde-esc)}.pf.on{box-shadow:0 8px 26px rgba(20,61,44,.13)}
+.pf-cab{display:flex;align-items:center;gap:16px;width:100%;text-align:left;background:transparent;border:0;color:inherit;font:inherit;cursor:pointer;padding:20px;min-height:88px}
+.pf-cab:focus-visible{outline:3px solid var(--foco);outline-offset:-3px}
+.pf-ico{flex:none;width:56px;height:56px;border-radius:14px;background:rgba(22,101,52,.12);color:var(--verde-esc);display:flex;align-items:center;justify-content:center}
+.pf-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}.pf-tx strong{font-size:19px;line-height:1.25}
+.pf-desc{color:var(--txt2);font-size:15px;line-height:1.45}.pf-cta{color:var(--verde-esc);font-weight:700;font-size:14px;margin-top:4px}
+.pf-seta{flex:none;color:var(--verde-esc);display:flex;transition:transform .3s ease}.pf.on .pf-seta{transform:rotate(180deg)}
+.pf-corpo{display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows .32s ease,visibility 0s linear .32s}
+.pf.on .pf-corpo{grid-template-rows:1fr;visibility:visible;transition:grid-template-rows .32s ease,visibility 0s}
+.pf-in{overflow:hidden;min-height:0}.pf-cont{padding:4px 20px 22px;border-top:1px solid var(--borda)}
+.pf-intro{font-size:17px;line-height:1.55;margin:16px 0 4px}.pf-cont h4{font-size:16px;margin:18px 0 2px}.pf-cont .lista li{font-size:16px;line-height:1.5}
+.pf-cont .frase{font-size:17px;margin:20px 0 6px}
+.pf-imgs{display:flex;flex-wrap:wrap;gap:14px;margin:18px 0 4px;align-items:flex-start}.pf-imgs figure{margin:0;flex:1 1 240px;min-width:0}.pf-imgs figure.pf-pdf{flex:0 1 200px}
+.pf-imgs img{width:100%;height:auto;border-radius:10px;border:1px solid var(--borda);display:block}.pf-imgs figcaption{font-size:13px;color:var(--mut);margin-top:6px;line-height:1.4}
+.pf-bts{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}.pf-bts>.btn,.pf-bts>.teste-bt{flex:1 1 220px}.pf-bts>.btn{align-self:flex-start}.pf-bts .teste-bt .btn{width:100%;flex:none}
+.prof-outra{margin:32px auto 0;max-width:720px;text-align:center;background:var(--card);border:1px solid var(--borda);border-radius:16px;padding:26px 22px}
+.prof-outra h3{font-size:22px;margin:0 0 8px}.prof-outra p{color:var(--txt2);font-size:17px;line-height:1.55;margin:0 0 16px}
+@media(max-width:860px){.prof{display:flex;flex-direction:column;gap:14px}.prof-col{display:contents}.pf-cab{padding:16px;gap:12px}.pf-ico{width:48px;height:48px}.pf-cont{padding:4px 16px 20px}}
+@media(prefers-reduced-motion:reduce){.pf-corpo,.pf-seta,.pf{transition:none}}

@@ -3,7 +3,7 @@ import { PLANOS, SITE, brl } from '@/lib/config';
 import { Faq, PERGUNTAS } from '@/components/Faq';
 import { Video } from '@/components/Video';
 import { HeroVisual, Notebook, Celular } from '@/components/Telas';
-import { Segmentos } from '@/components/Segmentos';
+import { Profissoes } from '@/components/Profissoes';
 import { Galeria } from '@/components/Galeria';
 import { Efeitos, RolagemUi } from '@/components/Efeitos';
 import { Topo } from '@/components/Topo';
@@ -45,15 +45,11 @@ export default function Home() {
       <section className="hero" id="inicio"><div className="wrap hero-g"><div className="hero-t">
         <h1>Pare de perder dinheiro por falta de gestão.</h1>
         <p className="sub">Organize suas ordens de serviço, controle sua equipe e acompanhe seu faturamento em um só lugar.</p>
-        <div className="acoes"><BotaoTeste local="hero" nota /><a className="btn btn-secundario" href="#planos">Conhecer os planos</a></div>
+        <div className="acoes"><BotaoTeste local="hero" nota /><Zap local="hero">Falar pelo WhatsApp</Zap></div>
         <p className="mini">Gestão completa de ordens de serviço para empresas e profissionais que querem trabalhar de forma mais organizada, profissional e eficiente.</p>
       </div><HeroVisual /></div></section>
 
-      <section className="secao alt" id="problemas"><div className="wrap">
-        <h2>Quanto dinheiro você perde por não ter controle dos seus atendimentos?</h2>
-        <ul className="prob">{PROBLEMAS.map(([Ico, t]) => <li key={t}><Ico size={26} weight="duotone" aria-hidden /><span>{t}</span></li>)}</ul>
-        <p className="frase">Seu problema pode não ser a falta de clientes. Pode ser a falta de controle sobre os serviços que você já realiza.</p>
-      </div></section>
+      <Profissoes />
 
       <section className="secao" id="solucao"><div className="wrap duas">
         <div><h2>Do primeiro atendimento ao recebimento. Tudo em um só lugar.</h2>
@@ -64,23 +60,27 @@ export default function Home() {
         <div className="par"><Notebook img="d-os-detalhe" alt="Detalhe de uma ordem de serviço com situação, resumo financeiro e tópicos do atendimento" /><div className="par-cel"><Celular img="m-nova-os" alt="Abertura de nova ordem de serviço no celular" /></div></div>
       </div></section>
 
-      <section className="secao alt" id="funcionalidades"><div className="wrap"><h2>Tudo o que o seu atendimento precisa</h2>
-        <div className="func">{FUNCOES.map(([Ico, t, d]) => <div className="func-i" key={t}><Ico size={28} weight="duotone" aria-hidden /><h3>{t}</h3><p>{d}</p></div>)}</div></div></section>
-
-      <div className="wrap acoes centro cta-faixa"><BotaoTeste local="funcionalidades" nota /></div>
-
       <div id="demonstracao">
         {SITE.videoUrl ? <Video /> : null}
         <Galeria />
         <div className="wrap acoes centro dem-bt"><BotaoTeste local="demonstracao" nota /><Zap local="demonstracao">Quero tirar minhas dúvidas</Zap></div>
       </div>
 
-      <Segmentos />
+      <section className="secao" id="funcionalidades"><div className="wrap"><h2>Tudo o que o seu atendimento precisa</h2>
+        <div className="func">{FUNCOES.map(([Ico, t, d]) => <div className="func-i" key={t}><Ico size={28} weight="duotone" aria-hidden /><h3>{t}</h3><p>{d}</p></div>)}</div></div></section>
 
-      <section className="secao alt" id="beneficios"><div className="wrap"><h2>Mais controle. Menos desperdício. Uma gestão mais eficiente.</h2>
+      <div className="wrap acoes centro cta-faixa"><BotaoTeste local="funcionalidades" nota /></div>
+
+      <section className="secao alt" id="problemas"><div className="wrap">
+        <h2>Quanto dinheiro você perde por não ter controle dos seus atendimentos?</h2>
+        <ul className="prob">{PROBLEMAS.map(([Ico, t]) => <li key={t}><Ico size={26} weight="duotone" aria-hidden /><span>{t}</span></li>)}</ul>
+        <p className="frase">Seu problema pode não ser a falta de clientes. Pode ser a falta de controle sobre os serviços que você já realiza.</p>
+      </div></section>
+
+      <section className="secao" id="beneficios"><div className="wrap"><h2>Mais controle. Menos desperdício. Uma gestão mais eficiente.</h2>
         <ul className="recursos">{BENEFICIOS.map((r) => <li key={r}>{r}</li>)}</ul></div></section>
 
-      <section className="secao" id="planos"><div className="wrap"><h2 className="centro">Escolha o plano ideal para o seu negócio.</h2>
+      <section className="secao alt" id="planos"><div className="wrap"><h2 className="centro">Escolha o plano ideal para o seu negócio.</h2>
         <p className="lead centro">Uma gestão completa, com o plano adequado ao tamanho da sua equipe.</p>
         <div className="planos">{PLANOS.map((p) => <PlanoCartao key={p.id} id={p.id} nome={p.nome} preco={brl(p.normal)} itens={itensPlano(p)} destaque={p.id === 'master'}>
           <div className="plano-bt"><BotaoSistema local={`plano_${p.id}`} variante="primario" plano={p.id} caminho={`/contratar?plano=${p.id}`}>Contratar plano {p.nome}</BotaoSistema>
@@ -96,7 +96,7 @@ export default function Home() {
           <a href="/cancelamento-e-reembolso">Política de Cancelamento e Reembolso</a></div></div>
       </div></section>
 
-      <section className="secao alt" id="duvidas"><div className="wrap estreito"><h2>Perguntas frequentes</h2><Faq />
+      <section className="secao" id="duvidas"><div className="wrap estreito"><h2>Perguntas frequentes</h2><Faq />
         <div className="acoes centro" style={{ marginTop: 22 }}><Zap local="faq">Falar pelo WhatsApp</Zap></div></div></section>
 
       <section className="final" id="contratar"><div className="wrap"><h2>Seu negócio merece mais do que uma gestão improvisada.</h2>
