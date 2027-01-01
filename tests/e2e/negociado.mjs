@@ -30,7 +30,7 @@ try {
   await page.getByTestId('negociado-restaurar').click(); await page.waitForTimeout(500);
   check((await page.getByTestId('resumo-total').innerText()).includes('1.200,00'), 'restaurar volta ao valor calculado');
   // Troca de modalidade (sem registros de horas/km): Hora e KM esconde Serviços? há serviço lançado, então permanece
-  await page.getByTestId('topico-geral').click(); await page.getByTestId('modalidade-hora_corrida').click();
+  await page.getByTestId('topico-cadastro').click(); await page.getByTestId('modalidade-hora_corrida').click();
   await page.getByTestId('aviso-modalidade').waitFor({ timeout: 5000 }); check(true, 'aviso ao trocar modalidade com serviços lançados');
   await page.getByTestId('confirmar-modalidade').click(); await page.getByTestId('topico-km_ini').waitFor({ timeout: 8000 }); check(true, 'Hora e KM mostra KM e Mão de obra após a troca');
   // Hora e KM novo: sem aba Serviços

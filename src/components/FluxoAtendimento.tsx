@@ -40,6 +40,8 @@ import { AcoesPdf } from './AcoesPdf';
 import { AntesDepois, FotosFase } from './FotosFase';
 import { AbaFotosOs, BotaoFotoAtendimento, CampoFotos } from './AbaFotosOs';
 import { Seletor } from './Seletor';
+import { CadastroOs } from './CadastroOs';
+import { Icone } from './Icone';
 import { permiteHoraCorrida } from '../lib/tiposNegocio';
 import { usaHorasKm } from '../lib/tiposNegocio';
 import { RecebimentoInterno } from './RecebimentoInterno';
@@ -307,9 +309,8 @@ export function FluxoAtendimento(p: Props) {
     {ajusteForm}{historicoAjustes}{linhaDoTempo}
   </>);
 
-  const renderConteudo = () => {
-    switch (topico) {
-      case 'geral': return <>
+  const cadSalvar = useRef<(() => Promise<void>) | null>(null);
+  const blocoModalidade = (<>
         {!interna && editavelOs && permiteHoraCorrida(os.tipo_negocio) ? <Cartao testID="bloco-modalidade">
           <Texto style={{ fontWeight: '700' }}>Modalidade de cobrança</Texto>
           <View style={{ flexDirection: 'row', gap: 8 }}>{[['hora_corrida', 'Hora e KM'], ['valor_fechado', 'Valor fechado']].map(([id, r]) => <Botao key={id} titulo={r} variante={os.modalidade === id ? 'primario' : 'secundario'} style={{ flex: 1 }} testID={`modalidade-${id}`} onPress={() => { if (id === os.modalidade) { setNovaMod(null); return; } const tem = ctx.temHoras || ctx.temKm || ctx.temServicos; if (tem) setNovaMod(id); else void p.run(() => m.atualizar.mutateAsync({ id: os.id, campos: { modalidade: id } }), 'Modalidade alterada.'); }} />)}</View>
@@ -318,6 +319,13 @@ export function FluxoAtendimento(p: Props) {
             <View style={{ flexDirection: 'row', gap: 8 }}><Botao titulo="Cancelar" variante="secundario" style={{ flex: 1 }} onPress={() => setNovaMod(null)} /><Botao titulo="Confirmar troca" style={{ flex: 1 }} testID="confirmar-modalidade" onPress={() => { const x = novaMod; setNovaMod(null); void p.run(() => m.atualizar.mutateAsync({ id: os.id, campos: { modalidade: x } }), 'Modalidade alterada.'); }} /></View>
           </View> : null}
         </Cartao> : null}
+        {!interna && !editavelOs && permiteHoraCorrida(os.tipo_negocio) ? <Texto muted>Modalidade de cobrança: {os.modalidade === 'hora_corrida' ? 'Hora e KM' : 'Valor fechado'}</Texto> : null}
+  </>);
+
+  const renderConteudo = () => {
+    switch (topico) {
+      case 'cadastro': return <CadastroOs os={os} editavel={editavelOs} salvar={async (campos) => { await m.atualizar.mutateAsync({ id: os.id, campos }); }} registrar={(fn) => { cadSalvar.current = fn; }}>{blocoModalidade}</CadastroOs>;
+      case 'geral': return <>
         {interna ? <RecebimentoInterno os={os as any} empresaNome={emp?.nome ?? ''} equipamento={eq ?? 'equipamento'} editavel={editavelOs} midias={midias} /> : null}
         <Campo rotulo="Observações iniciais" value={campos.obs_iniciais} onChangeText={(v) => editar({ obs_iniciais: v })} multiline testID="obs-iniciais" />
         {!['aguardando_finalizacao'].includes(os.status) && proximosStatus(os.status).some((x) => !['concluida', 'aguardando_finalizacao', 'em_atendimento', 'pausada'].includes(x)) ? <View style={{ gap: 8 }} testID="status-rapido">
@@ -491,6 +499,7 @@ export function FluxoAtendimento(p: Props) {
   const statusBase = (id: TopicoId): 'ok' | 'pend' | 'vazio' => {
     const tem = (...tp: string[]) => itens.some((i) => tp.includes(i.tipo));
     switch (id) {
+      case 'cadastro': return String((os as any).descricao ?? '').trim() ? 'ok' : 'pend';
       case 'geral': return 'ok';
       case 'km': return kmPend ? 'pend' : data.deslocamentos.length ? 'ok' : 'vazio';
       case 'km_ini': return data.deslocamentos.some((d) => d.km_ini != null) ? 'ok' : 'vazio';
@@ -521,7 +530,7 @@ export function FluxoAtendimento(p: Props) {
     setMsgSalvar(null); setEstSalvar('normal');
     if (topico === 'pagamento') { const e = validarPagamento(condPag); if (e) { setAviso(e); setMsgSalvar(e); setEstSalvar('erro'); return; } }
     setAvancando(true);
-    try { await p.salvarAgora?.(); } catch (e: any) { setAvancando(false); const m = e?.message ?? 'Não foi possível salvar esta etapa. Tente novamente.'; setAviso(m); setMsgSalvar(m); setEstSalvar('erro'); return; }
+    try { if (topico === 'cadastro') await cadSalvar.current?.(); else await p.salvarAgora?.(); } catch (e: any) { setAvancando(false); const m = e?.message ?? 'Não foi possível salvar esta etapa. Tente novamente.'; setAviso(m); setMsgSalvar(m); setEstSalvar('erro'); return; }
     try { confirmar(topico); setEstSalvar('salvo'); await new Promise((r) => setTimeout(r, 1000)); if (proximo) ir(proximo.id); else setFinalizar(true); rolarTopo(); } finally { setAvancando(false); setEstSalvar('normal'); }
   };
   const continuarEtapa = () => { confirmar(topico); if (proximo) ir(proximo.id); else setFinalizar(true); rolarTopo(); };
@@ -544,7 +553,7 @@ export function FluxoAtendimento(p: Props) {
     return desk ? (
       <Pressable key={tp.id} onPress={() => ir(tp.id)} accessibilityRole="button" accessibilityLabel={`Tópico ${tp.rotulo}`} testID={`topico-${tp.id}`}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 12, borderRadius: 10, backgroundColor: ativo ? MENU.sel : 'transparent' }}>
-        <Ionicons name={tp.icone as any} size={18} color={ativo ? MENU.verde : MENU.texto} />
+        {tp.id === 'cadastro' ? <Icone nome="IdentificationCard" tamanho={18} cor={ativo ? MENU.verde : MENU.texto} ativo={ativo} /> : <Ionicons name={tp.icone as any} size={18} color={ativo ? MENU.verde : MENU.texto} />}
         <Texto style={{ flex: 1, fontWeight: ativo ? '800' : '600', color: ativo ? MENU.verde : MENU.texto }}>{tp.rotulo}</Texto>
         {alerta ? <PontoPendente tamanho={9} testID={`pendente-${tp.id}`} /> : <View testID={`status-${tp.id}`} accessibilityLabel={`Etapa ${tp.rotulo}: ${st === 'ok' ? 'preenchida' : st === 'pend' ? 'com pendência' : st === 'verm' ? 'etapa não revisada' : 'não preenchida'}`} style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: COR_STATUS[st] }} />}
       </Pressable>) : (
@@ -552,7 +561,7 @@ export function FluxoAtendimento(p: Props) {
         onLayout={(e) => { abasPos.current[tp.id] = { x: e.nativeEvent.layout.x, w: e.nativeEvent.layout.width }; if (ativo) centralizarAba(tp.id); }}
         style={{ alignItems: 'center', justifyContent: 'center', minWidth: 78, minHeight: 64, paddingHorizontal: 8, gap: 4, borderBottomWidth: 3, borderBottomColor: ativo ? (tema.claro ? tema.premium : tema.primary) : 'transparent' }}>
         <View style={{ position: 'relative' }}>
-          <Ionicons name={tp.icone as any} size={22} color={ativo ? (tema.claro ? tema.premium : tema.primary) : tema.muted} />
+          {tp.id === 'cadastro' ? <Icone nome="IdentificationCard" tamanho={22} cor={ativo ? (tema.claro ? tema.premium : tema.primary) : tema.muted} ativo={ativo} /> : <Ionicons name={tp.icone as any} size={22} color={ativo ? (tema.claro ? tema.premium : tema.primary) : tema.muted} />}
           <View style={{ position: 'absolute', top: -5, right: -9, borderRadius: 7, borderWidth: 2, borderColor: tema.card, padding: 0 }}>
             {alerta ? <PontoPendente tamanho={9} testID={`pendente-${tp.id}`} /> : <View testID={`status-${tp.id}`} accessibilityLabel={`Etapa ${tp.rotulo}: ${st === 'ok' ? 'preenchida' : st === 'pend' ? 'com pendência' : st === 'verm' ? 'etapa não revisada' : 'não preenchida'}`} style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: COR_STATUS[st] }} />}
           </View>

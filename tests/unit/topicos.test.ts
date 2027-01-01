@@ -17,7 +17,7 @@ describe('tópicos da O.S.', () => {
   it('interna nunca tem horas/km e tem testes e mão de obra', () => {
     const i = ids({ tipoNegocio: 'interna', modalidade: 'hora_corrida', temHoras: true, temKm: true });
     expect(i).not.toContain('horas'); expect(i).not.toContain('km'); expect(i).toContain('qualidade');
-    expect(topicosDisponiveis({ tipoNegocio: 'interna' })[0].rotulo).toBe('Recebimento');
+    expect(topicosDisponiveis({ tipoNegocio: 'interna' })[0].rotulo).toBe('Cadastro'); expect(topicosDisponiveis({ tipoNegocio: 'interna' })[1].rotulo).toBe('Recebimento');
   });
   const base = { usaHoras: true, usaKm: true, modoHoras: 'automatico', iniciado: true, encerrado: false, deslocamentos: [{ km_ini: 10, km_fim: null }], diagnostico: '', servico: 'x', fotosObrigatorias: false, fotosAntes: 0, fotosDepois: 0, assinCliente: false, assinTecnico: true };
   it('pendências apontam o tópico', () => {
@@ -116,9 +116,9 @@ describe('valor final negociado', () => {
   });
   it('Hora e KM esconde Serviços (sem serviço lançado); Valor fechado esconde Mão de obra e KM', () => {
     const hk = topicosDisponiveis({ tipoNegocio: 'agro', modalidade: 'hora_corrida' }).map((t) => t.id);
-    expect(hk).toEqual(['geral', 'km_ini', 'horas', 'pecas', 'diagnostico', 'km_fim', 'fotos', 'despesas', 'financeiro', 'pagamento', 'assinaturas']);
+    expect(hk).toEqual(['cadastro', 'geral', 'km_ini', 'horas', 'pecas', 'diagnostico', 'km_fim', 'fotos', 'despesas', 'financeiro', 'pagamento', 'assinaturas']);
     const vf = topicosDisponiveis({ tipoNegocio: 'agro', modalidade: 'valor_fechado' }).map((t) => t.id);
-    expect(vf).toEqual(['geral', 'servicos', 'pecas', 'diagnostico', 'fotos', 'despesas', 'financeiro', 'pagamento', 'assinaturas']);
+    expect(vf).toEqual(['cadastro', 'geral', 'servicos', 'pecas', 'diagnostico', 'fotos', 'despesas', 'financeiro', 'pagamento', 'assinaturas']);
     expect(topicosDisponiveis({ tipoNegocio: 'agro', modalidade: 'hora_corrida', temServicos: true }).map((t) => t.id)).toContain('servicos');
   });
 });
@@ -151,9 +151,17 @@ describe('etapas KM inicial e final', () => {
   });
   it('CA-09/10/11/21/22: ordem das etapas e modalidades', () => {
     const ids = (c: any) => topicosDisponiveis(c).map((x) => x.id);
-    expect(ids({ tipoNegocio: 'agro', modalidade: 'hora_corrida' })).toEqual(['geral', 'km_ini', 'horas', 'pecas', 'diagnostico', 'km_fim', 'fotos', 'despesas', 'financeiro', 'pagamento', 'assinaturas']);
+    expect(ids({ tipoNegocio: 'agro', modalidade: 'hora_corrida' })).toEqual(['cadastro', 'geral', 'km_ini', 'horas', 'pecas', 'diagnostico', 'km_fim', 'fotos', 'despesas', 'financeiro', 'pagamento', 'assinaturas']);
     expect(ids({ tipoNegocio: 'agro', modalidade: 'hora_corrida', modoKm: 'total' })).toEqual(expect.arrayContaining(['km']));
     expect(ids({ tipoNegocio: 'agro', modalidade: 'hora_corrida', modoKm: 'total' })).not.toContain('km_ini');
     expect(ids({ tipoNegocio: 'agro', modalidade: 'valor_fechado' })).not.toContain('km_fim');
+  });
+});
+
+describe('aba Cadastro', () => {
+  it('é sempre a primeira etapa, em todos os segmentos e modalidades', () => {
+    for (const c of [{ tipoNegocio: 'agro', modalidade: 'hora_corrida' }, { tipoNegocio: 'agro', modalidade: 'valor_fechado' }, { tipoNegocio: 'urbano', modalidade: 'hora_corrida' }, { tipoNegocio: 'urbano', modalidade: 'valor_fechado' }, { tipoNegocio: 'interna' }]) {
+      const l = topicosDisponiveis(c as any); expect(l[0].id).toBe('cadastro'); expect(l[0].rotulo).toBe('Cadastro'); expect(l.filter((t) => t.id === 'cadastro')).toHaveLength(1); expect(l[1].id).toBe('geral');
+    }
   });
 });

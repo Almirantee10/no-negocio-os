@@ -1,9 +1,10 @@
 // Tópicos da O.S. aberta (central de atendimento com navegação livre). Funções puras, testadas em tests/unit/topicos.test.ts.
-export type TopicoId = 'geral' | 'km' | 'km_ini' | 'km_fim' | 'horas' | 'servicos' | 'pecas' | 'diagnostico' | 'orcamento' | 'fotos' | 'despesas' | 'financeiro' | 'pagamento' | 'qualidade' | 'pronta' | 'assinaturas';
+export type TopicoId = 'cadastro' | 'geral' | 'km' | 'km_ini' | 'km_fim' | 'horas' | 'servicos' | 'pecas' | 'diagnostico' | 'orcamento' | 'fotos' | 'despesas' | 'financeiro' | 'pagamento' | 'qualidade' | 'pronta' | 'assinaturas';
 export type Topico = { id: TopicoId; rotulo: string; icone: string };
 export type CtxTopicos = { tipoNegocio?: string | null; modalidade?: string | null; temHoras?: boolean; temKm?: boolean; temServicos?: boolean; modoKm?: string | null };
 
 const T: Record<TopicoId, Topico> = {
+  cadastro: { id: 'cadastro', rotulo: 'Cadastro', icone: 'id-card-outline' },
   geral: { id: 'geral', rotulo: 'Geral', icone: 'clipboard-outline' },
   km: { id: 'km', rotulo: 'KM total', icone: 'navigate-outline' },
   km_ini: { id: 'km_ini', rotulo: 'KM inicial', icone: 'navigate-outline' },
@@ -28,7 +29,7 @@ export function usaKm(c: CtxTopicos) { return c.tipoNegocio !== 'interna' && (c.
 
 export function topicosDisponiveis(c: CtxTopicos): Topico[] {
   const interna = c.tipoNegocio === 'interna';
-  const l: Topico[] = [interna ? { ...T.geral, rotulo: 'Recebimento' } : T.geral];
+  const l: Topico[] = [T.cadastro, interna ? { ...T.geral, rotulo: 'Recebimento' } : T.geral];
   // Hora e KM: KM inicial vem antes da mão de obra e KM final depois do diagnóstico. Na modalidade de KM total existe uma única etapa.
   const kmTotal = usaKm(c) && c.modoKm === 'total'; const kmSep = usaKm(c) && !kmTotal;
   if (kmSep) l.push(T.km_ini);
