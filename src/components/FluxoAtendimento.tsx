@@ -419,7 +419,7 @@ export function FluxoAtendimento(p: Props) {
       case 'orcamento': return p.salvarAgora ? <EtapaOrcamento os={os as any} itens={itens} setItens={setItens} desconto={adjR.desconto} editavel={editavelOs} empresaNome={emp?.nome} salvarAgora={p.salvarAgora} diagnostico={campos.diagnostico} defeito={campos.defeito} /> : null;
       case 'fotos': return <>
         {entrada.fotos_obrigatorias ? <Texto muted>Fotos antes e depois são obrigatórias nesta empresa.</Texto> : null}
-        <AbaFotosOs osId={os.id} midias={midias} deslocamentos={data.deslocamentos} editavel={editavelOs} />
+        <AbaFotosOs osId={os.id} midias={midias} deslocamentos={data.deslocamentos} editavel={editavelOs} usaKm={usaK} />
       </>;
       case 'despesas': return <><SeletorItens itens={itens} onChange={setItens} grupo="despesas" salvar={p.salvarAgora} categoriaId={os.categoria_equipamento_id} /><Cartao><Texto muted>Despesas adicionais {formatBRL(sub(['despesa']))}</Texto></Cartao></>;
       case 'pagamento': return <EtapaPagamento total={adjR.total} valor={condPag} onChange={mudarPag} {...(interna ? {} : { onPrevia: () => void verPrevia(), carregandoPrevia: previa, erroPrevia, onWhats: () => void enviarPrevia(), enviandoWhats: enviandoPrevia, avisoPrevia })} />;

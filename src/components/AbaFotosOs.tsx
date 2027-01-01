@@ -158,7 +158,7 @@ export function JanelaFotos({ osId, momentoInicial = 'antes', momentoFixo, onFec
 }
 
 // Aba de fotos da O.S.: (1) fotos do deslocamento (KM) e (2) fotos do serviço, em seções independentes e compactas.
-export function AbaFotosOs({ osId, midias, deslocamentos, editavel }: { osId: string; midias: Midia[]; deslocamentos: any[]; editavel: boolean }) {
+export function AbaFotosOs({ osId, midias, deslocamentos, editavel, usaKm = true }: { osId: string; midias: Midia[]; deslocamentos: any[]; editavel: boolean; usaKm?: boolean }) {
   const t = useTheme(); const router = useRouter(); const uso = useFotosUso(osId).data; const cheio = !!uso && uso.usadas >= uso.limite; const { classificarMidia, excluirMidia } = useOsMutations();
   const [zoom, setZoom] = useState<string | null>(null); const [janela, setJanela] = useState(false); const [galeria, setGaleria] = useState<number | null>(null); const [ok, setOk] = useState<string | null>(null); const [erro, setErro] = useState<string | null>(null);
   const km = cartoesKm(deslocamentos); const servico = fotosDoServico(midias);
@@ -192,7 +192,7 @@ export function AbaFotosOs({ osId, midias, deslocamentos, editavel }: { osId: st
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Ionicons name="construct-outline" size={20} color={t.fg} /><Text style={{ color: t.fg, fontWeight: '800', fontSize: 16 }}>Fotos do serviço</Text></View>
           {uso ? <Text testID="fotos-uso" style={{ color: cheio ? '#DC2626' : t.muted, fontSize: 13, fontWeight: '600' }}>{textoUso(uso, 0)}</Text> : null}
         </View>
-        {uso ? <Texto muted style={{ fontSize: 12 }}>As fotos do KM não entram nessa conta.</Texto> : null}
+        {uso && (usaKm || km.length) ? <Texto muted style={{ fontSize: 12 }}>As fotos do KM não entram nessa conta.</Texto> : null}
         {cheio ? <View testID="fotos-limite" style={{ gap: 6 }}><Erro mensagem={msgLimiteFotos(uso!.limite, uso!.plano)} />{uso!.plano === 'pro' ? <Botao titulo="Conhecer o plano MASTER" variante="secundario" onPress={() => router.push('/assinatura')} style={{ minHeight: 44 }} /> : null}</View> : null}
         {!servico.length ? <Texto muted testID="servico-vazio">Nenhuma foto do serviço ainda.</Texto> : null}
         {MOMENTOS.map((m) => { const l = porMomento(servico, m.id); if (!l.length) return null; const c = COR_MOMENTO[m.id];
