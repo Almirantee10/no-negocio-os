@@ -23,4 +23,9 @@ describe('painel por segmento', () => {
   it('sem permissão financeira: cartão sem valores', () => { expect(ids({ financeiro: false, horas: false, km: false, oficina: true })).toEqual({ p: ['finalizadas', 'em_andamento'], e: ['responsavel', 'atrasadas', 'aguardando_aprovacao'] }); });
   it('empresa mista vê horas e KM do segmento externo', () => { const p = perfilPainel(['interna', 'agro']); expect(p.rec.horas && p.rec.km).toBe(true); expect(p.oficina).toBe(false); });
   it('idsCartao é a fonte única', () => { expect(idsCartao({ oficina: false, horas: true, km: false }).principais).toContain('horas'); });
+  it('análises por segmento', () => {
+    expect(perfilPainel(['interna']).analise).toEqual({ tempos: true, orcamentos: true, servicos: true, equipamentos: true, porTipo: false });
+    expect(perfilPainel(['agro']).analise).toEqual({ tempos: false, orcamentos: false, servicos: false, equipamentos: true, porTipo: true });
+    expect(perfilPainel(['urbano']).analise).toMatchObject({ tempos: false, orcamentos: true, servicos: true, equipamentos: false, porTipo: true });
+  });
 });

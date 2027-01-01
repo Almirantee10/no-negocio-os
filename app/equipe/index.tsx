@@ -16,6 +16,8 @@ import { Botao, Cabecalho, Campo, Cartao, Carregando, Chip, Erro, Sucesso, Tela,
 import { EsqueletoCartoesOs, EstadoLista } from '../../src/components/EstadosOs';
 import { AbasContador, BotaoCartao, CartaoPadrao, Pilula, casa } from '../../src/components/ListaPadrao';
 import { SeletorPerfil, SeletorPermissoes } from '../../src/components/SeletorPermissoes';
+import { perfilPainel } from '../../src/lib/painelSegmento';
+import { tiposDaEmpresa } from '../../src/lib/tiposNegocio';
 import { perfilDe, validaCriacao, type Perfil } from '../../src/lib/perfis';
 
 const ROTULO_PAPEL: Record<string, string> = { proprietario: 'Proprietário (administrador e técnico)', gestor: 'Administrador', tecnico: 'Técnico' };
@@ -115,7 +117,7 @@ function LimiteDesconto() {
     <Botao titulo="Salvar limite" variante="secundario" onPress={salvar} carregando={m.salvarEmpresa.isPending} testID="limite-salvar" /></Cartao>;
 }
 export default function MinhaEquipe() {
-  const router = useRouter(); const t = useTheme(); const { pode } = useSessao(); const eq = useEquipe(); const vg = useVagas(); const { acaoUsuario } = useEquipeMut();
+  const router = useRouter(); const t = useTheme(); const { pode, empresa: empP } = useSessao(); const recP = perfilPainel(tiposDaEmpresa(empP)).rec; const eq = useEquipe(); const vg = useVagas(); const { acaoUsuario } = useEquipeMut();
   const [per, setPer] = useState('mes'); const { ini, fim } = intervalo(per); const [fCliente, setFCliente] = useState<string | null>(null); const [fTipo, setFTipo] = useState<string | null>(null); const [fTec, setFTec] = useState<string | null>(null);
   const prod = useProdutividade(ini, fim, true, fCliente, fTipo); const cls = useClientes(''); const tc = useTiposECategorias(); const ativ = useAtividades(fTec, true);
   const [conv, setConv] = useState(false); const [edit, setEdit] = useState<string | null>(null); const [ok, setOk] = useState<string | null>(null); const [erro, setErro] = useState<string | null>(null);
@@ -164,7 +166,7 @@ export default function MinhaEquipe() {
         <Cartao key={p.user_id} testID={`prod-${p.nome}`}>
           <Text style={{ color: t.fg, fontWeight: '800' }}>{p.nome}{p.papel === 'proprietario' ? ' (administrador)' : ''}{p.ativo ? '' : ' · inativo'}</Text>
           <Texto>Atribuídas {p.atribuidas} · Finalizadas {p.finalizadas} · Pendentes {p.pendentes}</Texto>
-          <Texto muted>Horas {hhmm(p.horas)} · Km {String(p.km).replace('.', ',')} · Tempo médio {p.tempo_medio_min == null ? '—' : `${String(p.tempo_medio_min).replace('.', ',')} min`}</Texto>
+          {recP.horas || recP.km ? <Texto muted>{[recP.horas ? `Horas ${hhmm(p.horas)}` : null, recP.km ? `Km ${String(p.km).replace('.', ',')}` : null, recP.horas ? `Tempo médio ${p.tempo_medio_min == null ? '—' : `${String(p.tempo_medio_min).replace('.', ',')} min`}` : null].filter(Boolean).join(' · ')}</Texto> : null}
           {p.faturamento != null ? <Texto muted>Faturamento {formatBRL(p.faturamento)} · Descontos {formatBRL(p.descontos ?? 0)}</Texto> : null}
         </Cartao>))}
       <Texto style={{ fontWeight: '800', fontSize: 18 }}>Histórico de atividades</Texto>

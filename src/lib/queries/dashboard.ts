@@ -6,11 +6,11 @@ export type Dash = { os_abertas: number; os_atrasadas: number; os_concluidas: nu
   faturado?: number; recebido?: number; a_receber?: number; vencido?: number; despesas?: number; lucro_estimado?: number; ticket_medio?: number;
   por_mes?: { mes: string; faturado: number; recebido: number; despesas: number }[]; por_categoria?: { categoria: string; total: number }[] };
 
-export function useDashboard(ini: string, fim: string, tecnico?: string | null) {
+export function useDashboard(ini: string, fim: string, tecnico?: string | null, categoria: string | null = null) {
   const { empresa } = useSessao();
   return useQuery({
-    queryKey: ['dashboard', empresa?.id, ini, fim, tecnico ?? null], enabled: !!empresa,
-    queryFn: async () => { const { data, error } = await supabase.rpc('dashboard', { p_empresa: empresa!.id, p_ini: ini, p_fim: fim, p_tecnico: tecnico ?? null }); if (error) throw error; return data as Dash; },
+    queryKey: ['dashboard', empresa?.id, ini, fim, tecnico ?? null, categoria], enabled: !!empresa,
+    queryFn: async () => { const { data, error } = await supabase.rpc('dashboard', { p_empresa: empresa!.id, p_ini: ini, p_fim: fim, p_tecnico: tecnico ?? null, p_categoria: categoria }); if (error) throw error; return data as Dash; },
   });
 }
 
@@ -29,12 +29,12 @@ export function useIndicadoresAssistencia(ini: string, habilitado: boolean) {
 
 import type { LinhaDesempenho } from '../desempenho';
 // Indicadores por técnico (uma linha por técnico). Quem só é técnico recebe apenas a própria linha; o servidor valida a permissão.
-export function useDesempenhoTecnicos(ini: string, fim: string, tecnico?: string | null, habilitado = true) {
+export function useDesempenhoTecnicos(ini: string, fim: string, tecnico?: string | null, habilitado = true, categoria: string | null = null) {
   const { empresa } = useSessao();
   return useQuery({
-    queryKey: ['desempenho-tecnicos', empresa?.id, ini, fim, tecnico ?? null], enabled: !!empresa && habilitado,
+    queryKey: ['desempenho-tecnicos', empresa?.id, ini, fim, tecnico ?? null, categoria], enabled: !!empresa && habilitado,
     queryFn: async () => {
-      const { data, error } = await supabase.rpc('desempenho_tecnicos', { p_empresa: empresa!.id, p_ini: ini, p_fim: fim, p_tecnico: tecnico ?? null });
+      const { data, error } = await supabase.rpc('desempenho_tecnicos', { p_empresa: empresa!.id, p_ini: ini, p_fim: fim, p_tecnico: tecnico ?? null, p_categoria: categoria });
       if (error) throw new Error('Não foi possível carregar o desempenho por técnico.');
       return (data ?? []) as LinhaDesempenho[];
     },

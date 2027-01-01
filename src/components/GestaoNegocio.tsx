@@ -6,7 +6,9 @@ import { useLayout } from '../lib/useLayout';
 import { useSessao } from '../lib/queries/sessao';
 import { useEquipe } from '../lib/queries/equipe';
 import { useDashboard, useDesempenhoTecnicos, useIndicadoresAssistencia } from '../lib/queries/dashboard';
-import { useGestaoSerie, useGestaoSituacao } from '../lib/queries/gestao';
+import { useGestaoAnalise, useGestaoSerie, useGestaoSituacao } from '../lib/queries/gestao';
+import { useCadastro } from '../lib/queries/cadastros';
+import { catsVisiveis } from '../lib/categoriasSeg';
 import { perfilPainel } from '../lib/painelSegmento';
 import { tiposDaEmpresa } from '../lib/tiposNegocio';
 import { ROTULO_STATUS } from '../lib/os';
@@ -22,7 +24,7 @@ import { totalDesempenho } from '../lib/desempenho';
 import { Barras, CartaoReceber, CartaoReceita, Kpi } from './gestao/Cartoes';
 
 // Filtros ficam guardados fora do componente: ao voltar de um detalhamento a tela continua no mesmo período e técnico.
-const memo: { per: PeriodoId; ano: number; custom: { ini: string; fim: string } | null; tec: string | null; fatur: 'barras' | 'rosca'; evo: Metrica } = { per: 'mes', ano: new Date().getFullYear(), custom: null, tec: null, fatur: 'barras', evo: 'faturado' };
+const memo: { per: PeriodoId; ano: number; custom: { ini: string; fim: string } | null; tec: string | null; cat: string | null; fatur: 'barras' | 'rosca'; evo: Metrica } = { per: 'mes', ano: new Date().getFullYear(), custom: null, tec: null, cat: null, fatur: 'barras', evo: 'faturado' };
 const PERIODOS_G: [PeriodoId, string][] = [['hoje', 'Hoje'], ['7d', 'Últimos 7 dias'], ['mes', 'Este mês'], ['mes_ant', 'Mês anterior'], ['ano', 'Este ano'], ['custom', 'Personalizado']];
 const dec = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',');
 const fmtH = (n: number) => `${dec(n)} h`; const fmtN = (n: number) => String(Math.round(n));
@@ -51,12 +53,14 @@ export function GestaoNegocio() {
   const [ocultos, setOcultos] = useState<Set<string>>(new Set()); const [de, setDe] = useState(''); const [ate, setAte] = useState(''); const [erroData, setErroData] = useState<string | null>(null);
   const tiposEmp = tiposDaEmpresa(empresa); const fin = !!pode('financeiro.ver'); const todas = !!pode('os.ver_todas');
   const tecnicos = (eqp.data ?? []).filter((m) => m.ativo && m.atende); const equipeUI = tecnicos.length >= 2 && todas;
+  const catsQ = useCadastro('categorias_equipamento'); const cats = catsVisiveis(((catsQ.data ?? []) as any[]).filter((c) => c.ativo), empresa as any);
+  const catUI = cats.length > 1; const categoria = catUI && cats.some((c: any) => c.id === f.cat) ? f.cat : null;
   const tec = equipeUI ? f.tec : null;
   const { ini, fim } = resolverPeriodo(f.per, f.ano, f.custom, hoje); const gran = granularidade(ini, fim);
   const buckets = useMemo(() => gerarBuckets(ini, fim, gran, hoje, new Date().getHours()), [ini, fim, gran, hoje]);
   const ant = periodoAnterior(ini, fim);
-  const dash = useDashboard(ini, fim, tec); const serie = useGestaoSerie(ini, fim, tec, gran); const serieAnt = useGestaoSerie(ant.ini, ant.fim, tec, gran, fin);
-  const sit = useGestaoSituacao(ini, fim, tec); const des = useDesempenhoTecnicos(ini, fim, null, equipeUI); const ia = useIndicadoresAssistencia(ini, tiposEmp.includes('interna') && !tec);
+  const dash = useDashboard(ini, fim, tec, categoria); const serie = useGestaoSerie(ini, fim, tec, gran, true, categoria); const serieAnt = useGestaoSerie(ant.ini, ant.fim, tec, gran, fin, categoria); const ana = useGestaoAnalise(ini, fim, tec, categoria);
+  const sit = useGestaoSituacao(ini, fim, tec, categoria); const des = useDesempenhoTecnicos(ini, fim, null, equipeUI, categoria); const ia = useIndicadoresAssistencia(ini, tiposEmp.includes('interna') && !tec);
   const anoAtual = Number(hoje.slice(0, 4)); const anoIni = Math.min(anoAtual - 1, Number(String((empresa as any)?.criado_em ?? '').slice(0, 4)) || anoAtual - 1);
   const rows = serie.data ?? []; const d = dash.data;
   // Urbano só com valor fechado: sem horas nem KM registrados no período, esses indicadores não aparecem (nada é apagado).
@@ -124,7 +128,15 @@ export function GestaoNegocio() {
               {tecnicos.map((m) => <Chip key={m.user_id} testID={`dash-tec-${m.user_id}`} rotulo={m.nome.trim().split(/\s+/)[0] || m.nome} ativo={tec === m.user_id} onPress={() => set({ tec: m.user_id })} />)}
             </ScrollView>
           </View>) : null}
-        <Text style={{ color: t.muted, fontSize: 12 }}>{periodoTxt}{tec ? ` · ${nomeTec}` : ''}</Text>
+        {catUI ? (
+          <View testID="painel-categoria" style={{ gap: 6 }}>
+            <Text style={{ color: t.fg, fontWeight: '500', fontSize: 14 }}>Categoria</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 8 }}>
+              <Chip testID="dash-cat-todas" rotulo="Todas" ativo={!categoria} onPress={() => set({ cat: null })} />
+              {cats.map((c: any) => <Chip key={c.id} testID={`dash-cat-${c.id}`} rotulo={c.nome} ativo={categoria === c.id} onPress={() => set({ cat: c.id })} />)}
+            </ScrollView>
+          </View>) : null}
+        <Text style={{ color: t.muted, fontSize: 12 }}>{periodoTxt}{tec ? ` · ${nomeTec}` : ''}{categoria ? ` · ${cats.find((c: any) => c.id === categoria)?.nome ?? ''}` : ''}</Text>
       </View>
 
       {carregando ? <Carregando /> : falha || !d ? <Erro mensagem="Não foi possível carregar o painel." onTentar={() => { void dash.refetch(); void serie.refetch(); }} /> : <>
@@ -186,6 +198,40 @@ export function GestaoNegocio() {
             </CartaoG>
           </Grade>
         </Bloco>
+
+        {/* Análise do negócio — só o que faz sentido para a atividade (mesma origem e filtros dos gráficos) */}
+        {(() => {
+          const A = ana.data; const AN = perfil.analise; if (!AN.tempos && !AN.orcamentos && !AN.servicos && !AN.equipamentos && !AN.porTipo) return null;
+          const dias = (n: number | null) => (n == null ? '—' : `${dec(n)} dias`); const o = A?.orcamentos; const decididos = o ? o.aprovados + o.recusados : 0;
+          const top = (l: { nome: string; n: number }[], cor: string) => l.map((x, i) => ({ id: `${i}-${x.nome}`, rotulo: x.nome.charAt(0).toUpperCase() + x.nome.slice(1), valor: x.n, cor }));
+          const vazioTudo = !!A && !A.recebidos && !A.entregues && !(o && o.total);
+          return (
+            <Bloco titulo="Análise do negócio" testID="bloco-analise">
+              {ana.isLoading ? <Carregando /> : ana.error || !A ? <Erro mensagem="Não foi possível carregar as análises do período." onTentar={() => ana.refetch()} /> : vazioTudo ? <Vazio /> : <>
+                <Grade min={minKpi} gap={10}>
+                  {AN.tempos ? <Kpi i={30} rotulo="Tempo médio: recebimento até finalização" valor={dias(A.dias_recebimento_finalizacao)} id="ana-dias-fin" /> : null}
+                  {AN.tempos ? <Kpi i={31} rotulo="Tempo médio: pronto até retirada" valor={dias(A.dias_pronto_retirada)} id="ana-dias-ret" /> : null}
+                  {AN.orcamentos && o && decididos > 0 ? <Kpi i={32} rotulo="Taxa de aprovação de orçamentos" valor={`${Math.round((100 * o.aprovados) / decididos)}%`} id="ana-taxa" /> : null}
+                  {AN.orcamentos && fin && o && o.total > 0 ? <Kpi i={33} rotulo="Orçamentos aprovados (valor)" valor={formatBRL(o.valor_aprovado ?? 0)} onPress={() => router.push('/orcamentos')} /> : null}
+                  {AN.orcamentos && fin && o && o.total > 0 ? <Kpi i={34} rotulo="Orçamentos pendentes (valor)" valor={formatBRL(o.valor_pendente ?? 0)} onPress={() => router.push('/orcamentos')} /> : null}
+                </Grade>
+                <Grade min={larg} gap={12}>
+                  {AN.orcamentos && o && o.total > 0 ? <CartaoG testID="graf-orcamentos" titulo={oficina ? 'Orçamentos aprovados × não aprovados' : 'Conversão de orçamentos'} sub="Orçamentos enviados no período">
+                    <Rosca centroTitulo={String(o.total)} centroSub="orçamentos" fmt={fmtN} fatias={[{ id: 'aprovado', rotulo: 'Aprovados', valor: o.aprovados, cor: corBase }, { id: 'pendente', rotulo: 'Aguardando', valor: o.pendentes, cor: '#0284C7' }, { id: 'recusado', rotulo: 'Recusados', valor: o.recusados, cor: '#DC2626' }].filter((x) => x.valor > 0)} onAbrir={() => router.push('/orcamentos')} />
+                  </CartaoG> : null}
+                  {AN.porTipo && fin && A.por_tipo?.length ? <CartaoG testID="graf-por-tipo" titulo="Faturamento por tipo de serviço" sub="O.S. finalizadas no período">
+                    <BarrasH linhas={A.por_tipo.filter((x) => x.valor > 0).map((x, i) => ({ id: `${i}-${x.nome}`, rotulo: x.nome, valor: x.valor, cor: ['#166534', '#2563EB', '#EA580C', '#7C3AED', '#0D9488', '#DB2777'][i % 6]! }))} fmt={formatBRL} />
+                  </CartaoG> : null}
+                  {AN.servicos && A.servicos_top.length ? <CartaoG testID="graf-servicos-top" titulo="Serviços mais realizados" sub="Por número de lançamentos nas O.S. do período">
+                    <BarrasH linhas={top(A.servicos_top, corBase)} fmt={fmtN} />
+                  </CartaoG> : null}
+                  {AN.equipamentos && A.equipamentos_top.length ? <CartaoG testID="graf-equip-top" titulo={oficina ? 'Equipamentos mais atendidos' : 'Atendimentos por equipamento'} sub="Marca e modelo nas O.S. do período">
+                    <BarrasH linhas={top(A.equipamentos_top, corAzul)} fmt={fmtN} />
+                  </CartaoG> : null}
+                </Grade>
+              </>}
+            </Bloco>);
+        })()}
 
         {/* Bloco 4 — Desempenho da equipe (só com Todos os técnicos) */}
         {equipeUI && !tec ? (

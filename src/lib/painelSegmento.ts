@@ -20,6 +20,8 @@ export type PerfilPainel = {
   rotulos: { os: string; emAtendimento: string; finalizadas: string; sobResponsabilidade: string; abertas: string; recebidasXEntregues: [string, string]; situacaoTitulo: string; atendimentosTitulo: string };
   /** Comparativos automáticos entre técnicos (além do faturamento e das O.S. finalizadas, comuns a todos). */
   comparativos: ('horas' | 'em_andamento')[];
+  /** Análises exibidas (vêm de gestao_analise): só o que faz sentido para a atividade. */
+  analise: { tempos: boolean; orcamentos: boolean; servicos: boolean; equipamentos: boolean; porTipo: boolean };
   /** Grupos de exportação exibidos na área de Relatórios. */
   relatorios: { os: string; osDescricao: string; clientes: string };
 };
@@ -51,6 +53,7 @@ export function perfilPainel(tipos: TipoNegocio[], opc: { horasKmComDados?: bool
       : segmento === 'urbano'
         ? { os: 'Atendimentos', emAtendimento: 'Serviços em andamento', finalizadas: 'Serviços finalizados', sobResponsabilidade: 'Meus atendimentos', abertas: 'O.S. abertas', recebidasXEntregues: ['Abertas', 'Finalizadas'], situacaoTitulo: 'Situação das O.S.', atendimentosTitulo: 'Evolução dos atendimentos' }
         : { os: 'Atendimentos', emAtendimento: 'Atendimentos em andamento', finalizadas: 'Atendimentos finalizados', sobResponsabilidade: 'Minhas O.S.', abertas: 'O.S. abertas', recebidasXEntregues: ['Abertas', 'Finalizadas'], situacaoTitulo: 'Situação das O.S.', atendimentosTitulo: 'Evolução dos atendimentos' },
+    analise: { tempos: oficina, orcamentos: segmento !== 'agro', servicos: segmento !== 'agro', equipamentos: segmento === 'agro' || oficina || segmento === 'misto', porTipo: !oficina },
     comparativos: rec.horas ? ['horas'] : ['em_andamento'],
     relatorios: oficina
       ? { os: 'Exportar equipamentos e O.S. (CSV)', osDescricao: 'Número, cliente, categoria, situação, datas de recebimento e entrega, desconto e total.', clientes: 'Exportar clientes (CSV)' }
