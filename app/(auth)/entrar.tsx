@@ -6,6 +6,7 @@ import { useTheme } from '../../src/lib/useTheme';
 import { reenviarAtivacaoPorEmail } from '../../src/lib/contratarApi';
 import { Captcha, useCaptcha } from '../../src/components/Captcha';
 import { erroCaptcha } from '../../src/lib/captcha';
+import { BotaoGoogle } from '../../src/components/BotaoGoogle';
 import { AuthBotao, AuthCampo, AuthDivisor, AuthLink, AuthMsg, AuthTela } from '../../src/components/AuthUi';
 
 export default function Entrar() {
@@ -38,6 +39,8 @@ export default function Entrar() {
       {cap.ativo ? <Captcha {...cap.props} tema={t.claro ? 'light' : 'dark'} /> : null}
       {erro ? <AuthMsg tipo="erro" texto={erro} /> : null}
       <AuthBotao titulo="Entrar" onPress={entrar} carregando={carregando} testID="entrar" seta />
+      <Text style={{ color: t.muted, fontSize: 13, textAlign: 'center', marginVertical: 12 }}>ou</Text>
+      <BotaoGoogle onErro={setErro} />
       <AuthDivisor />
       <Text style={{ color: t.muted, fontSize: 13, textAlign: 'center', marginBottom: 10 }}>Ainda não tem uma conta?</Text>
       <AuthBotao titulo="Começar teste grátis" variante="secundario" onPress={() => router.push('/(auth)/cadastro')} testID="criar-conta" />

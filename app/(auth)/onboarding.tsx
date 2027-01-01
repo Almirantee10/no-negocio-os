@@ -14,12 +14,13 @@ import { provisionarCatalogo } from '../../src/lib/queries/catalogoServicos';
 import { validaTipos, type TipoNegocio } from '../../src/lib/tiposNegocio';
 import { SeletorCategoriasUrbanas } from '../../src/components/SeletorCategoriasUrbanas';
 import { montarSementeUrbano } from '../../src/lib/catalogoUrbano';
+import { aceiteLocal, limparAceiteLocal } from '../../src/lib/oauth';
 import { Botao, Campo, Chip, Erro, Texto, Tela, Titulo } from '../../src/components/ui';
 
 export default function Onboarding() {
   const { recarregar, sair, session, empresa } = useSessao(); const pendente = (empresa as any)?.cadastro_pendente === true; const inicial = segmentoInicial(session?.user.user_metadata?.tipo_negocio_inicial) ?? (typeof window !== 'undefined' ? segmentoInicial((() => { try { return window.localStorage?.getItem('ctr_segmento'); } catch { return null; } })()) : null);
   const [f, setF] = useState<Record<string, string>>({ nome: '', responsavel: '', doc: '', whatsapp: '', email: '', segmento: '', qtd_funcionarios: '', chave_pix: '', garantia_padrao: '90 dias de garantia sobre o serviço executado, conforme o Código de Defesa do Consumidor.' });
-  useEffect(() => { const m: any = session?.user.user_metadata; if (!pendente && m) setF((x) => ({ ...x, nome: x.nome || m.empresa_nome || '', responsavel: x.responsavel || m.nome || '', whatsapp: x.whatsapp || m.whatsapp || '', email: x.email || session?.user.email || '' })); }, [pendente, session?.user.id]);
+  useEffect(() => { const m: any = session?.user.user_metadata; if (!pendente && m) setF((x) => ({ ...x, nome: x.nome || m.empresa_nome || '', responsavel: x.responsavel || m.nome || m.full_name || m.name || '', whatsapp: x.whatsapp || m.whatsapp || '', email: x.email || session?.user.email || '' })); }, [pendente, session?.user.id]);
   useEffect(() => { if (pendente && empresa) setF((x) => ({ ...x, responsavel: x.responsavel || empresa.responsavel || '', doc: x.doc || (empresa as any).doc || '', email: x.email || (empresa as any).email || session?.user.email || '' })); }, [pendente, empresa, session]);
   const [tipos, setTipos] = useState<TipoNegocio[]>(inicial ? [inicial] : []);
   const [princ, setPrinc] = useState<string[]>(() => sugerirCategoriasIniciais(inicial ? [inicial] : [])); const [erroPrinc, setErroPrinc] = useState<string | null>(null);
@@ -30,15 +31,19 @@ export default function Onboarding() {
   const [contatos, setContatos] = useState<ContatoExtra[]>([]);
   const [erros, setErros] = useState<Record<string, string>>({}); const [erro, setErro] = useState<string | null>(null); const [carregando, setCarregando] = useState(false);
   const set = (k: string) => (v: string) => setF((o) => ({ ...o, [k]: v }));
+  // Quem entrou pelo Google precisa aceitar os termos (quem veio pelo cadastro com senha ou pelo pagamento já aceitou).
+  const [aceite, setAceite] = useState(false); const aceiteAnterior = (session?.user.user_metadata as any)?.aceite_termos_em ?? (typeof window !== 'undefined' ? aceiteLocal() : null); const pedeAceite = !pendente && !aceiteAnterior;
 
   async function salvar() {
     setErro(null);
+    if (pedeAceite && !aceite) { setErro('Para continuar, leia e aceite os Termos de Uso e a Política de Privacidade.'); return; }
     const et = validaTipos(tipos); if (et) { setErro(et); return; }
     setErroPrinc(null); const ep = validaCategoriasPrincipais(tipos, princ); if (ep) { setErroPrinc(ep); setErro(ep); return; }
     setErroUrb(null); if (urbano && !urb.length) { setErroUrb('Escolha pelo menos uma categoria de serviço.'); setErro('Quais serviços sua empresa oferece? Escolha pelo menos uma categoria.'); return; }
     const r = empresaSchema.safeParse({ ...f, contatos });
     if (!r.success) { const e: Record<string, string> = {}; for (const i of r.error.issues) e[i.path.join('.')] = i.message; setErros(e); return; }
     setErros({}); setCarregando(true);
+    if (!pendente) { void supabase.auth.updateUser({ data: { aceite_termos_em: (typeof window !== 'undefined' && aceiteLocal()) || new Date().toISOString() } }).then(() => limparAceiteLocal()); }
     const { data: id, error } = await supabase.rpc('criar_empresa', { p: r.data });
     if (error || !id) { setCarregando(false); const dup = (error as any)?.code === '23505' || /empresas_doc_uq|duplicate key/i.test(error?.message ?? ''); if (dup) setErros({ doc: 'CPF ou CNPJ já cadastrado em outra conta.' }); setErro(dup ? 'Este CPF ou CNPJ já está cadastrado em outra conta. Entre com a conta que já existe ou confira o número digitado.' : 'Não foi possível criar a empresa. Tente novamente.'); return; }
     await supabase.from('empresas').update({ tipos_negocio: tipos, categorias_principais_iniciais: exigeCategoriaPrincipal(tipos) ? filtrarCategoriasPrincipais(princ) : null }).eq('id', id as string);
@@ -92,6 +97,7 @@ export default function Onboarding() {
       <Campo rotulo="Quantidade de funcionários" value={f.qtd_funcionarios} onChangeText={set('qtd_funcionarios')} keyboardType="number-pad" />
       <Campo rotulo="Chave Pix (para sair nos orçamentos criados)" value={f.chave_pix} onChangeText={set('chave_pix')} autoCapitalize="none" />
       <Campo rotulo="Condições gerais de garantia" value={f.garantia_padrao} onChangeText={set('garantia_padrao')} multiline />
+      {pedeAceite ? <Chip testID="onb-aceite" rotulo={aceite ? '✓ Li e aceito os Termos de Uso e a Política de Privacidade' : 'Aceitar os Termos de Uso e a Política de Privacidade'} ativo={aceite} onPress={() => setAceite(!aceite)} /> : null}
       {erro ? <Erro mensagem={erro} /> : null}
       <Botao titulo={pendente ? 'CONCLUIR CADASTRO E COMEÇAR' : 'Concluir e começar'} onPress={salvar} carregando={carregando} />
       <Botao titulo="Sair" variante="secundario" onPress={sair} />

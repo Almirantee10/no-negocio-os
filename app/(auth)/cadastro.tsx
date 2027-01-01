@@ -10,6 +10,8 @@ import { supabase } from '../../src/lib/supabase';
 import { useTheme } from '../../src/lib/useTheme';
 import { mascaraTelefone } from '../../src/lib/mascaras';
 import { MSG_CADASTRO_FECHADO, cadastroAberto } from '../../src/lib/lancamento';
+import { BotaoGoogle } from '../../src/components/BotaoGoogle';
+import { guardarAceiteLocal } from '../../src/lib/oauth';
 import { AuthBotao, AuthCampo, AuthLink, AuthMsg, AuthTela } from '../../src/components/AuthUi';
 
 // Cadastro do teste grátis (mesmo fluxo para o site e para o aplicativo). A empresa e o início dos 7 dias
@@ -65,6 +67,8 @@ export default function Cadastro() {
       {erro ? <AuthMsg tipo="erro" texto={erro} /> : null}
       {ok ? <AuthMsg tipo="ok" texto="Enviamos um link de confirmação para o seu e-mail. Confirme para ativar sua conta: seus 7 dias grátis começam depois da ativação." /> : null}
       <AuthBotao titulo="Começar teste grátis" onPress={criar} carregando={carregando} testID="criar" />
+      <Text style={{ color: t.muted, fontSize: 13, textAlign: 'center', marginVertical: 12 }}>ou</Text>
+      <BotaoGoogle testID="cadastro-google" onErro={setErro} antes={() => { if (!cadastroAberto()) { setErro(MSG_CADASTRO_FECHADO); return false; } if (!aceite) { setErro('Para continuar, leia e aceite os Termos de Uso e a Política de Privacidade.'); return false; } guardarAceiteLocal(); return true; }} />
       <Text style={{ color: t.muted, fontSize: 12, textAlign: 'center', marginTop: 10 }}>Sem cobrança automática ao fim do teste. Depois dos 7 dias, a conta fica somente para consulta até você escolher um plano.</Text>
       <View style={{ marginTop: 14 }}><AuthLink href="/(auth)/entrar" align="center">Já tenho conta · Entrar</AuthLink></View>
     </AuthTela>
