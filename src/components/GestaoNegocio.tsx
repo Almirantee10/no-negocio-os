@@ -219,6 +219,9 @@ export function GestaoNegocio() {
                   {AN.orcamentos && o && o.total > 0 ? <CartaoG testID="graf-orcamentos" titulo={oficina ? 'Orçamentos aprovados × não aprovados' : 'Conversão de orçamentos'} sub="Orçamentos enviados no período">
                     <Rosca centroTitulo={String(o.total)} centroSub="orçamentos" fmt={fmtN} fatias={[{ id: 'aprovado', rotulo: 'Aprovados', valor: o.aprovados, cor: corBase }, { id: 'pendente', rotulo: 'Aguardando', valor: o.pendentes, cor: '#0284C7' }, { id: 'recusado', rotulo: 'Recusados', valor: o.recusados, cor: '#DC2626' }].filter((x) => x.valor > 0)} onAbrir={() => router.push('/orcamentos')} />
                   </CartaoG> : null}
+                  {AN.orcamentos && gran === 'mes' && (A.orcamentos_por_mes ?? []).length ? <CartaoG testID="graf-orc-mensal" titulo="Orçamentos aprovados por mês" sub={periodoTxt}>
+                    <ColunasEvolucao buckets={buckets} series={[{ id: 'orc', rotulo: 'Orçamentos aprovados', cor: corBase, valores: buckets.map((b) => (A.orcamentos_por_mes ?? []).find((x) => x.mes === b.key)?.n ?? 0) }]} fmt={fmtN} />
+                  </CartaoG> : null}
                   {AN.porTipo && fin && A.por_tipo?.length ? <CartaoG testID="graf-por-tipo" titulo="Faturamento por tipo de serviço" sub="O.S. finalizadas no período">
                     <BarrasH linhas={A.por_tipo.filter((x) => x.valor > 0).map((x, i) => ({ id: `${i}-${x.nome}`, rotulo: x.nome, valor: x.valor, cor: ['#166534', '#2563EB', '#EA580C', '#7C3AED', '#0D9488', '#DB2777'][i % 6]! }))} fmt={formatBRL} />
                   </CartaoG> : null}

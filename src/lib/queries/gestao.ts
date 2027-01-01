@@ -32,6 +32,7 @@ export function useGestaoSituacao(ini: string, fim: string, tecnico: string | nu
 export type AnaliseGestao = {
   recebidos: number; entregues: number; dias_recebimento_finalizacao: number | null; dias_pronto_retirada: number | null;
   orcamentos: { total: number; aprovados: number; recusados: number; pendentes: number; valor_aprovado: number | null; valor_pendente: number | null };
+  orcamentos_por_mes?: { mes: string; n: number }[];
   servicos_top: { nome: string; n: number }[]; equipamentos_top: { nome: string; n: number }[]; por_tipo: { nome: string; n: number; valor: number }[] | null;
 };
 /** Tempos médios, orçamentos, serviços e equipamentos mais atendidos e faturamento por tipo: mesma origem e mesmos filtros dos demais gráficos. */

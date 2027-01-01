@@ -29,3 +29,12 @@ describe('painel por segmento', () => {
     expect(perfilPainel(['urbano']).analise).toMatchObject({ tempos: false, orcamentos: true, servicos: true, equipamentos: false, porTipo: true });
   });
 });
+
+import { htmlDeCsv, lerCsv, paraCsv } from '../../src/lib/csv';
+describe('exportação PDF a partir do CSV', () => {
+  it('o PDF usa exatamente os mesmos valores do Excel (ida e volta)', () => {
+    const csv = paraCsv(['O.S.', 'Cliente', 'Total'], [[1, 'Ana; "Lda"', 12.5], [2, 'João', 0]]);
+    expect(lerCsv(csv)).toEqual([['O.S.', 'Cliente', 'Total'], ['1', 'Ana; "Lda"', '12,5'], ['2', 'João', '0']]);
+    const h = htmlDeCsv('Teste', csv, 'Período: mês', 'Empresa'); expect(h).toContain('12,5'); expect(h).toContain('2 registro(s)'); expect(h).not.toContain('KM');
+  });
+});

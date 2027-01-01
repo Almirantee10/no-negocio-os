@@ -16,12 +16,12 @@ import { Botao, Carregando, Chip, Erro } from './ui';
 
 const PER: [string, string][] = [['hoje', 'Hoje'], ['semana', 'Esta semana'], ['mes', 'Este mês'], ['mes_ant', 'Mês anterior'], ['ano', 'Este ano'], ['custom', 'Personalizado']];
 const dBR = (iso: string) => iso.split('-').reverse().join('/');
-export function DesempenhoRelatorio() {
+export function DesempenhoRelatorio({ categoria = null }: { categoria?: string | null }) {
   const t = useTheme(); const { empresa, pode } = useSessao(); const eqp = useEquipe();
   const [per, setPer] = useState('mes'); const hoje = intervalo('hoje').ini; const [ci, setCi] = useState(hoje); const [cf, setCf] = useState(hoje);
   const { ini, fim } = per === 'custom' ? { ini: ci, fim: cf } : intervalo(per); const [tec, setTec] = useState<string | null>(null); const [compAb, setCompAb] = useState<Set<string>>(new Set()); const [msg, setMsg] = useState<string | null>(null);
   const valido = /^\d{4}-\d{2}-\d{2}$/.test(ini) && /^\d{4}-\d{2}-\d{2}$/.test(fim) && ini <= fim;
-  const q = useDesempenhoTecnicos(ini, fim, tec, valido); const rec = recursosDaEmpresa(tiposDaEmpresa(empresa));
+  const q = useDesempenhoTecnicos(ini, fim, tec, valido, categoria); const rec = recursosDaEmpresa(tiposDaEmpresa(empresa));
   const op = { financeiro: pode('financeiro.ver'), horas: rec.horas, km: rec.km }; const cols = colunasDesempenho(op); const tecnicos = (eqp.data ?? []).filter((m) => m.atende || m.ativo);
   const dados = q.data ?? []; const periodo = `Período: ${dBR(ini)} a ${dBR(fim)}${tec ? ` · ${dados[0]?.nome ?? ''}` : ' · Todos os técnicos'}`;
   const baixar = async () => { setMsg(null); try { await salvarTexto(`desempenho-por-tecnico-${ini}-a-${fim}.csv`, csvDesempenho(dados, op)); setMsg('Arquivo gerado. Ele abre no Excel.'); } catch (e: any) { setMsg(e.message ?? 'Não foi possível gerar o arquivo.'); } };
