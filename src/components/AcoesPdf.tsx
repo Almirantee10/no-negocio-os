@@ -5,7 +5,7 @@ import { whatsappLink } from '../lib/schemas/cliente';
 import { Botao, Erro, Sucesso, Texto } from './ui';
 
 // Visualizar, baixar e enviar o PDF (arquivo, não link) por WhatsApp / compartilhamento nativo.
-export function AcoesPdf({ tipo, id, rotulo, whatsapp, cliente, numero, empresa, rotuloVer }: { rotuloVer?: string; tipo: TipoPdf; id: string; rotulo: string; whatsapp?: string | null; cliente?: string | null; numero?: string | number | null; empresa?: string | null }) {
+export function AcoesPdf({ tipo, id, rotulo, whatsapp, cliente, numero, empresa, rotuloVer, destaque }: { destaque?: boolean; rotuloVer?: string; tipo: TipoPdf; id: string; rotulo: string; whatsapp?: string | null; cliente?: string | null; numero?: string | number | null; empresa?: string | null }) {
   const [busy, setBusy] = useState<string | null>(null); const [erro, setErro] = useState<string | null>(null); const [aviso, setAviso] = useState<string | null>(null);
   async function acao(qual: 'ver' | 'baixar' | 'whats') {
     setErro(null); setAviso(null); setBusy(qual);
@@ -25,9 +25,9 @@ export function AcoesPdf({ tipo, id, rotulo, whatsapp, cliente, numero, empresa,
   return (
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-        <Botao titulo={rotuloVer ?? "Visualizar PDF"} variante="secundario" onPress={() => acao('ver')} carregando={busy === 'ver'} style={{ flex: 1, minHeight: 44, minWidth: 140 }} testID="pdf-ver" />
-        <Botao titulo="Baixar PDF" variante="secundario" onPress={() => acao('baixar')} carregando={busy === 'baixar'} style={{ flex: 1, minHeight: 44, minWidth: 140 }} testID="pdf-baixar" />
-        <Botao titulo="Enviar pelo WhatsApp" variante="secundario" onPress={() => acao('whats')} carregando={busy === 'whats'} style={{ flex: 1, minHeight: 44, minWidth: 140 }} testID="pdf-whats" />
+        <Botao titulo={rotuloVer ?? "Visualizar PDF"} variante={destaque ? 'primario' : 'secundario'} icone={destaque ? 'eye-outline' : undefined} onPress={() => acao('ver')} carregando={busy === 'ver'} style={{ flex: 1, minHeight: destaque ? 54 : 44, minWidth: 140 }} testID="pdf-ver" />
+        <Botao titulo="Baixar PDF" variante="secundario" icone={destaque ? 'download-outline' : undefined} onPress={() => acao('baixar')} carregando={busy === 'baixar'} style={destaque ? { flex: 1, minHeight: 54, minWidth: 140, borderWidth: 2, borderColor: '#166534' } : { flex: 1, minHeight: 44, minWidth: 140 }} testID="pdf-baixar" />
+        <Botao titulo="Enviar pelo WhatsApp" variante={destaque ? 'primario' : 'secundario'} icone={destaque ? 'logo-whatsapp' : undefined} onPress={() => acao('whats')} carregando={busy === 'whats'} style={destaque ? { flex: 1, minHeight: 54, minWidth: '100%', backgroundColor: '#128C4A', borderColor: '#128C4A' } : { flex: 1, minHeight: 44, minWidth: 140 }} testID="pdf-whats" />
       </View>
       {aviso ? <Sucesso mensagem={aviso} /> : null}
       {erro ? <Erro mensagem={erro} /> : null}

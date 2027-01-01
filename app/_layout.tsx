@@ -24,10 +24,19 @@ function FundoTema({ children }: { children: React.ReactNode }) {
   return <View style={{ flex: 1, backgroundColor: t.bg }}>{children}</View>;
 }
 
+// Faixa fina sempre visível: situação da internet (online / offline) e quem está logado. Offline aparece em destaque com o aviso completo.
 function FaixaSemConexao() {
-  const on = useOnline();
-  if (on) return null;
-  return <View accessibilityRole="alert" style={{ backgroundColor: '#92400E', paddingVertical: 6, paddingHorizontal: 12 }}><Text style={{ color: '#fff', textAlign: 'center', fontSize: 13 }}>Sem conexão. Você vê os dados salvos neste aparelho (podem estar desatualizados). Para criar ou alterar, aguarde a internet voltar.</Text></View>;
+  const on = useOnline(); const { session } = useSessao();
+  const m: any = session?.user.user_metadata; const usuario: string | null = session ? (m?.nome || m?.full_name || m?.name || session.user.email?.split('@')[0] || null) : null;
+  if (!session && on) return null;
+  return (
+    <View testID="faixa-status" accessibilityRole={on ? undefined : 'alert'} style={{ backgroundColor: on ? '#14251C' : '#92400E', paddingVertical: 5, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+      <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: on ? '#22C55E' : '#FCD34D' }} />
+      <Text testID="status-conexao" style={{ color: '#fff', fontSize: 12.5, fontWeight: '700' }}>{on ? 'Online' : 'Offline'}</Text>
+      {on ? null : <Text style={{ color: '#fff', fontSize: 12.5, flex: 1, minWidth: 200 }}>Sem conexão. Você vê os dados salvos neste aparelho (podem estar desatualizados). Para criar ou alterar, aguarde a internet voltar.</Text>}
+      {usuario ? <Text testID="status-usuario" numberOfLines={1} style={{ color: '#E7F0EA', fontSize: 12.5, marginLeft: 'auto' }}>Usuário: <Text style={{ fontWeight: '700' }}>{usuario}</Text></Text> : null}
+    </View>
+  );
 }
 
 function Guarda() {
