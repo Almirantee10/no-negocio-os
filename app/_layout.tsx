@@ -59,6 +59,7 @@ function Guarda() {
   if ((empresa as any).cadastro_pendente === true) return seg[1] === 'onboarding' ? <Slot /> : <Redirect href="/(auth)/onboarding" />; // pagou e ativou: falta cadastrar a empresa
   if (noAuth) return <Redirect href={rotaDoProduto(produtoDaEmpresa(empresa as any)) as any} />;
   const desvio = redirecionarProduto(produtoDaEmpresa(empresa as any), seg[0]); if (desvio) return <Redirect href={desvio as any} />; // isolamento de produto na interface (o servidor também barra)
+  if (seg[0] === 'auto') return <Slot />; // ambiente do Automotivo: menu próprio (app/auto/_layout.tsx)
   if (seg[0] === 'admin') return <Slot />; // painel da plataforma: ambiente próprio, com menu próprio
   return <>{desktop ? <ShellDesktop><Slot /></ShellDesktop> : <Slot />}<CronometroFlutuante /><ModaisAssinatura /><PreCargaOffline /></>;
 }

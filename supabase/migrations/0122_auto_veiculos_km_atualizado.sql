@@ -1,0 +1,1 @@
+-- Aplicada via apply_migration: trigger core.auto_veiculo_km grava km_atualizado_em quando a quilometragem muda. Reversão: drop trigger t_auto_km; drop function core.auto_veiculo_km.

@@ -1,0 +1,1 @@
+-- Aplicada via apply_migration: cadastros-base do Automotivo (auto_empresa_config, auto_clientes, auto_veiculos, auto_servicos, auto_pecas, auto_pecas_custo) com RLS por empresa + produto + permissão, auditoria e trava de assinatura. Reversão: drop table das 6 tabelas auto_*.
