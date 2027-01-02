@@ -1,0 +1,2 @@
+-- Aplicada via apply_migration: public.admin_empresas_v2() passa a devolver 'produto' (empresas.produto) em cada linha. Demais campos inalterados.
+-- Reversão: recriar a função sem a chave 'produto'.

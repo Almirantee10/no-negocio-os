@@ -1,0 +1,6 @@
+-- Fase 2 (aplicada via apply_migration): provisionar_contratacao grava empresas.produto = contratacoes.produto;
+-- criar_empresa aceita p->>'produto' (padrão 'os') e só cria empresa em produto ativo com cadastro_aberto (erro LOS81).
+-- O texto completo das duas funções está no banco (pg_get_functiondef); alterações em relação à versão anterior:
+--  1) provisionar_contratacao: insert em empresas inclui coluna produto = coalesce(c.produto,'os');
+--  2) criar_empresa: variável v_prod, verificação em produtos_plataforma antes do insert (caminho de novo cadastro), coluna produto no insert.
+-- Reversão: restaurar as funções da migração 0117/anteriores (sem a coluna produto e sem a verificação).

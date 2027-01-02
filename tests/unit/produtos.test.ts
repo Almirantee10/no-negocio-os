@@ -12,3 +12,13 @@ describe('produtos', () => {
   });
   it('rotas comuns ficam livres para qualquer produto', () => { expect(redirecionarProduto('automotivo', 'assinatura')).toBeNull(); expect(redirecionarProduto('os', 'perfil')).toBeNull(); });
 });
+import { filtrarLinhas } from '../../src/lib/admin';
+describe('admin: filtro por produto', () => {
+  const l = (produto?: string) => ({ id: produto ?? 'x', nome: 'A', status: 'ativa', produto }) as any;
+  it('filtra por produto; linha sem produto conta como O.S.', () => {
+    const rows = [l('os'), l(undefined), l('automotivo')];
+    expect(filtrarLinhas(rows, { produto: 'os' }).length).toBe(2);
+    expect(filtrarLinhas(rows, { produto: 'automotivo' }).length).toBe(1);
+    expect(filtrarLinhas(rows, {}).length).toBe(3);
+  });
+});

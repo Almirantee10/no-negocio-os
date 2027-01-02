@@ -2,6 +2,7 @@
 import { ROTULO_STATUS } from './assinatura';
 
 export type Linha = {
+  produto?: string;
   id: string; codigo: number; proprietario?: string | null; nome: string; nome_fantasia?: string | null; razao_social?: string | null; doc?: string | null; email?: string | null;
   telefone?: string | null; whatsapp?: string | null; cidade?: string | null; uf?: string | null; cep?: string | null; endereco?: Record<string, any> | null; segmento?: string[] | null;
   criado_em: string; origem?: string | null; plano?: string | null; valor_mensal?: number | null; desconto_pct?: number | null; valor_efetivo?: number | null; status: string; acesso: 'total' | 'leitura'; status_gravado?: string;
@@ -40,7 +41,7 @@ export function statusCobranca(l: Linha): string {
 }
 export const statusAcesso = (l: Linha) => (l.acesso === 'total' ? 'Liberado' : 'Somente leitura');
 
-export type Filtro = { busca?: string; preset?: string; status?: string; segmento?: string; uf?: string; acesso?: string };
+export type Filtro = { busca?: string; preset?: string; status?: string; segmento?: string; uf?: string; acesso?: string; produto?: string };
 const norm = (s: unknown) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const digitos = (s: unknown) => String(s ?? '').replace(/\D/g, '');
 
@@ -72,6 +73,7 @@ export function filtrarLinhas(rows: Linha[], f: Filtro, agora = new Date()): Lin
   return rows.filter((l) => {
     if (p && !p.teste(l, agora)) return false;
     if (f.status && l.status !== f.status) return false; if (f.segmento && !(l.segmento ?? []).includes(f.segmento)) return false;
+    if (f.produto && (l.produto ?? 'os') !== f.produto) return false;
     if (f.uf && l.uf !== f.uf) return false; if (f.acesso && l.acesso !== f.acesso) return false;
     if (!b) return true;
     return norm([l.nome, l.nome_fantasia, l.razao_social, l.proprietario, l.email, l.cidade].join(' ')).includes(b) || (bd.length >= 3 && [l.doc, l.telefone, l.whatsapp].some((x) => digitos(x).includes(bd))) || String(l.codigo) === b;

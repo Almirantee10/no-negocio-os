@@ -11,10 +11,10 @@ import { formatBRL } from '../../lib/money';
 // Lista padrão de empresas do painel: busca, filtros, colunas escolhidas, ordenação, paginação e exportação.
 export function ListaEmpresas({ titulo, sub, presets, presetPadrao, colunasPadrao, extra }: { titulo: string; sub?: string; presets: string[]; presetPadrao?: string | null; colunasPadrao?: string[]; extra?: (l: Linha[]) => React.ReactNode }) {
   const t = useTheme(); const cor = useCoresTom(); const q = useAdminLinhas(); const perm = useAdminPerm(); const params = useLocalSearchParams<{ preset?: string; status?: string; segmento?: string }>();
-  const [busca, setBusca] = useState(''); const [seg, setSeg] = useState<string | null>(params.segmento ?? null); const [uf, setUf] = useState<string | null>(null); const [colJanela, setColJanela] = useState(false);
+  const [busca, setBusca] = useState(''); const [seg, setSeg] = useState<string | null>(params.segmento ?? null); const [uf, setUf] = useState<string | null>(null); const [prod, setProd] = useState<string | null>(null); const [colJanela, setColJanela] = useState(false);
   const presetAtual = (params.preset && PRESETS[params.preset] ? params.preset : presetPadrao ?? null) as string | null;
   const [cols, setCols] = useState<string[]>(colunasPadrao ?? COLUNAS.filter((c) => c.padrao).map((c) => c.id));
-  const linhas = q.data ?? []; const filtradas = useMemo(() => filtrarLinhas(linhas, { busca, preset: presetAtual ?? undefined, status: params.status, segmento: seg ?? undefined, uf: uf ?? undefined }), [linhas, busca, presetAtual, params.status, seg, uf]);
+  const linhas = q.data ?? []; const filtradas = useMemo(() => filtrarLinhas(linhas, { busca, preset: presetAtual ?? undefined, status: params.status, segmento: seg ?? undefined, uf: uf ?? undefined, produto: prod ?? undefined }), [linhas, busca, presetAtual, params.status, seg, uf, prod]);
   const definidas = COLUNAS.filter((c) => cols.includes(c.id)); const ver = pode(perm.data, 'financeiro.ver');
   const colunas: ColunaA<Linha>[] = definidas.filter((c) => ver || !['mensalidade', 'ult_pag'].includes(c.id)).map((c) => ({ id: c.id, titulo: c.titulo, largura: c.id === 'nome' || c.id === 'email' ? 200 : c.id === 'segmento' ? 150 : 130, valor: (l) => (c.id === 'venc' ? l.proximo_vencimento ?? l.trial_fim ?? l.acesso_ate : c.valor(l) as any),
     render: (l) => {
@@ -39,6 +39,9 @@ export function ListaEmpresas({ titulo, sub, presets, presetPadrao, colunasPadra
           {presets.length > 1 ? <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
             <BotaoMini titulo={`Todos (${linhas.filter((l) => presets.some((p) => PRESETS[p].teste(l, new Date()))).length})`} ativo={!presetAtual} onPress={() => irPreset(null)} testID="preset-todos" />
             {presets.map((p) => <BotaoMini key={p} testID={`preset-${p}`} titulo={`${PRESETS[p].rotulo} (${linhas.filter((l) => PRESETS[p].teste(l, new Date())).length})`} ativo={presetAtual === p} onPress={() => irPreset(p)} />)}</View> : null}
+          <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', alignItems: 'center' }} testID="filtro-produto">
+            <Text style={{ color: t.muted, fontSize: 13 }}>Produto:</Text><BotaoMini titulo="Todos" ativo={!prod} onPress={() => setProd(null)} />{[['os', 'O.S.'], ['automotivo', 'Automotivo'], ['transportadora', 'Transportadora'], ['aluguel', 'Aluguel']].map(([id, rot]) => <BotaoMini key={id} testID={`produto-${id}`} titulo={`${rot} (${linhas.filter((l) => (l.produto ?? 'os') === id).length})`} ativo={prod === id} onPress={() => setProd(prod === id ? null : id)} />)}
+          </View>
           <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
             <Text style={{ color: t.muted, fontSize: 13 }}>Segmento:</Text><BotaoMini titulo="Todos" ativo={!seg} onPress={() => setSeg(null)} />{segs.map((s) => <BotaoMini key={s} titulo={s} ativo={seg === s} onPress={() => setSeg(seg === s ? null : s)} />)}
             {ufs.length ? <><Text style={{ color: t.muted, fontSize: 13, marginLeft: 8 }}>Estado:</Text>{ufs.map((u) => <BotaoMini key={u} titulo={u} ativo={uf === u} onPress={() => setUf(uf === u ? null : u)} />)}</> : null}
