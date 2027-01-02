@@ -1,0 +1,3 @@
+-- Aplicada via apply_migration: crm.produtos ganha Automotivo/Transportadora/Aluguel (inativos);
+-- crm.jornada recebe p_produto (slug, padrão 'no-negocio-os'); core.crm_evento_empresa informa o produto da empresa.
+-- Reversão: recriar crm.jornada com 5 parâmetros (produto fixo O.S.) e core.crm_evento_empresa sem o produto; delete das 3 linhas inativas em crm.produtos.

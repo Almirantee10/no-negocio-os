@@ -73,3 +73,11 @@ Ajuste: como `assinaturas` já é `UNIQUE(empresa_id)` e cada produto terá sua 
 Verificação: antes/depois idênticos (3 empresas, 3 assinaturas, 41 O.S., 12 pagamentos); as 3 empresas e os 7 planos ficaram como `os`.
 
 **Próximos passos da Fase 2:** roteamento pós-login por produto; `contratar`/`asaas-webhook`/`assinatura` cientes do produto; filtro por produto no admin e no CRM; testes de isolamento.
+
+### Fase 2 — relatório de encerramento
+
+**Migrações (todas aditivas, aplicadas):** 0117 base multiprodutos · 0118 produto no provisionamento e cadastro (`criar_empresa` bloqueia produto sem cadastro aberto, LOS81) · 0119 `admin_empresas_v2` devolve `produto` · 0120 CRM multiprodutos (`crm.jornada` com produto, 3 produtos inativos em `crm.produtos`).
+**App:** direcionamento pós-login por produto, tela `/auto` de bloqueio, filtro Produto na lista de empresas do admin. 391 testes passando.
+**Verificado (transações desfeitas):** Automotivo/Transportadora barrados no cadastro; cadastro O.S. intacto; eventos do CRM gravados com o produto certo; chamadas antigas do CRM continuam funcionando; Almirante com acesso total e as 40 O.S. dela preservadas (41 no total da plataforma).
+**Não mexido de propósito:** função `contratar` (planos PRO/MASTER são do O.S.; ajustar na Fase 7 junto com os planos do Automotivo), e-mail de ativação (texto do O.S.), `asaas-webhook` (não precisou: a empresa nasce com o produto da contratação via banco).
+**Pendências:** upgrade do Supabase para Pro (backup/branches); teste de login no navegador por você; isolamento RLS de tabelas `auto_*` só pode ser testado quando elas existirem (Fase 3); filtro por produto na interface do CRM e dashboard admin por produto ficam para quando houver dados do Automotivo.
