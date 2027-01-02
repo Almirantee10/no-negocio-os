@@ -1,5 +1,6 @@
 import React from 'react';
 import { Redirect, Slot, useSegments } from 'expo-router';
+import { produtoDaEmpresa, redirecionarProduto, rotaDoProduto } from '../src/lib/produtos';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StatusBar } from 'expo-status-bar';
 import { SessaoProvider, useSessao } from '../src/lib/queries/sessao';
@@ -56,7 +57,8 @@ function Guarda() {
   if (!empresa) return seg[1] === 'onboarding' ? <Slot /> : <Redirect href="/(auth)/onboarding" />;
   if (session.user.user_metadata?.precisa_senha === true) return seg[0] === 'definir-senha' ? <Slot /> : <Redirect href="/definir-senha" />;
   if ((empresa as any).cadastro_pendente === true) return seg[1] === 'onboarding' ? <Slot /> : <Redirect href="/(auth)/onboarding" />; // pagou e ativou: falta cadastrar a empresa
-  if (noAuth) return <Redirect href="/(tabs)" />;
+  if (noAuth) return <Redirect href={rotaDoProduto(produtoDaEmpresa(empresa as any)) as any} />;
+  const desvio = redirecionarProduto(produtoDaEmpresa(empresa as any), seg[0]); if (desvio) return <Redirect href={desvio as any} />; // isolamento de produto na interface (o servidor também barra)
   if (seg[0] === 'admin') return <Slot />; // painel da plataforma: ambiente próprio, com menu próprio
   return <>{desktop ? <ShellDesktop><Slot /></ShellDesktop> : <Slot />}<CronometroFlutuante /><ModaisAssinatura /><PreCargaOffline /></>;
 }
